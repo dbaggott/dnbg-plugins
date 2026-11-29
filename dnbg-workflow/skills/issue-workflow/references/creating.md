@@ -105,7 +105,9 @@ a section of its own, outside the acceptance criteria:
 - <the step>: <when the work needs it, such as before the first live run>
 ```
 
-`orchestrate` has its author stop at each step and asks the operator then.
+A step needed before any work names the start of the work as its timing, such
+as "before starting", so that `orchestrate` asks about it before dispatch; it
+has its author stop at every other step and asks the operator then.
 Like the operator check, the section is a declaration, not an acceptance
 criterion: the reviewer grades nothing in it.
 
