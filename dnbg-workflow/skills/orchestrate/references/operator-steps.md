@@ -38,9 +38,9 @@ through "Other".
 The dispatch line names the steps the author stops at (`SKILL.md`, "Dispatch
 the author, then the reviewer"). Its stop at one is a `Delegated question:`
 naming the step and what it is about to do that needs it, and it always
-escalates (`references/triage.md`). Ask with `AskUserQuestion`: "`<issue URL>` operator
-step: `<step>`, needed now for `<what the author is about to do>`. Is it
-done?", with two options:
+escalates (`references/triage.md`). Ask with `AskUserQuestion`:
+"`<issue URL>` operator step: `<step>`, needed now for `<what the author is
+about to do>`. Is it done?", with two options:
 
 1. **"Done"**: tell the author by `SendMessage` to continue past it.
 2. **"Not yet"**: the author stays stopped at the step, its work committed and
