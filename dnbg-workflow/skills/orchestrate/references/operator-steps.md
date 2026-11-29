@@ -5,8 +5,7 @@ issue whose body has an `## Operator steps` section, and on a tracking issue
 before the run's first dispatch when any open child's body has one.
 
 The operator is asked about a step when the author reaches it, not at
-dispatch: most steps are needed late, so a dispatch-time ask is nearly always
-answered "Not yet" and the author's stop asks again anyway.
+dispatch.
 
 A step is **confirmed done** when the latest
 `Decision log: Operator steps — decided` row covering it on its issue says it
@@ -19,16 +18,15 @@ needs it, under its issue's URL, as plain text for the operator to read. On a
 tracking issue, print every open child's steps together, once, before the
 run's first dispatch, so a conflict in their order, such as a permission
 changed before the setup that needed it, shows before any work. Re-dispatches
-on start print the listing again. Dispatch does not wait on it.
+on start print the listing again.
 
 ## The early exception
 
-A step needed before the author's first action is asked before dispatch, so a
-dispatch isn't spent on an immediate stop. Judge it from the step's timing
-text: the step is early when its timing names the start of the work, such as
-"before starting", "before the first command" or "before any change". Any
-other timing, or one that is unclear, is late, including one that falls early
-in the work, such as "before the first push".
+A step needed before the author's first action is asked before dispatch. Judge
+it from the step's timing text: the step is early when its timing names the
+start of the work, such as "before starting", "before the first command" or
+"before any change". Any other timing, or one that is unclear, is late,
+including one that falls early in the work, such as "before the first push".
 
 Ask with `AskUserQuestion`, the step under its issue's URL, with two options:
 **"Done"**, and **"Not yet"**, which holds that issue's dispatch until the
