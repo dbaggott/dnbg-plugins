@@ -184,8 +184,8 @@ below.
 **Operator steps first.** Before dispatching an author on an issue whose body
 has an `## Operator steps` section (`issue-workflow`'s
 `references/creating.md`), and on a tracking issue before the run's first
-dispatch when any open child's body has one, ask the operator about them per
-`references/operator-steps.md`.
+dispatch when any open child's body has one, list them for the operator per
+`references/operator-steps.md`, which says the one case asked before dispatch.
 
 **The author**, at once, prompted with the recipe below. The claim you made is
 already the author's: a subagent shares your session id, so its pickup reads
@@ -200,7 +200,10 @@ promote it into the body as its `## Operator check before review` section.
 > feedback. The issue is already claimed under your session id. [The check
 > cleared at `<row URL>`; do not stop for it.] [The check is pending: rework to
 > these feedback rows in order, then stop for it again: `<row URLs>`.]
-> [Its operator steps: `<answer>`, per `<row URL>`.]
+> [Stop at each of its operator steps when the work reaches it: commit what
+> you have, and push it unless the push is what needs the step, then post a
+> `Delegated question:` that names the step and what you are about to do that
+> needs it, with the options Done and Not yet: `<steps>`.]
 > [Stack your branch on `<branch>` of `<PR URL>`, which resolves your blocker
 > and is approved but not merged: open your PR against that branch.]
 > [Continue `<PR URL>`, which is already open for it, on its branch
@@ -214,7 +217,9 @@ promote it into the body as its `## Operator check before review` section.
 The bracketed phrase replaces "when you're done" whenever the check is declared
 (step 5); of the two bracketed lines after it, the first goes in for a check
 step 4 read as cleared and the second, with its rows, for one read as pending.
-The operator-steps line goes in for an issue with an `Operator steps` row.
+The operator-steps line goes in for an issue whose `## Operator steps` section
+has a step not confirmed done (`references/operator-steps.md`), naming those
+steps.
 The stack line goes in for a child the ready set gave a `base`, with that
 branch and its `base_pr` (`references/stacked.md`).
 The `Continue`, worktree and died-mid-task lines are a predecessor's, and
@@ -242,7 +247,8 @@ own Summary.
 
 - a question — triage it, under "Answer or escalate"; the author's stop at
   its operator check before review is one, posted as a `Delegated question:`
-  carrying the URL to look at;
+  carrying the URL to look at, and so is its stop at an operator step, naming
+  the step and what it is about to do that needs it;
 - the author's PR URL at send-to-review — a departure reported rather than
   asked, in that report, the issue's comments since dispatch or the PR
   description, goes under "Answer or escalate" first, and an answer other
@@ -332,6 +338,9 @@ server, runs its self-review, and sends to review. This is not the knob under
 "Dispatch the author" where the
 operator reviews the PR in the bot's place: the check comes before the
 self-review, and the bot still reviews afterward.
+
+The author's stop at an operator step always escalates too, asked and recorded
+per `references/operator-steps.md`, "At the author's stop".
 
 ## Relay the merge handoff
 
