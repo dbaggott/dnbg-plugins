@@ -10,6 +10,16 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.11.29 — 2026-11-29
+
+`orchestrate` no longer asks about an issue's operator steps before dispatching
+its author. It prints each step with when the work needs it, then has the author
+stop at each step when the work reaches it and asks you then: **Done** lets the
+author continue, **Not yet** keeps it stopped until you say the step is done.
+Only a step needed before the author's first action is still asked before
+dispatch.
+
+
 ## dnbg-workflow 2026.11.28 — 2026-11-23
 
 With retrospectives off (the default), a close-out no longer writes a
