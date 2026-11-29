@@ -21,7 +21,9 @@ run's first dispatch, so a conflict in their order, such as a permission
 changed before the setup that needed it, shows before any work. Re-dispatches
 on start print the listing again. On start, an issue whose author stopped at a
 step that the latest row for it answers "Not yet" is not re-dispatched until
-the operator confirms the step; then it is, continuing its PR.
+the operator confirms the step: name the held step to the operator under its
+issue's URL, and once it is confirmed, re-dispatch, continuing the author's
+branch.
 
 ## The early exception
 
@@ -47,8 +49,8 @@ Ask with `AskUserQuestion`:
 about to do>`. Is it done?", with two options:
 
 1. **"Done"**: tell the author by `SendMessage` to continue past it.
-2. **"Not yet"**: the author stays stopped at the step, its work committed and
-   pushed and its PR still in draft.
+2. **"Not yet"**: the author stays stopped at the step, its work committed,
+   with its branch pushed and its PR in draft where they already exist.
 
 A split answer, for a stop that covers more than one step, comes through
 "Other". After "Not yet", ask nothing more: the operator says in session when

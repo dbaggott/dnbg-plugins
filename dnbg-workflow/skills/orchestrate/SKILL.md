@@ -200,10 +200,10 @@ promote it into the body as its `## Operator check before review` section.
 > feedback. The issue is already claimed under your session id. [The check
 > cleared at `<row URL>`; do not stop for it.] [The check is pending: rework to
 > these feedback rows in order, then stop for it again: `<row URLs>`.]
-> [Stop at each of its operator steps when the work reaches it: commit and
-> push what you have, then post a `Delegated question:` that names the step and
-> what you are about to do that needs it, with the options Done and Not yet:
-> `<steps>`.]
+> [Stop at each of its operator steps when the work reaches it: commit what
+> you have, and push it unless the push is what needs the step, then post a
+> `Delegated question:` that names the step and what you are about to do that
+> needs it, with the options Done and Not yet: `<steps>`.]
 > [Stack your branch on `<branch>` of `<PR URL>`, which resolves your blocker
 > and is approved but not merged: open your PR against that branch.]
 > [Continue `<PR URL>`, which is already open for it, on its branch
