@@ -39,8 +39,8 @@ contract or to user-visible behavior, a change of scope, a choice between
 competing values, and anything that contradicts the design. So does a discovery
 the issue's author could not have known about, because answering it is a new
 decision rather than a lookup. So does the author's stop at an operator check
-before review: the issue reserves that look for the operator, and no design
-answers it.
+before review or at an operator step: the issue reserves each for the
+operator, and no design answers it.
 
 A departure the author reports as already built goes through this same list as
 if it had asked first: being built makes nothing answerable.
