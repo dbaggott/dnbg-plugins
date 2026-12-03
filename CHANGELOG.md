@@ -10,6 +10,15 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.1 — 2026-12-03
+
+`reviewer`, `orchestrate`, `git-workflow` and `issue-workflow` load less text up
+front. Branches most runs never take, such as a resolver refusal, a probe, a
+restart or a refused push, now live in reference files that the skill reads when
+the run reaches them, so a session carries less context on every request. What
+each skill does is unchanged.
+
+
 ## dnbg-workflow 2026.11.29 — 2026-11-29
 
 `orchestrate` no longer asks about an issue's operator steps before dispatching
