@@ -155,5 +155,3 @@ The `ERROR` branch is the whole point of using the shared script here. Routing i
 into the `IDLE` catch-all would re-arm into the same failure and then state
 something false about the issue — a report that nothing has landed, made by a
 watch that never saw it.
-
-Per PR, run `SKILL.md`: mint a token, review, post, and watch.

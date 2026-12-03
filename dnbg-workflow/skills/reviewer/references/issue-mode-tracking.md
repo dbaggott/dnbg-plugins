@@ -23,7 +23,8 @@ closeout PR, the one PR that closes the parent (`orchestrate`'s
    place it shows up.
 2. **Hold until every child is closed.** While any is open, wait on the parent
    and the open children in one call, so a comment or body edit on the parent
-   also reaches you. Spawn it in the background with `timeout: 7200000`, as
+   also reaches you. Read `references/issue-wait.md` before the first arm.
+   Spawn it in the background with `timeout: 7200000`, as
    `issue-wait.md`'s wait is. Its `--since` follows the first-arm rule in
    `watch-issue.sh`'s header: on the first arm, the `since` `issue-mode.md`'s
    assignment step fixed.

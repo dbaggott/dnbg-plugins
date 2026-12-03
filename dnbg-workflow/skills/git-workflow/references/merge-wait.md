@@ -139,6 +139,7 @@ On `result=DIRTY`, surface the conflict and ask (without `AskUserQuestion`:
 `<skill-dir>/../issue-workflow/references/delegated.md`); don't resolve it autonomously,
 since which side wins is the operator's call.
 
-When the PR's base is not the default branch, or you were told a PR was
-stacked on yours, read `references/stacked-branch.md`, "A stacked PR whose
-base moved".
+When the description records a base head or a `GitHub stack <n>` line and the
+watch reports `result=DIRTY` or you are told the base PR merged, or when you are
+told a PR was stacked on yours, read `references/stacked-branch.md`, "A stacked
+PR whose base moved".

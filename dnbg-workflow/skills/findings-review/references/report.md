@@ -9,7 +9,8 @@ are here.
 
 `<skill-dir>` is the Base directory of the skill that sent you here.
 
-A dispatched agent skips "The closing line": it writes none.
+A dispatched agent skips "The closing line": it writes no closing line and
+sends no notification.
 
 ## The three headings
 

@@ -3,8 +3,8 @@
 Part of the `git-workflow` skill. Read this when your prompt names a branch to
 stack on, before step 4's calls, including on a worktree or PR you continue;
 when `references/merge.md` reads `stack=<n>` for a PR you are composing a merge
-command for; and when your PR's base moved or you were told a PR was stacked on
-yours (`references/merge-wait.md`). It changes `SKILL.md`'s steps 4, 7, 8 and 9,
+command for; and when your stacked PR's base merged or moved, or you were told a PR was
+stacked on yours (`references/merge-wait.md`). It changes `SKILL.md`'s steps 4, 7, 8 and 9,
 the merge command and the merge wait where it says, and nothing else.
 
 ## Step 4: the base

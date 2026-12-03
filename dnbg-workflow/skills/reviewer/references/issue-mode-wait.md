@@ -50,3 +50,5 @@ branch name, so a later follow-up PR on its own branch is invisible to it.
 Arm the issue wait only when a discovery pass leaves no PR to review, or holds
 one back as a draft; read `references/issue-wait.md` before arming it, for the
 first-arm rule its `since` follows and the re-arm line every later arm uses.
+
+Per PR, run `SKILL.md`: mint a token, review, post, and watch.

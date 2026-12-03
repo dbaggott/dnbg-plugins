@@ -32,7 +32,8 @@ merely mentioning it:
   in place of the installed copies, and the author's record says it ran that
   way. A branch that changes a script, a hook, or a skill a dispatched
   subagent loads needs a fresh session loading the branch instead, which you
-  launch yourself, per `references/branch-loaded-session.md`.
+  launch yourself, per `references/branch-loaded-session.md`: read it before
+  the one message above, since it can add the permission mode to that ask.
 
 Everything else escalates, and these always do: a change to an external
 contract or to user-visible behavior, a change of scope, a choice between
