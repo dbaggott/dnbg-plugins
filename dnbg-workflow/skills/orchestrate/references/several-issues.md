@@ -44,7 +44,8 @@ One run drives the set, with these changes to `SKILL.md`'s flow:
 - **On start, run steps 1 to 5 on every issue.** An issue with children cannot
   join a set: ask the operator whether to drive it on its own. An open PR that
   step 3 reads as `closes` or `sibling` on any issue is the set's PR; two
-  different ones, or only a `mention`, go to the operator as step 3 says.
+  different ones, or only a `mention`, go to the operator as
+  `references/predecessor.md`, "What step 3 found", says.
 - **Operator steps** are listed once for every issue together, as under a
   tracking issue (`references/operator-steps.md`). An operator check before review declared on any issue makes
   the dispatch line's check phrase, carrying each issue's recipe.

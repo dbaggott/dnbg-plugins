@@ -2,7 +2,8 @@
 
 Part of the `issue-workflow` skill. Read this when filing or maintaining a
 **tracking issue**: an issue whose body is a project's design, and which is the
-parent of the sub-issues that implement it. `references/creating.md` governs it
+parent of the sub-issues that implement it, and when a plain issue has grown
+into one (the last section). `references/creating.md` governs it
 too — self-documenting, verified anchors, labelled cross-references — except
 where this file says otherwise.
 
@@ -185,3 +186,7 @@ which the writer collects. Findings entries live in local files, not on GitHub,
 so their bullets are relayed in one comment whose first line is exactly
 `Findings log items from <child URL>`, followed by one bullet per item, each on
 a single line in the findings log's own form.
+
+## A plain issue that has grown
+
+When a plain issue has grown until a test in `references/creating.md`, "Is this one issue or a project?", fires, ask with `AskUserQuestion` once per issue, recording the answer as a comment on it (the comment command in `SKILL.md`'s "Writing as the author"), with two options. **"Rewrite as a tracking issue"** rewrites its body and title in place per this file; **"Leave as is"** keeps it a plain issue, and the recorded answer stands for later touches. Without `AskUserQuestion`, leave it as is and say in the report which test fired.

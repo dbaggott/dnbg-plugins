@@ -19,7 +19,10 @@ signal is asking you to withhold — the same reason a *discovered* draft is hel
 back without asking at all.
 
 On 1, post nothing now: arm the watch with `--was-draft` (`SKILL.md`'s "Watch the PR", which gives the first-arm rule)
-and review when it reports `READY`. On 2, carry on with `SKILL.md`'s flow. Without
+and review when it reports `READY`. **Without `--was-draft` the ready
+is missed:** marking a PR ready is neither a push nor a review nor a comment, so
+`READY` is emitted only when the flag is set — the PR would be picked up on its
+next push, or never, and an idle watch is indistinguishable from a quiet PR. On 2, carry on with `SKILL.md`'s flow. Without
 `AskUserQuestion`, a dispatcher's "wait until it's ready" or "review it now" is
 the answer; with neither, ask on the PR per `<skill-dir>/../issue-workflow/references/delegated.md`.
 

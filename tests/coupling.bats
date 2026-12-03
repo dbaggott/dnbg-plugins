@@ -1626,8 +1626,11 @@ MD
 
   # The other direction: deleting the call would pass the check above trivially.
   local skill="$ROOT/dnbg-workflow/skills/reviewer/SKILL.md"
-  pr_command_lines "$skill" | grep -q 'fetch-tree\.sh' || {
-    echo "reviewer/SKILL.md names no tree fetch — the third access mode is unreachable"; false; }
+  local reads="$ROOT/dnbg-workflow/skills/reviewer/references/reading-the-diff.md"
+  pr_command_lines "$reads" | grep -q 'fetch-tree\.sh' || {
+    echo "reading-the-diff.md names no tree fetch — the third access mode is unreachable"; false; }
+  grep -q 'references/reading-the-diff\.md' "$skill" || {
+    echo "reviewer/SKILL.md no longer sends the reader to reading-the-diff.md"; false; }
 }
 
 # A stub is a grandchild of the script under test, so it inherits that script's
@@ -2092,8 +2095,10 @@ MD
     echo "author-orchestrated.md no longer opens the draft PR at the first commit"; false; }
   grep -q 'before the self-review' "$author" || {
     echo "author-orchestrated.md no longer puts the push before the self-review"; false; }
-  grep -q 'headRefName' "$orch" || {
-    echo "orchestrate step 3 no longer reads the PR's branch"; false; }
+  grep -q 'headRefName' "$ROOT/dnbg-workflow/skills/orchestrate/references/predecessor.md" || {
+    echo "predecessor.md's 'What step 3 found' no longer reads the PR's branch"; false; }
+  grep -q 'references/predecessor\.md`, "What step 3 found"' "$orch" || {
+    echo "orchestrate step 3 no longer sends an open PR to predecessor.md's 'What step 3 found'"; false; }
   prompt=$(sed -n '/^> Resolve `<issue URL>`/,/^$/p' "$orch")
   grep -q 'on its branch' <<<"$prompt" && grep -q '`<path>`' <<<"$prompt" || {
     echo "orchestrate's dispatch prompt no longer names the PR's branch and the predecessor's worktree"; false; }
@@ -2306,34 +2311,38 @@ project_tests_present() {  # <creating.md>
 # environment, none of them states a reviewer repairs, so they are not listed.
 REVIEWER_REFUSALS=(not-configured credential shared-identity no-login)
 
-# Each refusal must be a list entry of its own in "Post as the bot", where its
-# remedy is, and a reason as-role.sh can still fail with.
-reviewer_refusals_handled() {  # <reviewer SKILL.md> <as-role.sh>
+# Each refusal must be a list entry of its own in post-errors.md's "Refusals",
+# where its remedy is, and a reason as-role.sh can still fail with.
+reviewer_refusals_handled() {  # <reviewer post-errors.md> <as-role.sh>
   local section r missing=0
-  section=$(awk '/^## Post as the bot$/{inside=1; next} inside && /^## /{exit} inside' "$1")
-  [ -n "$section" ] || { echo "no '## Post as the bot' section in $1"; return 1; }
+  section=$(awk '/^## Refusals$/{inside=1; next} inside && /^## /{exit} inside' "$1")
+  [ -n "$section" ] || { echo "no '## Refusals' section in $1"; return 1; }
   for r in "${REVIEWER_REFUSALS[@]}"; do
     grep -qF -- "- **\`$r\`**" <<<"$section" \
-      || { echo "'Post as the bot' has no entry for refusal '$r'"; missing=1; }
+      || { echo "'Refusals' has no entry for refusal '$r'"; missing=1; }
     grep -qE "\bfail $r\b" "$2" \
       || { echo "as-role.sh no longer fails with '$r'"; missing=1; }
   done
   return "$missing"
 }
 
-@test "reviewer's Post as the bot handles each configuration refusal as-role.sh emits" {
-  run reviewer_refusals_handled "$ROOT/dnbg-workflow/skills/reviewer/SKILL.md" \
+@test "reviewer's post-errors.md handles each configuration refusal as-role.sh emits" {
+  run reviewer_refusals_handled "$ROOT/dnbg-workflow/skills/reviewer/references/post-errors.md" \
     "$ROOT/dnbg-workflow/scripts/as-role.sh"
   echo "$output"
   [ "$status" -eq 0 ]
+  # The refusals are reachable only through "Post as the bot"'s pointer.
+  awk '/^## Post as the bot$/{inside=1; next} inside && /^## /{exit} inside' \
+    "$ROOT/dnbg-workflow/skills/reviewer/SKILL.md" | grep -q 'references/post-errors\.md' || {
+    echo "reviewer/SKILL.md's 'Post as the bot' no longer sends a refusal to post-errors.md"; false; }
 }
 
-@test "a refusal missing from Post as the bot, or from as-role.sh, is caught" {
-  local r skill="$ROOT/dnbg-workflow/skills/reviewer/SKILL.md"
+@test "a refusal missing from post-errors.md, or from as-role.sh, is caught" {
+  local r skill="$ROOT/dnbg-workflow/skills/reviewer/references/post-errors.md"
   local script="$ROOT/dnbg-workflow/scripts/as-role.sh"
   for r in "${REVIEWER_REFUSALS[@]}"; do
-    grep -vF -- "- **\`$r\`**" "$skill" > "$BATS_TEST_TMPDIR/SKILL.md"
-    run reviewer_refusals_handled "$BATS_TEST_TMPDIR/SKILL.md" "$script"
+    grep -vF -- "- **\`$r\`**" "$skill" > "$BATS_TEST_TMPDIR/post-errors.md"
+    run reviewer_refusals_handled "$BATS_TEST_TMPDIR/post-errors.md" "$script"
     [ "$status" -ne 0 ] && [[ "$output" == *"no entry for refusal '$r'"* ]] \
       || { echo "dropping the '$r' entry was not caught: $output"; false; }
     perl -pe "s/\\bfail \Q$r\E\\b/fail renamed-$r/g" "$script" > "$BATS_TEST_TMPDIR/as-role.sh"
