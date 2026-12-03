@@ -110,7 +110,8 @@ yet — there's no Base directory — so run `as-role.sh` from a checkout or
 worktree of the PR branch. It finds the role's data beside itself, so it must
 run from a tree rather than a pipe.
 
-The bot's login, for the watch and thread filters below, is the resolver's
+The bot's login, for the watch below and the thread filter in
+`references/responding.md`, is the resolver's
 **login** answer, `result=OK login=<slug> fallback=none`:
 
 ```bash
@@ -430,8 +431,8 @@ entry attaches to a line of the `commit_id` commit. **Read the `user` the `--jq`
 prints — `<slug>[bot]`, not your own login.** Your own login means the
 review went out under your name. A submitted review can't be withdrawn, so re-post under the bot and tell
 the operator the stray one is on the PR — it's theirs to dismiss. (Each inline
-comment is still its own resolvable thread authored by the bot — that's what the
-resolution step below keys on — but it's submitted as part of the one review,
+comment is still its own resolvable thread authored by the bot — that's what
+`references/responding.md`'s "Resolving inline findings" keys on — but it's submitted as part of the one review,
 not as a stray comment.)
 
 **On a 5xx, don't retry yet — the write may have succeeded.** Read
