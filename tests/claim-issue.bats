@@ -52,7 +52,7 @@ comment() {  # <body> <iso>
   issue '["operator"]' '["assigned:agent-session"]' \
     "[$(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z assignees=operator labels=assigned:agent-session" ]
+  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
 }
 
 # An issue can carry an older claim of this session's under a sibling's newer
@@ -62,27 +62,27 @@ comment() {  # <body> <iso>
     $(comment 'Claimed by an agent session (c7f40c25).' 2026-01-02T00:00:00Z),
     $(comment 'Claimed by an agent session (0badc0de).' 2026-01-03T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-03T00:00:00Z assignees=operator labels=assigned:agent-session" ]
+  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-03T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
 }
 
 @test "a legacy claim with no id is foreign with no id" {
   issue '["operator"]' '["assigned:claude-code"]' \
     "[$(comment 'Claimed by Claude Code.' 2026-01-02T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=none at=2026-01-02T00:00:00Z assignees=operator labels=assigned:claude-code" ]
+  [ "$output" = "result=FOREIGN claim=none at=2026-01-02T00:00:00Z handed_over=0 assignees=operator labels=assigned:claude-code" ]
 }
 
 @test "a claim made where no session id was exported has no id" {
   issue '["operator"]' '["assigned:agent-session"]' \
     "[$(comment 'Claimed by an agent session (id unavailable).' 2026-01-02T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=none at=2026-01-02T00:00:00Z assignees=operator labels=assigned:agent-session" ]
+  [ "$output" = "result=FOREIGN claim=none at=2026-01-02T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
 }
 
 @test "marks applied by hand with no claim comment are foreign" {
   issue '[]' '["assigned:someone-else"]'
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=none at=none assignees=none labels=assigned:someone-else" ]
+  [ "$output" = "result=FOREIGN claim=none at=none handed_over=0 assignees=none labels=assigned:someone-else" ]
 }
 
 @test "an own id is never matched when this session has none" {
@@ -90,7 +90,7 @@ comment() {  # <body> <iso>
   issue '["operator"]' '["assigned:agent-session"]' \
     "[$(comment 'Claimed by an agent session (id unavailable).' 2026-01-02T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=none at=2026-01-02T00:00:00Z assignees=operator labels=assigned:agent-session" ]
+  [ "$output" = "result=FOREIGN claim=none at=2026-01-02T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
 }
 
 # The stamp line follows the claim line, so a line-anchored read of the claim
@@ -179,7 +179,7 @@ EOF
 @test "a person assigned by hand is named as the holder" {
   issue '["alice"]' '["enhancement"]'
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=none at=none assignees=alice labels=none" ]
+  [ "$output" = "result=FOREIGN claim=none at=none handed_over=0 assignees=alice labels=none" ]
 }
 
 # --- --release ---------------------------------------------------------------
@@ -227,7 +227,7 @@ EOF
   issue '["operator"]' '["assigned:agent-session"]' \
     "[$claimed, $released, $(comment 'Claimed by an agent session (0badc0de).' 2026-01-04T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-04T00:00:00Z assignees=operator labels=assigned:agent-session" ]
+  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-04T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
 }
 
 @test "a failed release write is an error" {
@@ -256,7 +256,7 @@ EOF
     $(comment 'Claimed by an agent session (c7f40c25).' 2026-01-02T00:00:00Z),
     $(comment 'Released by an agent session (c7f40c25).' 2026-01-03T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=none at=none assignees=alice labels=assigned:other-tool" ]
+  [ "$output" = "result=FOREIGN claim=none at=none handed_over=0 assignees=alice labels=assigned:other-tool" ]
   run "$CLAIM" o/r 7 --release
   [[ "$output" == "result=ERROR reason=not-own now="* ]]
 }
@@ -269,12 +269,12 @@ EOF
     $(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z),
     $(comment 'Released by an agent session (c7f40c25).' 2026-01-03T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z assignees=operator labels=assigned:agent-session" ]
+  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
   issue '["operator"]' '["assigned:agent-session"]' "[
     $(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z),
     $(comment 'Released by an agent session (id unavailable).' 2026-01-03T00:00:00Z)]"
   run "$CLAIM" o/r 7
-  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z assignees=operator labels=assigned:agent-session" ]
+  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
 }
 
 @test "--release takes no other mode's flags" {
@@ -283,6 +283,70 @@ EOF
   run "$CLAIM" o/r 7 --release --stamp=2026.10.5
   [[ "$output" == *"reason=bad-args"* ]]
   [ ! -s "$CALLS" ]
+}
+
+# --- --handover --------------------------------------------------------------
+
+@test "--handover of an own claim posts the handover and leaves every mark" {
+  issue '["operator"]' '["assigned:agent-session"]' \
+    "[$(comment 'Claimed by an agent session (c7f40c25).' 2026-01-02T00:00:00Z)]"
+  run "$CLAIM" o/r 7 --handover
+  [ "$output" = "result=OK url=https://github.com/o/r/issues/7#issuecomment-1" ]
+  grep -q '^issue comment 7 --repo o/r --body Handed over by an agent session (c7f40c25).$' "$CALLS"
+  ! grep -q '^issue edit\|^label ' "$CALLS"
+}
+
+@test "--handover of a foreign claim is refused and writes nothing" {
+  issue '["operator"]' '["assigned:agent-session"]' \
+    "[$(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z)]"
+  run "$CLAIM" o/r 7 --handover
+  [[ "$output" == "result=ERROR reason=not-own now="* ]]
+  ! grep -q '^issue ' "$CALLS"
+}
+
+@test "--handover takes no other mode's flags" {
+  run "$CLAIM" o/r 7 --handover --release
+  [[ "$output" == *"reason=bad-args"* ]]
+  run "$CLAIM" o/r 7 --handover --claim
+  [[ "$output" == *"reason=bad-args"* ]]
+  run "$CLAIM" o/r 7 --handover --stamp=2026.10.5
+  [[ "$output" == *"reason=bad-args"* ]]
+  [ ! -s "$CALLS" ]
+}
+
+@test "after a handover the claim stands, read by its successor as handed over" {
+  local claimed handed
+  claimed=$(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z)
+  handed=$(comment 'Handed over by an agent session (0badc0de).' 2026-01-03T00:00:00Z)
+  issue '["operator"]' '["assigned:agent-session"]' "[$claimed, $handed]"
+  run "$CLAIM" o/r 7
+  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z handed_over=1 assignees=operator labels=assigned:agent-session" ]
+}
+
+@test "a later claim from another session clears the handover" {
+  issue '["operator"]' '["assigned:agent-session"]' "[
+    $(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z),
+    $(comment 'Handed over by an agent session (0badc0de).' 2026-01-03T00:00:00Z),
+    $(comment 'Claimed by an agent session (feedface).' 2026-01-04T00:00:00Z)]"
+  run "$CLAIM" o/r 7
+  [ "$output" = "result=FOREIGN claim=feedface at=2026-01-04T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
+}
+
+@test "a handover carrying another id hands nothing over" {
+  issue '["operator"]' '["assigned:agent-session"]' "[
+    $(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z),
+    $(comment 'Handed over by an agent session (feedface).' 2026-01-03T00:00:00Z)]"
+  run "$CLAIM" o/r 7
+  [ "$output" = "result=FOREIGN claim=0badc0de at=2026-01-02T00:00:00Z handed_over=0 assignees=operator labels=assigned:agent-session" ]
+}
+
+@test "the successor's re-claim reads as its own" {
+  issue '["operator"]' '["assigned:agent-session"]' "[
+    $(comment 'Claimed by an agent session (0badc0de).' 2026-01-02T00:00:00Z),
+    $(comment 'Handed over by an agent session (0badc0de).' 2026-01-03T00:00:00Z),
+    $(comment 'Claimed by an agent session (c7f40c25).' 2026-01-04T00:00:00Z)]"
+  run "$CLAIM" o/r 7
+  [ "$output" = "result=OWN claim=c7f40c25 at=2026-01-04T00:00:00Z assignees=operator labels=assigned:agent-session" ]
 }
 
 # --- --as=<role> -------------------------------------------------------------
@@ -336,7 +400,7 @@ as_tree() {
   [ "$output" = "result=OWN claim=c7f40c25 at=2026-01-02T00:00:00Z assignees=operator-login labels=assigned:agent-session operator=operator-login" ]
   issue '["someone"]' '[]'
   run "$CLAIM" acme/r 7 --as=author
-  [ "$output" = "result=FOREIGN claim=none at=none assignees=someone labels=none operator=operator-login" ]
+  [ "$output" = "result=FOREIGN claim=none at=none handed_over=0 assignees=someone labels=none operator=operator-login" ]
   issue '[]' '[]'
   run "$CLAIM" acme/r 7 --as=author
   [ "$output" = "result=UNCLAIMED claim=none at=none" ]

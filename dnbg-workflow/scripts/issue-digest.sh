@@ -7,7 +7,7 @@
 # Prints the lines below, in this order and each group oldest first, then
 # exactly one result line, then exits 0. <at> is the comment's creation time,
 # <url> its URL, <login> its author.
-#   claim state=<UNCLAIMED|OWN|FOREIGN> claim=<id|none> at=<iso|none> [assignees=… labels=…] url=<url|none>
+#   claim state=<UNCLAIMED|OWN|FOREIGN> claim=<id|none> at=<iso|none> [handed_over=0|1] [assignees=… labels=…] url=<url|none>
 #   row <at> <url> <first line> · <**Answer:** line>
 #   question <at> <url> <first line>
 #   verdict <at> <url> <login> <first line>
@@ -21,7 +21,8 @@
 # this order on its first line:
 #   - The `claim` line is `claim-issue.sh`'s answer, with `result=` as `state=`,
 #     and `url` the comment holding the claim line it reports. Every comment
-#     opening `Claimed by` or `Released by` other than that one is `claims`.
+#     opening `Claimed by`, `Released by` or `Handed over by` other than that
+#     one is `claims`.
 #   - A minimized comment is `minimized`: whoever hid it withdrew it.
 #   - A review verdict (`lib-review.jq`): the latest per author and kind (spec,
 #     set, project) is a `verdict` line, the earlier ones `superseded`. Logins
@@ -142,7 +143,7 @@ OUT=$(jq -rs -L "$HERE" --arg claim "${CLAIM#result=}" --arg claim_at "$CLAIM_AT
      | group_by([.who, .kind]) | map(max_by(.i) | .url)) as $latest
   | [ $c[]
       | . as $x
-      | (if (.first | test("^(claimed|released) by"; "i")) then
+      | (if (.first | test("^(claimed|released|handed over) by"; "i")) then
            (if .url == $claim_url then "skip-none" else "claims" end)
          elif .isMinimized then "minimized"
          elif ([$x | review_head] | length) > 0 then
