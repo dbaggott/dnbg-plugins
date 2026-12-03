@@ -462,6 +462,23 @@ DISCOVERY="$ROOT/dnbg-workflow/scripts/pr-sources.sh"
   done
 }
 
+# A scheduled restart hands its claims over and its successor takes them
+# without asking. The handover is written in one passage and read in two, and
+# all three name what claim-issue.sh prints, so a renamed flag or field there
+# leaves a successor asking again, or taking a claim that was never handed over.
+@test "the restart's handover and the two take-overs name what claim-issue.sh does" {
+  local o="$ROOT/dnbg-workflow/skills/orchestrate" s="$ROOT/dnbg-workflow/scripts/claim-issue.sh"
+  section() { awk -v h="$2" '$0 == h {inside=1; next} inside && /^## /{exit} inside' "$1"; }
+  grep -q -- '--handover) HANDOVER=1' "$s" || { echo "claim-issue.sh no longer takes --handover"; false; }
+  grep -q 'handed_over=\$HANDED' "$s" || { echo "claim-issue.sh no longer prints handed_over="; false; }
+  tr '\n' ' ' < "$o/references/restart.md" | grep -q 'claim-issue\.sh [^`]*--handover' || {
+    echo "restart.md no longer runs claim-issue.sh --handover"; false; }
+  section "$o/SKILL.md" '## On start, read everything from GitHub' | grep -q 'handed_over=1' || {
+    echo "SKILL.md's On start no longer names handed_over=1"; false; }
+  section "$o/references/multi-issue.md" '## On start' | grep -q 'handed_over=1' || {
+    echo "multi-issue.md's On start no longer names handed_over=1"; false; }
+}
+
 # issue-workflow's pickup skips claiming.md on the dispatch prompt's claim
 # sentence, so a reworded sentence in either dispatch recipe silently sends
 # every orchestrated author back through the full claim read. The files wrap

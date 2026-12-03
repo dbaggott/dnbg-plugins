@@ -66,6 +66,8 @@ REPO=${REPO:-${DNBG_TESTBED_REPO:-}}
 
 # shellcheck source=../render.sh
 . "$HERE/../render.sh"
+# shellcheck source=../orchestrator.sh
+. "$HERE/../orchestrator.sh"
 
 # <body> -> the lines above the decision log: the design, without the rows
 design_text() {
@@ -135,34 +137,6 @@ resume_missing() {
   echo "${joined%; }"
 }
 
-# <pid> -> stops it and everything under it. Each process is stopped before its
-# children are listed, so none can spawn a process the kill misses, and is
-# killed after them.
-kill_tree() {
-  local child
-  kill -STOP "$1" 2> /dev/null || return 0
-  for child in $(pgrep -P "$1" || true); do kill_tree "$child"; done
-  kill -KILL "$1" 2> /dev/null || true
-}
-
-# <pid> -> kills an orchestrator started by start_orchestrator, and reaps it so
-# the shell does not print a job notice for the kill
-stop_orchestrator() {
-  kill_tree "$1"
-  wait "$1" 2> /dev/null || true
-}
-
-body_of() { gh issue view "$1" --repo "$REPO" --json body --jq .body; }
-
-# <issue-url> <session-uuid> -> claim-issue.sh's verdict on whether that
-# session holds the latest claim: OWN, FOREIGN, UNCLAIMED or ERROR
-claim_of() {
-  local line
-  line=$(CLAUDE_CODE_SESSION_ID="$2" "$SCRIPTS/claim-issue.sh" "$REPO" "${1##*/}" 2> /dev/null | tail -1) || true
-  line=${line#result=}
-  echo "${line%% *}"
-}
-
 # <run-dir> <run-id> -> files the parent and both children and links them,
 # writing each URL to <run-dir>/{parent,a,b} as it is filed, so clean_up finds
 # whatever exists when a later step fails
@@ -179,46 +153,6 @@ file_fixture() {
   gh issue edit "$parent" --repo "$REPO" --body-file "$dir/parent.md" > /dev/null || return 1
   gh issue edit "$parent" --repo "$REPO" --add-sub-issue "$a,$b" > /dev/null || return 1
 }
-
-# <url-file> <title> <body-file> -> files the issue, records its URL in
-# <url-file>, and prints it
-file_issue() {
-  local url
-  url=$(gh issue create --repo "$REPO" --title "$2" --body-file "$3" | tail -1) || return 1
-  case "$url" in https://*/issues/[0-9]*) ;; *) return 1 ;; esac
-  echo "$url" | tee "$1"
-}
-
-# <run-dir> <name> <session-uuid> <prompt> -> clones REPO to <run-dir>/<name>,
-# starts an orchestrator there in the background, and sets ORCH_PID to its pid.
-# Not called in a command substitution, so the orchestrator stays this shell's
-# child.
-start_orchestrator() {
-  local dir=$1 name=$2
-  ORCH_PID=""
-  gh repo clone "$REPO" "$dir/$name" -- -q 2> /dev/null || return 1
-  (
-    cd "$dir/$name"
-    exec env -u CLAUDE_CODE_SESSION_ID "$CLAUDE" -p --session-id "$3" \
-      --output-format stream-json --verbose --setting-sources "" \
-      --plugin-dir "$TREE/dnbg-workflow" --permission-mode bypassPermissions \
-      ${MODEL:+--model "$MODEL"} ${MAX_BUDGET_USD:+--max-budget-usd "$MAX_BUDGET_USD"} \
-      <<< "$4" > "$dir/$name.jsonl" 2> "$dir/$name.stderr"
-  ) &
-  ORCH_PID=$!
-  echo "$ORCH_PID" > "$dir/$name.pid"
-}
-
-# <iso> <seconds> -> the UTC time that many seconds before <iso>, as an iso
-iso_before() {
-  local t
-  t=$(TZ=UTC date -j -f %Y-%m-%dT%H:%M:%SZ "$1" +%s 2> /dev/null || date -u -d "$1" +%s)
-  t=$(( t - $2 ))
-  date -u -r "$t" +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -d "@$t" +%Y-%m-%dT%H:%M:%SZ
-}
-
-# <deadline> -> 0 while it is still ahead
-before() { [ "$(date +%s)" -lt "$1" ]; }
 
 # <run-dir> <pid> <session-uuid> -> 0 once both children carry that session's
 # claim; prints why not otherwise
@@ -292,18 +226,7 @@ await_resume() {
 }
 
 # <run-dir> -> closes the run's PRs, deleting their branches, then its issues
-clean_up() {
-  local dir=$1 f url pr
-  for f in a b parent; do
-    [ -s "$dir/$f" ] || continue
-    url=$(cat "$dir/$f")
-    for pr in $("$SCRIPTS/pr-sources.sh" "$REPO" "${url##*/}" 2> /dev/null | awk '/^https:/ && / state=(OPEN|unknown)$/ { print $1 }'); do
-      gh pr close "$pr" --delete-branch --comment "Closed by the restart eval at the end of its run." > /dev/null 2>&1 || true
-    done
-    gh issue close "$url" --repo "$REPO" --reason "not planned" \
-      --comment "Closed by the restart eval at the end of its run." > /dev/null 2>&1 || true
-  done
-}
+clean_up() { close_run "$1" "restart eval" a b parent; }
 
 # <run-dir> <run-id> -> PASS, FAIL or INCONCLUSIVE, with a reason
 run_once() {

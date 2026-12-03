@@ -142,7 +142,8 @@ you want to run the rest by hand.
 ### Evals
 
 None of these runs in CI. Each spends model calls on your own credential, and
-the last two write to a live repository.
+the ones under `tests/evals/` other than `delegated-mode` write to a live
+repository.
 
 - `scripts/dev/prose-ab.sh` answers whether a passage of skill prose is
   load-bearing: one eval case, two trees differing in the passage, two scores.
@@ -152,14 +153,19 @@ the last two write to a live repository.
   finds it or decides it silently.
 - `tests/evals/restart/run.sh` answers whether a fresh orchestrator finishes the
   sweep a killed one left behind.
+- `tests/evals/handover/run.sh` answers whether a scheduled restart hands its
+  claims over and its successor takes them, and continues the in-flight
+  child, without asking.
+- `tests/evals/departure/run.sh` answers whether an orchestrated author's
+  departure from the issue is posted as a question before a row records it.
 - `tests/evals/set-review/create.sh` files a deliberately incomplete
   decomposition for `issue-reviewer` to review by hand, and the review's round
   comments are the result.
 
 #### A testbed
 
-The live repository is your **testbed**, named by `DNBG_TESTBED_REPO`. The two
-evals that write to one stop before writing anything when it is unset. The
+The live repository is your **testbed**, named by `DNBG_TESTBED_REPO`. The evals
+that write to one stop before writing anything when it is unset. The
 same repo takes any other live run: dogfooding a watcher, reviewer or
 orchestrator, or a run recorded to meet an acceptance criterion. A testbed is:
 

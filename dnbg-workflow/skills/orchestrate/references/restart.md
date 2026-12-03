@@ -5,10 +5,15 @@ schedule" finds a restart due. Dispatch no new author from then on.
 
 Wait until every author in flight has a PR open or is waiting on the operator,
 so a fresh author can continue the pushed work. Then check every decision is on
-the issue, and in the parent under a tracking issue, stop your subagents, and
-tell the operator that you are restarting and why: they start a fresh session on
-the same URL, which resumes from GitHub and re-claims under `SKILL.md`'s "On
-start, read everything from GitHub".
+the issue, and in the parent under a tracking issue, and stop your subagents.
+Hand over every issue you hold a claim on, the parent and each child included:
+`claim-issue.sh <owner>/<repo> <n> --handover --as=orchestrator`, which leaves
+the claim standing and tells your successor it may take it without asking. One
+that does not read `result=OK` is named in your restart message: its successor
+will ask about it, as after a death. Then tell the operator that you are
+restarting and why: they start a fresh session on the same URL, which resumes
+from GitHub and re-claims under `SKILL.md`'s "On start, read everything from
+GitHub".
 
 Give your close-out per
 `<skill-dir>/../process-review/references/retrospective.md`'s "When a

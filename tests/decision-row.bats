@@ -260,3 +260,45 @@ bad() {
   bad acme 7 "${ARGS[@]}" --as=orchestrator
   ! grep -q '^gh ' "$NET_LOG" || false
 }
+
+# --- --next-id ---------------------------------------------------------------
+
+# <first line>... -> the issue's comments, one per first line
+comments_opening() {
+  jq -n --args '$ARGS.positional | map({body: (. + "\n\n**Answer:** a"),
+    html_url: "https://github.com/acme/r/issues/7#issuecomment-1", created_at: "2026-01-01T00:00:00Z"})' \
+    "$@" > "$COMMENTS"
+}
+
+@test "--next-id on an issue with no rows is D1" {
+  run "$ROW" acme/r 7 --next-id
+  [ "$output" = "result=OK next=7-D1" ]
+  ! grep -q '^issue ' "$CALLS"
+}
+
+@test "--next-id follows the highest row" {
+  comments_opening 'Decision log: 7-D1 — decided' 'Decision log: 7-D2 — decided' 'Decision log: 7-D3 — applied'
+  run "$ROW" acme/r 7 --next-id
+  [ "$output" = "result=OK next=7-D4" ]
+}
+
+@test "--next-id counts IDs, not rows: two rows of one decision take one number" {
+  comments_opening 'Decision log: 7-D1 — decided' 'Decision log: 7-D2 — proposed' 'Decision log: 7-D2 — decided'
+  run "$ROW" acme/r 7 --next-id
+  [ "$output" = "result=OK next=7-D3" ]
+}
+
+@test "--next-id reads only this issue's own IDs from a row's first line" {
+  comments_opening 'Decision log: 70-D9 — decided' 'Decision log: D12 — applied' \
+    'Decision log: 7-D10x — decided' 'A note on Decision log: 7-D8 — decided' 'Decision log: 7-D2 — decided'
+  run "$ROW" acme/r 7 --next-id
+  [ "$output" = "result=OK next=7-D3" ]
+}
+
+@test "--next-id takes no other flag, and a failed read is a comment error" {
+  run "$ROW" acme/r 7 --next-id --as=orchestrator
+  [[ "$output" == "result=ERROR reason=bad-args "* ]]
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$STUB/gh"
+  run "$ROW" acme/r 7 --next-id
+  [[ "$output" == "result=ERROR reason=comment "* ]]
+}

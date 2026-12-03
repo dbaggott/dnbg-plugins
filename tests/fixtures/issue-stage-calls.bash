@@ -29,6 +29,10 @@ issue_stage_call_key() {  # <gh argument...>
     "search prs "*)
       a=$(grep -oE 'https://github.com/[^ ]+/issues/[0-9]+' <<<"$all")
       a="${a#https://github.com/}"; echo "search:${a%%/issues/*}#${a##*/}" ;;
+    "pr view "*"--json isDraft"*)          echo "draft:$3" ;;
+    "pr view "*"headRefOid,reviews"*)
+      # gh pr view <n> --repo <owner/repo> --json headRefOid,… (pr-verdict.sh)
+      echo "verdict:https://github.com/$5/pull/$3" ;;
     "pr view "*)                           echo "prview:$3" ;;
     *)                                     echo "unknown:$all" ;;
   esac

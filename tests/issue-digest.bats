@@ -126,6 +126,14 @@ EOF
   [[ "$line" == "verdict "*" $url $BOT **"*": $verdict**" ]]
 }
 
+@test "a handover is a claims comment, and the claim line carries handed_over" {
+  thread "$(c 1 author 'Claimed by an agent session (0badc0de).')" \
+         "$(c 2 author 'Handed over by an agent session (0badc0de).')"
+  run "$DIGEST" o/r 7
+  [ "${lines[0]}" = "claim state=FOREIGN claim=0badc0de at=2026-01-01T00:01:00Z handed_over=1 assignees=operator labels=assigned:agent-session url=${U}#issuecomment-1" ]
+  [ "${lines[1]}" = "skipped minimized=0 usage=0 superseded=0 claims=1" ]
+}
+
 @test "an issue with no comments digests to its claim, the counts and the result" {
   thread
   run "$DIGEST" o/r 7
