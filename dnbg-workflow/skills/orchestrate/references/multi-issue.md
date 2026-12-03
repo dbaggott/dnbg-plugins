@@ -23,12 +23,16 @@ driven by `SKILL.md`'s single-issue flow, changed only where this file says.
    dispatch a fresh author, and a reviewer when its PR is out of draft, per
    `SKILL.md`'s "Dispatch the author, then the reviewer".
 3. **Read the parent's log**: its decision-log table, and any
-   `Decision log: archived rows` comment. Read the comment behind each
-   `operator` line of the parent's digest (`SKILL.md`'s step 4) for decisions
-   the operator gave there, then collect
-   every child's rows ("Collect the children's rows"). A `proposed` row is an
-   escalation still waiting, and a `decided` row is work to finish before any
-   dispatch (`references/design-change.md`).
+   `Decision log: archived rows` comment. For decisions the operator gave on
+   the parent, read their comments from `<date>`, the table's last row's date,
+   on: `gh api --paginate repos/<owner>/<repo>/issues/<parent>/comments --jq
+   '.[] | select(.user.login == "<operator>" and .created_at[:10] >= "<date>")
+   | {url: .html_url, body}'`, `<operator>` being the `login=` of `as-role.sh
+   --operator <owner>/<repo>`. Not the digest: its cutoff is the last row
+   comment, and a parent's rows are in its table. Then collect every child's
+   rows ("Collect the children's rows"). A `proposed` row is an escalation
+   still waiting, and a `decided` row is work to finish before any dispatch
+   (`references/design-change.md`).
 4. **Review the design.** Read the parent's body as `SKILL.md`'s step 5 reads
    an issue, then run `issue-workflow`'s critical review on it: the parent is
    yours, not an author's, and a design you believe is wrong is an escalation

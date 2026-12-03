@@ -134,6 +134,52 @@ EOF
   [[ "${lines[2]}" == result=OK*" comments=0 operator=operator" ]]
 }
 
+@test "a question stays open when a row links only a longer URL it prefixes" {
+  thread "$(c 1 author 'Delegated question: which base?')" \
+         "$(c 2 orch "Decision log: 7-D1 — decided
+
+**Question:** ${U}#issuecomment-10
+**Answer:** Main.")"
+  run "$DIGEST" o/r 7
+  [[ "$output" == *"question 2026-01-01T00:01:00Z ${U}#issuecomment-1 Delegated question: which base?"* ]]
+}
+
+@test "a minimized question or verdict is withdrawn: counted, never a line" {
+  thread "$(c 1 author 'Delegated question: which base?' true)" \
+         "$(c 2 "$BOT" '**Spec review, round 1: READY**')" \
+         "$(c 3 "$BOT" '**Spec review, round 2: CHANGES REQUESTED**' true)"
+  run "$DIGEST" o/r 7
+  [[ "$output" != *"question "* ]]
+  [ "$(grep '^verdict ' <<<"$output")" = "verdict 2026-01-01T00:02:00Z ${U}#issuecomment-2 rev-bot **Spec review, round 1: READY**" ]
+  [[ "$output" == *"minimized=2 "* ]]
+}
+
+@test "an operator comment in the same second as the last row, but after it, is open" {
+  thread "$(c 1 orch 'Decision log: 7-D1 — decided')" "$(c 1 "$OP" 'Also rename it.')"
+  jq -c '.[1].url += "b"' "$THREAD" > "$THREAD.t" && mv "$THREAD.t" "$THREAD"
+  run "$DIGEST" o/r 7
+  [[ "$output" == *"operator 2026-01-01T00:01:00Z ${U}#issuecomment-1b"* ]]
+}
+
+@test "the claim line points at the comment carrying the reported id, not one in the same second" {
+  thread "$(c 1 author 'Claimed by an agent session (c7f40c25).')" \
+         "$(c 1 author 'Claimed by an agent session (0badc0de).')"
+  jq -c '.[1].url += "b" | .[0].url += "a"' "$THREAD" > "$THREAD.t" && mv "$THREAD.t" "$THREAD"
+  printf '#!/usr/bin/env bash\necho "result=OWN claim=c7f40c25 at=2026-01-01T00:01:00Z assignees=operator labels=assigned:agent-session"\n' > "$D/claim-issue.sh"
+  run "$DIGEST" o/r 7
+  [[ "${lines[0]}" == *" url=${U}#issuecomment-1a" ]]
+  [[ "$output" == *"claims=1"* ]]
+}
+
+@test "a verdict's first line is cut at 160" {
+  local long; long=$(printf 'x%.0s' {1..200})
+  thread "$(c 1 "$BOT" "**Spec review, round 1: READY** $long")"
+  run "$DIGEST" o/r 7
+  local line; line=$(grep '^verdict ' <<<"$output")
+  [[ "$line" == *"$(printf 'x%.0s' {1..127})" ]]
+  [[ "$line" != *"$long"* ]]
+}
+
 @test "a bot login loses its [bot] suffix, so its rounds are one author's" {
   thread "$(c 1 "$BOT[bot]" '**Set review, round 1: CHANGES REQUESTED**')" \
          "$(c 2 "$BOT" '**Set review, round 2: READY**')"

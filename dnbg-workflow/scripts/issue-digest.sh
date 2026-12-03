@@ -22,18 +22,20 @@
 #   - The `claim` line is `claim-issue.sh`'s answer, with `result=` as `state=`,
 #     and `url` the comment holding the claim line it reports. Every comment
 #     opening `Claimed by` or `Released by` other than that one is `claims`.
+#   - A minimized comment is `minimized`: whoever hid it withdrew it.
 #   - A review verdict (`lib-review.jq`): the latest per author and kind (spec,
 #     set, project) is a `verdict` line, the earlier ones `superseded`. Logins
 #     drop a `[bot]` suffix, which GraphQL omits and REST spells.
 #   - `Decision log:` opens a `row`. Its first line and its first line opening
-#     `**Answer:**`, when it has one, are each cut at 160 characters.
-#   - `Delegated question:` opens a `question`, its first line cut at 160, when
-#     no row's `**Question:**` line holds its URL, else nothing: the row that
-#     links it answers it.
+#     `**Answer:**`, when it has one, are each cut at 160 characters, as are the
+#     first lines of `question` and `verdict` lines.
+#   - `Delegated question:` opens a `question` when no row's `**Question:**`
+#     line links its URL, else nothing: the row that links it answers it.
 #   - `Usage:` alone is `usage`.
-#   - A minimized comment is `minimized`.
-#   - The rest are `operator` when the operator wrote it after the latest row,
-#     or with no row at all, and `other`, with the first line cut at 80, when not.
+#   - The rest are `operator` when the operator wrote it after the latest row
+#     comment, or with no row comment at all, and `other`, with the first line
+#     cut at 80, when not. A tracking issue keeps its rows in its body's table,
+#     which this does not read.
 # The operator is `as-role.sh --operator`'s login, the one `claim-issue.sh
 # --as` reports. A role falling back to the operator's account posts as that
 # login, so its unclassified comments read as `operator` lines.
@@ -113,48 +115,53 @@ OP=$("$HERE/as-role.sh" --operator "$REPO" 2>/dev/null) || fail operator
 case "$OP" in result=OK\ *login=?*) ;; *) fail operator ;; esac
 OPERATOR="${OP#* login=}"; OPERATOR="${OPERATOR%% *}"
 
+CLAIM_ID="${CLAIM#* claim=}"; CLAIM_ID="${CLAIM_ID%% *}"
+
 # Into a variable first, so a jq failure part way prints no partial digest.
 OUT=$(jq -rs -L "$HERE" --arg claim "${CLAIM#result=}" --arg claim_at "$CLAIM_AT" \
-     --arg operator "$OPERATOR" --arg now "$NOW" '
+     --arg claim_id "$CLAIM_ID" --arg operator "$OPERATOR" --arg now "$NOW" '
   include "lib-review";
   def first_line: (.body // "") | split("\n")[0] | rtrimstr("\r");
   def lines_of: (.body // "") | split("\n") | map(rtrimstr("\r"));
   def login: (.author.login? // "ghost") | rtrimstr("[bot]");
 
-  . as $all
-  | [ $all[] | . + { first: first_line, who: login } ] as $c
-  | ($c | map(select(.first | startswith("Decision log:")))) as $rows
-  | ($rows | last | .createdAt? // "") as $last_row
-  | ($rows | map(lines_of[] | select(startswith("**Question:**"))) | join("\n")) as $questions
-  # The comment holding the claim line claim-issue.sh reports: its time and a
-  # `Claimed by` line anywhere in it, as claim-issue.sh reads one.
+  # Comments are ordered by position, never by time: two can share a second.
+  [ to_entries[] | .value + { i: .key, first: (.value | first_line), who: (.value | login) } ] as $c
+  | ([ $c[] | select(.first | startswith("Decision log:")) ]) as $rows
+  | ([ $rows[].i ] | max // -1) as $last_row
+  | ([ $rows[] | lines_of[] | select(startswith("**Question:**"))
+       | scan("https://[^\\s)>\\]]+") ]) as $linked
+  # The comment holding the claim line claim-issue.sh reports: its time, and a
+  # `Claimed by` line carrying its id, as claim-issue.sh reads one.
   | ([ $c[] | select(.createdAt == $claim_at
-                     and any(lines_of[]; test("^claimed by"; "i"))) | .url ] | last) as $claim_url
-  | ($c | map(. as $x | ($x | review_head) as $h
-              | select($h != null) | $x + { kind: $h.k })) as $verdicts
-  | ($verdicts | group_by([.who, .kind]) | map(max_by(.createdAt) | .url)) as $latest
+                     and any(lines_of[]; test("^claimed by"; "i")
+                             and ($claim_id == "none" or contains("(\($claim_id))")))) | .url ]
+     | last) as $claim_url
+  | ([ $c[] | select(.isMinimized | not) | . as $x | ($x | review_head) as $h
+       | $x + { kind: $h.k } ]
+     | group_by([.who, .kind]) | map(max_by(.i) | .url)) as $latest
   | [ $c[]
       | . as $x
       | (if (.first | test("^(claimed|released) by"; "i")) then
            (if .url == $claim_url then "skip-none" else "claims" end)
+         elif .isMinimized then "minimized"
          elif ([$x | review_head] | length) > 0 then
            (if any($latest[]; . == $x.url) then "verdict" else "superseded" end)
          elif (.first | startswith("Decision log:")) then "row"
          elif (.first | startswith("Delegated question:")) then
-           (if ($questions | contains($x.url)) then "skip-none" else "question" end)
+           (if any($linked[]; . == $x.url) then "skip-none" else "question" end)
          elif .first == "Usage:" then "usage"
-         elif .isMinimized then "minimized"
-         elif .who == $operator and .createdAt > $last_row then "operator"
+         elif .who == $operator and .i > $last_row then "operator"
          else "other" end) as $k
       | . + { k: $k } ] as $sorted
   | def of($k): $sorted[] | select(.k == $k);
     def count($k): [ of($k) ] | length;
     "claim \($claim | sub("^"; "state=")) url=\($claim_url // "none")",
-    (of("row") | . as $x
+    (of("row")
        | ([ lines_of[] | select(startswith("**Answer:**")) ] | first) as $a
        | "row \(.createdAt) \(.url) \(.first[:160])" + (if $a then " · \($a[:160])" else "" end)),
     (of("question") | "question \(.createdAt) \(.url) \(.first[:160])"),
-    (of("verdict") | "verdict \(.createdAt) \(.url) \(.who) \(.first)"),
+    (of("verdict") | "verdict \(.createdAt) \(.url) \(.who) \(.first[:160])"),
     (of("operator") | "operator \(.createdAt) \(.url)"),
     (of("other") | "other \(.createdAt) \(.url) \(.who) \(.first[:80])"),
     "skipped minimized=\(count("minimized")) usage=\(count("usage")) superseded=\(count("superseded")) claims=\(count("claims"))",
