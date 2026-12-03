@@ -60,13 +60,13 @@ A stack forms on a PR already approved, whose handoff may carry a `gh pr
 merge` that GitHub refuses from then on. When a stacked author's PR
 announcement carries `GitHub stack <n>` and the base PR's handoff carried `gh
 pr merge`, `SendMessage` the base PR's author that a PR was stacked on its PR;
-it sends a fresh handoff (`git-workflow`'s `references/merge-wait.md`, "A
+it sends a fresh handoff (`git-workflow`'s `references/stacked-branch.md`, "A
 stacked PR whose base moved"), which replaces the earlier one. A base PR whose
 handoff already carried the stack's command needs no message.
 
 When a child's PR merges, `SendMessage` the author of each open PR based on
 its branch or above it in its stack: its base PR merged, so it takes
-`git-workflow`'s `references/merge-wait.md`, "A stacked PR whose base moved",
+`git-workflow`'s `references/stacked-branch.md`, "A stacked PR whose base moved",
 resetting to the head GitHub rebased, or rebasing itself where no stack was
 formed. Its fresh handoff follows its reviewer's re-verdict, and you relay it
 as any other. A stacked PR that closes unmerged leaves the PRs based on its branch

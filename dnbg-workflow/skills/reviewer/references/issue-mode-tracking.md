@@ -2,7 +2,7 @@
 
 Part of the `reviewer` skill. Read this when `references/issue-mode.md`'s
 sub-issue snapshot shows children. It reuses that file's discovery,
-`references/issue-mode-wait.md`'s wait, and `SKILL.md`'s per-PR review; the
+`references/issue-wait.md`'s wait, and `SKILL.md`'s per-PR review; the
 reads-as-you, writes-as-the-bot rule `issue-mode.md` opens with covers this file
 too.
 
@@ -23,8 +23,9 @@ closeout PR, the one PR that closes the parent (`orchestrate`'s
    place it shows up.
 2. **Hold until every child is closed.** While any is open, wait on the parent
    and the open children in one call, so a comment or body edit on the parent
-   also reaches you. Spawn it in the background with `timeout: 7200000`, as
-   `issue-mode-wait.md`'s wait is. Its `--since` follows the first-arm rule in
+   also reaches you. Read `references/issue-wait.md` before the first arm.
+   Spawn it in the background with `timeout: 7200000`, as
+   `issue-wait.md`'s wait is. Its `--since` follows the first-arm rule in
    `watch-issue.sh`'s header: on the first arm, the `since` `issue-mode.md`'s
    assignment step fixed.
 
@@ -35,7 +36,7 @@ closeout PR, the one PR that closes the parent (`orchestrate`'s
    ```
 
    `<slug>` is the bot's login, the `login=` of `as-role.sh --login reviewer
-   <owner>/<repo>`, as in `issue-mode-wait.md`'s wait. Dispatch
+   <owner>/<repo>`, as in `issue-wait.md`'s wait. Dispatch
    `ERROR`, `IDLE` and `missing=` the same way, and re-arm from the
    `── re-arm ──` line, which carries `--exclude` forward. `CLOSED` and
    `closed=` split by issue here. When they name only children, that is

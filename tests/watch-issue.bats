@@ -705,7 +705,7 @@ author_issue_watch() {  # <comment-login> — an author-side watch with no --slu
 
 # --- act=: the branch the caller's reference prescribes -----------------------
 #
-# `reviewer/references/issue-mode-wait.md` tables the reviewer's values and
+# `reviewer/references/issue-wait.md` tables the reviewer's values and
 # `issue-workflow/references/spec-review-wait.md` the author's; each agrees with
 # these. Several references wait with the reviewer role and each handles ACTIVITY
 # and CLOSED its own way, so those are `read` for a reviewer.

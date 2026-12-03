@@ -139,65 +139,7 @@ On `result=DIRTY`, surface the conflict and ask (without `AskUserQuestion`:
 `<skill-dir>/../issue-workflow/references/delegated.md`); don't resolve it autonomously,
 since which side wins is the operator's call.
 
-### A stacked PR whose base moved
-
-The one exception is a stacked PR, whose description records a base head
-(`references/stacked-branch.md`), when its base PR merged or was rebased. A
-squash or a rebase rewrites the base's commits, so the PR still carries the old
-ones: on `result=DIRTY`, or when told the base PR merged, rebase it past them.
-Its merge may not conflict, so the message is the trigger as often as the watch.
-
-When the description records `GitHub stack <n>`, GitHub rebases the PR itself,
-and the forge head is what moves: your worktree's `HEAD` still carries the old
-commits. So first `git -C <worktree-path> fetch origin` and compare
-`git -C <worktree-path> rev-parse origin/<branch-name>` with `HEAD`. You are the
-branch's only pusher, so a different SHA means GitHub moved it, whatever the
-repo's merge method: `git -C <worktree-path> reset --hard origin/<branch-name>`,
-then step 1 and step 4 only, and arm the review watch as the closing paragraph
-says; you rebase nothing. The same SHA means the cascade has not reached the PR,
-or did not run: re-read every 20 seconds for up to two minutes, then go on to
-step 1 as for a PR in no stack. A `DIRTY` on a head GitHub already rebased is
-the ordinary case: surface and ask.
-
-1. `git -C <worktree-path> fetch origin`, then read the base:
-   `gh pr view <num> --repo <owner>/<repo> --json baseRefName`. If the base
-   PR merged and this PR still targets its branch, which happens when that
-   branch was not deleted, retarget it as the author:
-   `gh pr edit <num> --repo <owner>/<repo> --base <default-branch>`.
-   `<base>` below is the base after any retarget.
-2. Test whether `origin/<base>` still carries the commits this branch was cut
-   from: `git -C <worktree-path> merge-base --is-ancestor <recorded base head>
-   origin/<base>`.
-   - **It does not**, and the same test against `HEAD` holds: the base was
-     squashed or rewritten. Go on to step 3.
-   - **It does**, as after a merge commit, and the watch reported no
-     `result=DIRTY`: nothing needs rebasing. Do step 4
-     and skip the rest. If `pr-verdict.sh` still reads HEAD approved, go on to
-     `references/merge.md`'s handoff. If not, since a retarget can dismiss an
-     approval with HEAD unmoved, comment on the PR asking the reviewer to
-     re-verdict the unchanged head, and arm the review watch.
-   - Anything else is the ordinary case above: surface and ask.
-3. Rebase and push:
-
-   ```bash
-   git -C <worktree-path> rebase --onto origin/<base> <recorded base head>
-   git -C <worktree-path> push --force-with-lease
-   ```
-
-   A rebase that stops on a conflict is the ordinary case: `git rebase
-   --abort`, then surface and ask.
-4. In the description, drop the stacked line when the base is now the default
-   branch, or record `origin/<base>`'s SHA as the new base head when it is
-   not. A `GitHub stack <n>` line stays either way.
-
-When told instead that a PR was stacked on yours, and your handoff carried
-`gh pr merge`, that command is refused from now on: read the stack and compose
-the handoff again per `references/merge.md`, "A PR in a stack", adding the
-`GitHub stack <n>.` line to your description, and send it; the merge watch runs
-on. A handoff that already carried the stack's command stands as it is.
-
-The head moved, so the review is no longer clean: arm the review watch, per
-`references/review-rounds.md`, not the merge watch. The reviewer re-verdicts on
-the new head, which reaches you as `ACTIVITY`, and `references/merge.md`'s
-handoff follows as after any clean review, composed from the copy you read for
-the first one.
+When the description records a base head or a `GitHub stack <n>` line and the
+watch reports `result=DIRTY` or you are told the base PR merged, or when you are
+told a PR was stacked on yours, read `references/stacked-branch.md`, "A stacked
+PR whose base moved".

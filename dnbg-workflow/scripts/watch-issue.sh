@@ -206,7 +206,7 @@ rearm_fields() {  # [issues-override]
 missing_field() { [ -n "$seen_missing" ] && printf ' missing=%s' "$seen_missing" || true; }
 
 # The `act=` value: the branch the caller's reference prescribes for <result> in
-# this role — `reviewer/references/issue-mode-wait.md` for a reviewer and
+# this role — `reviewer/references/issue-wait.md` for a reviewer and
 # `issue-workflow/references/spec-review-wait.md` for an author, each of which
 # tables the values. Where the reference branches on something this script cannot
 # see, the value is `read`, which sends the caller back to it. A reviewer's
