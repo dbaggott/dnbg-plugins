@@ -373,7 +373,7 @@ nothing left to weigh.
 
 **Fix before merge is:**
 
-- anything this diff caused: an acceptance criterion it doesn't meet, a
+- a defect this diff caused: an acceptance criterion it doesn't meet, a
   regression, new behavior with no test, or something it made wrong elsewhere —
   a flipped default leaves a documented command wrong in a file the diff never
   touched;
@@ -384,12 +384,12 @@ nothing left to weigh.
 otherwise due, and any fix that is larger or needs its own design, however
 related to the PR.
 
-**Code comments and the PR description clear a higher bar.** A comment
-qualifies only when it actively misleads *and* the code beside it doesn't make
-the error obvious, so a reader is likely to make a real mistake from it. The
-description qualifies only for a statement that misleads in a way that could
+**Code comments and the PR description clear a higher bar.** A comment is Fix
+before merge only when it actively misleads *and* the code beside it doesn't
+make the error obvious, so a reader is likely to make a real mistake from it.
+The description is only for a statement that misleads in a way that could
 cause a later problem; a missing detail, or an error that changes nothing
-anyone does, doesn't.
+anyone does, is cut.
 
 **Once a blocker holds the merge, lower the bar.** The round is already paid
 for, so add what you would otherwise cut or defer: small pre-existing bugs,
