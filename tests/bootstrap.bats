@@ -12,9 +12,7 @@ setup() {
   make_role_tree
   add_role author operator
   MANIFESTS="$BATS_TEST_TMPDIR/manifests"; : > "$MANIFESTS"
-  # Below Linux's ephemeral range (32768+), where a concurrent test's outgoing
-  # connection can hold the port.
-  PORT=$((20000 + RANDOM % 12000))
+  PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("localhost", 0)); print(s.getsockname()[1])')
   export HOME="$BATS_TEST_TMPDIR/home"; mkdir -p "$HOME/Downloads"
   REVIEWER_DIR="$XDG_CONFIG_HOME/dnbg/reviewer"
 }
