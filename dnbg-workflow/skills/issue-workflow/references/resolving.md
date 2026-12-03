@@ -12,6 +12,7 @@ When resolving an issue, the body is the contract — once the freshness probe b
 ### Working the issue
 
 - **Read the issue body first.** It often contains enough context inline; links are usually supplementary, not load-bearing.
+- **Orient on the thread from its digest, never by reading every comment.** `"<skill-dir>/../../scripts/issue-digest.sh" <owner>/<repo> <n>` prints a line per decision row, open delegated question, latest review verdict, and comment it does not classify, each with its URL. Read a comment only when its line bears on the work, by URL: `gh api repos/<owner>/<repo>/issues/comments/<id> --jq .body`, `<id>` being the number after `issuecomment-`.
 - **Run a cheap freshness probe before implementing.** Bodies rot: work partially ships, referenced mechanisms get superseded. Mechanically check the body's anchors — do the named files/functions exist in the current tree; are referenced PRs in the state the body implies (`gh pr view --json state`)? This is existence/state checking, not re-research — don't read content beyond what the probe needs. If the body contradicts the tree, surface the contradiction instead of proceeding (without `AskUserQuestion`: `references/delegated.md`): the issue may be half-shipped, and faithfully implementing it duplicates landed work.
 - **Follow a link only if BOTH are true:**
   1. The current context doesn't answer a specific question you need to proceed (e.g. "what schema does the new column have?", not "what's the general background?").

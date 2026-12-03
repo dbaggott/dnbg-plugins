@@ -85,6 +85,7 @@ FORGE="${FORGE:-github}"
 [ "$FORGE" = github ] || fail unsupported-forge
 
 OWNER="${REPO%%/*}"; NAME="${REPO##*/}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
 # GitHub caps a parent at 100 sub-issues, so one page holds any set.
 # shellcheck disable=SC2016  # GraphQL variables, bound by the flags below.
@@ -141,12 +142,12 @@ printf '%s' "$ISSUE" | jq -e '
 # Run once with no stack, then, under --stacked, again with the bases found for
 # the children the first run names as candidates.
 set_of() {  # <stack object>
-  printf '%s' "$ISSUE" | jq -c --arg slug "$SLUG" --argjson stack "$1" '
+  printf '%s' "$ISSUE" | jq -c -L "$HERE" --arg slug "$SLUG" --argjson stack "$1" '
+  include "lib-review";
   # Each verdict comment, with its first line parsed as `head`.
   def verdicts: [ .nodes[]
     | select(.author != null and (.author.login == $slug or .author.login == ($slug + "[bot]")))
-    | . + { head: (.body // "" | split("\n")[0] | rtrimstr("\r")
-                   | capture("^\\*\\*(?<k>Spec|Set) review(?<m>[^*]*), round [0-9]+: (?<v>READY|CHANGES REQUESTED)\\*\\*")) } ];
+    | . + { head: spec_review_head } ];
   def watermark: (.body // "") | split("lastEditedAt")
     | if length < 2 then null
       else [.[1] | capture("^`?[`:\\s]*(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z|null\\b)")]
@@ -194,7 +195,6 @@ set_of() {  # <stack object>
 OUT=$(set_of '{}') || fail issue-query-shape
 [ "$OUT" != '"overflow"' ] || fail set-overflow
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
 # The field <key> of a `k=v` result line, matched exactly so `verdict_sha=` is
 # not read as `verdict=`.
 field() {  # <key> <line>
