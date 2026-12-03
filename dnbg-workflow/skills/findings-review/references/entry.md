@@ -36,14 +36,16 @@ Who writes an entry:
 
 - **An item you already wrote an entry for**, in an earlier report on the same
   PR, is not written again. Name the existing path.
-- **The reviewer** writes one at its handoff for each item it labelled Not this
-  PR, and one at its close-out for each Fix before merge item it still held
-  when the PR merged or closed without it.
+- **The reviewer** writes one for each item its report lists under Actionable
+  (`<skill-dir>/../reviewer/references/watch.md`, "Report the review"), so a
+  Fix before merge item gets one only at a close-out where it was still held.
 - **The author** writes one at its merge handoff for each item the reviewer
   labelled Not this PR, and for every finding it declined, as
   `<skill-dir>/../git-workflow/references/merge.md`'s "The report that goes
   with the command" has it.
-- **An Author's call item** gets an entry from neither role.
+- **An Author's call item** gets an entry from neither role, and nor does a
+  Not this PR item that names the open issue covering it: name the issue's URL
+  in place of a path.
 - **The orchestrator** writes only the items no agent wrote an entry for. An
   item the reviewer lists without a path is usually one the author's handoff
   lists with one: use that path.

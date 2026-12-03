@@ -13,6 +13,8 @@ The summary goes in the message body, before the tool call — the picker's `que
 - The review state (APPROVED / CHANGES_REQUESTED / COMMENTED).
 - Each actionable finding, one or two sentences: what the reviewer wants changed and where, plus your read when it affects the decision (trivial vs real rework, in-scope vs scope creep — the same inputs the recommendation logic below runs on).
 
+Items under a bold `**Not this PR**` line are not findings, here or in any picker option: you don't act on them in this PR, and they go under Actionable at the merge handoff (`references/merge.md`). Items under `**Author's call**` are yours to check, as `references/review-received.md` says for an approval.
+
 Never call this picker without the summary in front of it — even when the findings are trivial or the right choice seems obvious. "Trivial" is your assessment, and the summary is how the operator checks it.
 
 **The summary must be re-sendable.** The picker's question references the summary above it, but the operator may not be able to see that summary — a terminal rendering glitch, a scrolled-away window, a return from AFK. If the operator indicates they didn't see it ("no summary", "what notes?"), don't re-fire the picker first: re-send the summary as a plain message, then either re-ask or accept a plain-text answer in place of the picker. Losing the summary costs one re-send; a blind pick costs a wrong decision.

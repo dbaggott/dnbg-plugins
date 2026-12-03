@@ -5,10 +5,11 @@ approval, every remaining note is labelled either **Not this PR**, which is
 recorded as a follow-up, or **Author's call**, which depends on something only
 the author can check.
 
-An approval labelled this way goes straight to the merge handoff, without the
-fix-or-merge picker. Its Not this PR items are listed under Actionable. An
-approval without the labels, such as one from a human reviewer, keeps the
-picker.
+An approval labelled this way no longer asks you whether to fix its notes or
+merge as-is: its Not this PR items are listed as follow-ups in the merge
+handoff, and an Author's call item the author finds real is fixed, with one
+more review. An approval without the labels, such as one from a human
+reviewer, still asks.
 
 Once changes are requested, the reviewer also includes smaller fixes it would
 otherwise skip, since a round is already due. Code comments and PR

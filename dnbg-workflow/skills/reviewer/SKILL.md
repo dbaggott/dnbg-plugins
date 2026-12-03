@@ -302,9 +302,8 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
 Pick exactly **one of two outcomes**:
 
 - **`--approve`** — nothing is left for this PR: no note is Fix before merge,
-  per "Sort each note" below. The body carries only Not this PR and Author's
-  call items. `--approve` does NOT mean "ship it"; the merge is still the
-  operator's.
+  per "Sort each note" below. `--approve` does NOT mean "ship it"; the merge is
+  still the operator's.
 - **`--request-changes`** — at least one note is Fix before merge. That
   includes blocking bugs, security issues, deterministic test failures clearly
   tied to the diff, and a design problem the author must fix.
@@ -344,9 +343,9 @@ categories:
 
 1. **Fix before merge**: a change you expect in this PR. Any one makes the
    verdict `--request-changes`, whether it sits inline or in the body.
-2. **Not this PR**: worth a record, but it doesn't belong here. It goes in the
-   `--approve` body and says where it goes: a findings entry you write at your
-   handoff, or the open issue that already covers it, by URL.
+2. **Not this PR**: worth a record, but it doesn't belong here. It says where
+   it goes: a findings entry you write at your handoff, or the open issue that
+   already covers it, by URL. The author doesn't act on it in this PR.
 3. **Author's call**: it looks like a problem, but whether it is one turns on
    something only the author can see — their session, injected context, plugin
    version, environment, intent. It goes in the body and doesn't hold the
@@ -356,9 +355,12 @@ categories:
 4. **Cut**: everything else, including anything you would be content to see
    merged over with no record.
 
-In an `--approve` body, group the items under a bold `**Not this PR**` or
-`**Author's call**` line. The author reads those labels as an approval with
-nothing left to weigh.
+In the review body, under either verdict, group Not this PR and Author's call
+items under a bold `**Not this PR**` or `**Author's call**` line. Every note in
+an `--approve` body sits under one of them; the author reads that as an
+approval with nothing left to weigh. The SHA, what you verified, and the lines
+a review format prescribes, such as issue mode's `A#` grading or a conditional
+approval's run, are not notes.
 
 **First, cut what is worth nothing:**
 
