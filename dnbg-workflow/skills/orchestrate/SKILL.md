@@ -120,11 +120,16 @@ one state a restart cannot recover.
    none, as `issue-workflow`'s `references/claiming.md` describes. When any is
    left, read `references/predecessor.md`, "What step 3 found", which sorts
    them and looks for a predecessor's worktree.
-4. **The log.** Read every comment on the issue. What is still open: a
-   `Delegated question:` that no row's **Question** line links, a `proposed`
-   row with no later row of the same ID, and an operator comment newer than the
-   last row. Rows of an operator check before review
-   (`references/triage.md`, "The row") say where the check stands: when there
+4. **The log.** `issue-digest.sh <owner>/<repo> <n>`, which prints a line per
+   decision row with its **Answer**, per `Delegated question:` no row links,
+   per operator comment newer than the last row, and per comment it does not
+   classify. What is still open: each `question` line, a `proposed` row with no
+   later row of the same ID, and each `operator` line, whose comment you read
+   by its URL with `gh api repos/<owner>/<repo>/issues/comments/<id> --jq
+   .body`, `<id>` being the number after `issuecomment-`. Read an `other`
+   comment the same way only when its first line bears on the run. On
+   `result=ERROR`, say what failed and stop. Rows of an operator check before
+   review (`references/triage.md`, "The row") say where the check stands: when there
    are any, read `references/predecessor.md`, "Where an operator check
    stands", after answering any operator comment that answers the check.
 5. **The design.** Read the issue body. Its "Proposed approach", rejected

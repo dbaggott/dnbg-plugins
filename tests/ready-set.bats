@@ -322,7 +322,7 @@ round_of() {
 # with no file is a read that fails.
 stacked_setup() {
   local d="$BATS_TEST_TMPDIR/scripts"; mkdir -p "$d"
-  cp "$READY" "$d/ready-set.sh"
+  cp "$READY" "${READY%/*}/lib-review.jq" "$d/"
   export SOURCES="$BATS_TEST_TMPDIR/sources" VERDICTS="$BATS_TEST_TMPDIR/verdicts"
   mkdir -p "$SOURCES" "$VERDICTS"
   export SOURCE_CALLS="$BATS_TEST_TMPDIR/source_calls"; : > "$SOURCE_CALLS"

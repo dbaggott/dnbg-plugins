@@ -23,11 +23,16 @@ driven by `SKILL.md`'s single-issue flow, changed only where this file says.
    dispatch a fresh author, and a reviewer when its PR is out of draft, per
    `SKILL.md`'s "Dispatch the author, then the reviewer".
 3. **Read the parent's log**: its decision-log table, and any
-   `Decision log: archived rows` comment. Read every comment on the parent
-   newer than the last row for decisions the operator gave there, then collect
-   every child's rows ("Collect the children's rows"). A `proposed` row is an
-   escalation still waiting, and a `decided` row is work to finish before any
-   dispatch (`references/design-change.md`).
+   `Decision log: archived rows` comment. For decisions the operator gave on
+   the parent, read their comments from `<date>`, the table's last row's date,
+   on: `gh api --paginate repos/<owner>/<repo>/issues/<parent>/comments --jq
+   '.[] | select(.user.login == "<operator>" and .created_at[:10] >= "<date>")
+   | {url: .html_url, body}'`, `<operator>` being the `login=` of `as-role.sh
+   --operator <owner>/<repo>`. Not the digest: its cutoff is the last row
+   comment, and a parent's rows are in its table. Then collect every child's
+   rows ("Collect the children's rows"). A `proposed` row is an escalation
+   still waiting, and a `decided` row is work to finish before any dispatch
+   (`references/design-change.md`).
 4. **Review the design.** Read the parent's body as `SKILL.md`'s step 5 reads
    an issue, then run `issue-workflow`'s critical review on it: the parent is
    yours, not an author's, and a design you believe is wrong is an escalation
@@ -193,11 +198,13 @@ A child worked outside this run has its rows only as its own `Decision log:`
 comments. Take the children from `fetch-issue-set.sh`, run as
 `references/design-change.md` step 2 runs it. Inline, for each child:
 
-1. Read its comments with
-   `gh api --paginate repos/<child owner>/<child repo>/issues/<child>/comments`,
+1. Read its rows with
+   `gh api --paginate repos/<child owner>/<child repo>/issues/<child>/comments
+   --jq '.[] | select(.body | startswith("Decision log: ")) | {url: .html_url, body}'`,
    all three taken from the child's URL, since a child can live in another
-   repo. Keep those whose first line starts with `Decision log: `. Never read
-   the parent's this way: that prefix opens other comments there.
+   repo. It keeps only the comments whose first line starts with
+   `Decision log: `, before any reaches your context. Never read the parent's
+   this way: that prefix opens other comments there.
 2. Append each one whose URL neither the table nor an archived-rows comment
    links, with `log-row.sh` as above:
    `| <date> | <ID> | <child URL> | <answer> (<comment URL>) | <state> |`.
@@ -211,14 +218,15 @@ Then handle each new row as "On start" step 3 does. In a subagent:
 > decision-log table. Write only the rows this prompt names, ask no one, and
 > send no message to any agent.
 > 1. Read the parent's body with `gh issue view <parent> --repo <owner>/<repo>
->    --json body`, and its comments with `gh api --paginate
->    repos/<owner>/<repo>/issues/<parent>/comments`, keeping those opening
->    `Decision log: archived rows`.
-> 2. For each child below, read its comments with `gh api --paginate
->    repos/<its owner>/<its repo>/issues/<its number>/comments`, all three
->    taken from the child's URL. Keep those whose first line starts with
->    `Decision log: ` and whose URL neither the body nor an archived-rows
->    comment links.
+>    --json body`, and its archived rows with `gh api --paginate
+>    repos/<owner>/<repo>/issues/<parent>/comments --jq '.[] | select(.body |
+>    startswith("Decision log: archived rows")) | {url: .html_url, body}'`.
+> 2. For each child below, read its rows with `gh api --paginate
+>    repos/<its owner>/<its repo>/issues/<its number>/comments --jq '.[] |
+>    select(.body | startswith("Decision log: ")) | {url: .html_url, body}'`,
+>    all three taken from the child's URL, which keeps those whose first line
+>    starts with `Decision log: `. Keep those whose URL neither the body nor an
+>    archived-rows comment links.
 > 3. Append each, oldest first, with `<scripts>/log-row.sh <owner>/<repo>
 >    <parent> --table="Decision log" --row='| <today> | <ID> | <child URL> |
 >    <answer> (<comment URL>) | <state> |' --as=orchestrator`. The ID and state are the comment's first line's, the answer

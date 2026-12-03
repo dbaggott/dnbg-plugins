@@ -36,9 +36,9 @@
 # `git-workflow` defines it.
 # A read that fails, or a discovery source not `ok`, leaves the child waiting.
 #
-# A verdict is a comment by `<slug>` or `<slug>[bot]` whose first line is
-# `**Spec review…, round <n>: READY**` or `**Set review…, round <n>: …**`, with
-# READY or CHANGES REQUESTED. The project uses spec review when the parent
+# A verdict is a comment by `<slug>` or `<slug>[bot]`, not minimized, whose
+# first line is `**Spec review…, round <n>: READY**` or
+# `**Set review…, round <n>: …**`, with READY or CHANGES REQUESTED. The project uses spec review when the parent
 # carries one. The parent's are read from its oldest and newest comments, since
 # the design review sits among the first; a child's from its newest, where the
 # latest round sits. A child with no verdict there is `no-ready-verdict`.
@@ -85,6 +85,7 @@ FORGE="${FORGE:-github}"
 [ "$FORGE" = github ] || fail unsupported-forge
 
 OWNER="${REPO%%/*}"; NAME="${REPO##*/}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
 # GitHub caps a parent at 100 sub-issues, so one page holds any set.
 # shellcheck disable=SC2016  # GraphQL variables, bound by the flags below.
@@ -92,8 +93,8 @@ Q='query($owner:String!, $repo:String!, $n:Int!) {
   repository(owner: $owner, name: $repo) {
     issue(number: $n) {
       url number lastEditedAt
-      oldest: comments(first: 100) { nodes { author { login } body url } }
-      newest: comments(last: 100) { totalCount nodes { author { login } body url } }
+      oldest: comments(first: 100) { nodes { author { login } body url isMinimized } }
+      newest: comments(last: 100) { totalCount nodes { author { login } body url isMinimized } }
       subIssues(first: 100) {
         totalCount
         nodes {
@@ -101,7 +102,7 @@ Q='query($owner:String!, $repo:String!, $n:Int!) {
           assignees(first: 20) { totalCount nodes { login } }
           labels(first: 100) { totalCount nodes { name } }
           blockedBy(first: 50) { totalCount nodes { url state stateReason } }
-          comments(last: 100) { nodes { author { login } body } }
+          comments(last: 100) { nodes { author { login } body isMinimized } }
         }
       }
     }
@@ -141,12 +142,12 @@ printf '%s' "$ISSUE" | jq -e '
 # Run once with no stack, then, under --stacked, again with the bases found for
 # the children the first run names as candidates.
 set_of() {  # <stack object>
-  printf '%s' "$ISSUE" | jq -c --arg slug "$SLUG" --argjson stack "$1" '
+  printf '%s' "$ISSUE" | jq -c -L "$HERE" --arg slug "$SLUG" --argjson stack "$1" '
+  include "lib-review";
   # Each verdict comment, with its first line parsed as `head`.
   def verdicts: [ .nodes[]
     | select(.author != null and (.author.login == $slug or .author.login == ($slug + "[bot]")))
-    | . + { head: (.body // "" | split("\n")[0] | rtrimstr("\r")
-                   | capture("^\\*\\*(?<k>Spec|Set) review(?<m>[^*]*), round [0-9]+: (?<v>READY|CHANGES REQUESTED)\\*\\*")) } ];
+    | . + { head: spec_review_head } ];
   def watermark: (.body // "") | split("lastEditedAt")
     | if length < 2 then null
       else [.[1] | capture("^`?[`:\\s]*(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z|null\\b)")]
@@ -194,7 +195,6 @@ set_of() {  # <stack object>
 OUT=$(set_of '{}') || fail issue-query-shape
 [ "$OUT" != '"overflow"' ] || fail set-overflow
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
 # The field <key> of a `k=v` result line, matched exactly so `verdict_sha=` is
 # not read as `verdict=`.
 field() {  # <key> <line>
