@@ -81,7 +81,8 @@ The stderr line, `as-role.sh: result=OK as=<login>
 fallback=<none|unconfigured>`, says whom a call ran as. On `result=ERROR`, or a
 script's `reason=role`, nothing was written: tell the operator the reason it
 gives, and never make the write another way, which would post as the operator
-past an App that is set up. Reads stay under your own `gh` auth.
+past an App that is set up. Reads stay under your own `gh` auth. The closeout
+PR's own writes are the author's, per `references/closeout.md`.
 
 ## On start, read everything from GitHub
 

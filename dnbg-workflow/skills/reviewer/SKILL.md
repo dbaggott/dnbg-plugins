@@ -195,8 +195,8 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
 2. **Read the diff.** First, **read `references/reading-the-diff.md` when** the
    PR changes, gates or removes an existing feature (its identifier families
    are swept before the diff), the ask is that something no longer appears
-   anywhere, you need one file's patch or more than about two questions of the
-   tree, you derive the changed set locally, or the review needs to run the
+   anywhere, you need one file's patch, more than about two questions of the
+   tree or any repo-wide sweep, you derive the changed set locally, or the review needs to run the
    tree, which takes a worktree per `references/worktree.md`.
 
    `gh pr diff <n> --repo <repo>` for the full unified diff;
