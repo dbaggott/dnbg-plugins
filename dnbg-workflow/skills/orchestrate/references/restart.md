@@ -10,9 +10,10 @@ Hand over every issue you hold a claim on, the parent and each child included:
 `claim-issue.sh <owner>/<repo> <n> --handover --as=orchestrator`, which leaves
 the claim standing and tells your successor it may take it without asking. One
 that does not read `result=OK` is named in your restart message: its successor
-will ask about it, as after a death. Then tell the operator that you are restarting and why: they start a fresh session on
-the same URL, which resumes from GitHub and re-claims under `SKILL.md`'s "On
-start, read everything from GitHub".
+will ask about it, as after a death. Then tell the operator that you are
+restarting and why: they start a fresh session on the same URL, which resumes
+from GitHub and re-claims under `SKILL.md`'s "On start, read everything from
+GitHub".
 
 Give your close-out per
 `<skill-dir>/../process-review/references/retrospective.md`'s "When a

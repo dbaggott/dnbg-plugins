@@ -36,7 +36,9 @@ Print three things, in this order.
 reviewer bot's latest spec verdict), `acceptance_row`, `round` (beside a
 `READY` design review: `current`, made in design mode against the body as it
 stands; `stale`, against an earlier body or naming none; `not-design`, a round
-not marked `(design mode)`), `round_url` (that round's comment), `prs` (open PRs that close the issue), and for a child `parent` and
+not marked `(design mode)`), `round_url` (that round's comment), `prs` (open PRs that close the issue, or for a
+plain issue are its multi-repo siblings), `closing` (a closeout PR not yet
+approved at its head: `draft`, or `in-review`), and for a child `parent` and
 `parent_stage`.
 
 **The prompt to paste next**, from `next`, with `<URL>` the issue's URL:
