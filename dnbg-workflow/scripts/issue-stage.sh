@@ -27,14 +27,22 @@
 #                            stands waits on the operator's acceptance; any
 #                            other verdict waits on a review
 #             design-draft   none of the above
-#   plain     in-progress    a claim, or an open PR that closes the issue
+#   plain     in-progress    a claim, or an open PR that closes the issue or is
+#                            its tagged multi-repo sibling
 #             ready          a READY spec verdict, or none
 #             spec-review    a verdict that is not READY
 #
 # Prompt ids: review-spec, accept (a current design-mode READY without the row),
-# decompose, orchestrate, resolve, merge-closeout (closeout with an open closing
-# PR on the parent; without one it is orchestrate), none (closed), unknown
-# (below).
+# decompose, orchestrate, resolve, merge-closeout, none (closed), unknown
+# (below). A closeout is merge-closeout when the parent has an open closing PR
+# and every one is out of draft and approved at its head (pr-verdict.sh's
+# `verdict=APPROVED at_head=1 reviewed_after_head=1`), else orchestrate. A
+# `reviewed_after_head=unknown` is not approval, even where it is permanent: the
+# operator merges that PR from its page, not from this prompt.
+#
+# Every stage is a label for a status line, not the claim check: "in progress"
+# here does not decide whether a session may start work. `issue-workflow`'s
+# `references/claiming.md` is that gate, and it stops on more.
 #
 # The parent's claim outlives its children, since orchestrate claims it at start
 # and nothing removes it, so closeout is read first. A decomposition claims the
@@ -43,7 +51,9 @@
 #
 # `evidence` carries what decided the stage: claim=own|foreign|none,
 # children=<n> open=<n>, verdict=READY|CHANGES-REQUESTED|none|unknown-verdict,
-# acceptance_row=yes|no, prs=<url,...|none>, parent=<url> parent_stage=<stage>,
+# acceptance_row=yes|no, prs=<url,...|none>, closing=draft|in-review (a
+# closeout whose closing PRs are not all approved: draft when any is a draft),
+# parent=<url> parent_stage=<stage>,
 # and beside a childless tracking issue's READY, round=current|stale|not-design
 # (ready-set.sh's verdict_mode and verdict_current), with round_url=<url>, the
 # round's comment, when current.
@@ -159,12 +169,13 @@ case "$CLAIM_LINE" in
   *) passthrough "$CLAIM_LINE" ;;
 esac
 
-# Sets PRS to the open PRs that close the issue. Every source has to answer: a PR
-# one of them missed may be the one that matters. A `relevance=unknown` PR is not
-# one, since the closing source answered without listing it, but a closing PR
-# whose state could not be read may be open. Not run in a subshell, so that
-# `fail` ends the script.
-closing_prs() {
+# Sets PRS to the open PRs whose relevance is one of <relevances>, a `|`
+# alternation of pr-sources.sh's values. Every source has to answer: a PR one of
+# them missed may be the one that matters. A `relevance=unknown` PR is not one,
+# since the closing source answered without listing it, but one of the asked
+# relevances whose state could not be read may be open. Not run in a subshell,
+# so that `fail` ends the script.
+open_prs() {  # <relevances>
   local out line urls
   out=$("$HERE/pr-sources.sh" "$REPO" "$N")
   line=$(tail -1 <<<"$out")
@@ -172,9 +183,35 @@ closing_prs() {
     "result=OK "*"closing=ok search=ok timeline=ok") ;;
     *) fail issue-query ;;
   esac
-  ! grep -q ' relevance=closes state=unknown$' <<<"$out" || fail issue-query
-  urls=$(sed -n 's/^\(https:[^ ]*\) relevance=closes state=OPEN$/\1/p' <<<"$out" | paste -sd, -)
+  ! grep -Eq " relevance=($1) state=unknown\$" <<<"$out" || fail issue-query
+  urls=$(sed -En "s/^(https:[^ ]*) relevance=($1) state=OPEN\$/\1/p" <<<"$out" | paste -sd, -)
   PRS="${urls:-none}"
+}
+
+# Sets CLOSING to approved, draft or in-review for the PRs in PRS: approved only
+# when every one is out of draft and approved at its head, draft when any is a
+# draft. A PR that cannot be read fails the script, as a source does above.
+closing_state() {
+  local url path draft verdict any_draft=0 all_approved=1
+  for url in ${PRS//,/ }; do
+    case "$url" in https://github.com/*/*/pull/*) ;; *) fail issue-query-shape ;; esac
+    path="${url#https://github.com/}"
+    draft=$(gh pr view "$url" --json isDraft --jq .isDraft 2>/dev/null) || fail issue-query
+    case "$draft" in true) any_draft=1 ;; false) ;; *) fail issue-query-shape ;; esac
+    verdict=$("$HERE/pr-verdict.sh" "${path%/pull/*}" "${path##*/}")
+    case "$verdict" in
+      "result=OK "*) ;;
+      "result=ERROR reason=pr-view") fail issue-query ;;
+      *) fail issue-query-shape ;;
+    esac
+    case "$verdict" in
+      *" verdict=APPROVED "*" at_head=1 reviewed_after_head=1 "*) ;;
+      *) all_approved=0 ;;
+    esac
+  done
+  if [ "$any_draft" = 1 ]; then CLOSING=draft
+  elif [ "$all_approved" = 1 ]; then CLOSING=approved
+  else CLOSING=in-review; fi
 }
 
 # ready-set.sh needs a login to match verdicts against. Without one it still
@@ -200,9 +237,11 @@ read -r CHILDREN OPEN CHILD_CLAIMED VERDICT_HELD VERDICT ROUND ROUND_URL < <(pri
 if [ "$KIND" = tracking ]; then
   COUNTS="children=$CHILDREN open=$OPEN"
   if [ "$CHILDREN" -gt 0 ] && [ "$OPEN" -eq 0 ]; then
-    closing_prs
-    if [ "$PRS" = none ]; then say tracking closeout orchestrate "$COUNTS prs=none"
-    else say tracking closeout merge-closeout "$COUNTS prs=$PRS"; fi
+    open_prs closes
+    [ "$PRS" != none ] || say tracking closeout orchestrate "$COUNTS prs=none"
+    closing_state
+    [ "$CLOSING" != approved ] || say tracking closeout merge-closeout "$COUNTS prs=$PRS"
+    say tracking closeout orchestrate "$COUNTS prs=$PRS closing=$CLOSING"
   fi
   if [ "$CHILDREN" -gt 0 ]; then
     if [ "$CLAIM" != none ] || [ "$CHILD_CLAIMED" = true ]; then
@@ -223,7 +262,7 @@ if [ "$KIND" = tracking ]; then
   say tracking design-review review-spec "children=0 acceptance_row=no verdict=$VERDICT"
 fi
 
-closing_prs
+open_prs 'closes|sibling'
 if [ "$CLAIM" != none ] || [ "$PRS" != none ]; then
   say plain in-progress resolve "claim=$CLAIM prs=$PRS"
 fi

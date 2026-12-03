@@ -114,22 +114,112 @@ all_recorded() { [ ! -s "$UNRECORDED" ] || { cat "$UNRECORDED"; false; }; }
   [ "$output" = "result=OK kind=tracking stage=closeout next=orchestrate evidence=children=12 open=0 prs=none" ]
 }
 
-# <issue key suffix> <pr url> <state> -> the PR sources answer one PR that closes the issue
+# <issue key suffix> <state> <pr url>... -> the PR sources answer these PRs, each
+# closing the issue
 closing_pr() {
-  jq --arg i "$R#$1" --arg u "$2" --arg s "$3" '.calls += {
-      ("closing:" + $i): {out: ({closedByPullRequestsReferences: [{url: $u}]} | tojson), exit: 0},
+  local i="$1" st="$2"; shift 2
+  jq --arg i "$R#$i" --arg s "$st" '($ARGS.positional | map({url: .})) as $prs | .calls += {
+      ("closing:" + $i): {out: ({closedByPullRequestsReferences: $prs} | tojson), exit: 0},
       ("timeline:" + $i): {out: "[[]]", exit: 0},
-      ("search:" + $i): {out: ([{url: $u}] | tojson), exit: 0},
-      ("prview:" + $u): {out: ({title: "t", headRefName: "b", closingIssuesReferences: [], state: $s} | tojson), exit: 0}}' "$FIXTURE" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
+      ("search:" + $i): {out: ($prs | tojson), exit: 0}}
+    | reduce $prs[].url as $u (.; .calls += {("prview:" + $u):
+        {out: ({title: "t", headRefName: "b", closingIssuesReferences: [], state: $s} | tojson), exit: 0}})' \
+    "$FIXTURE" --args "$@" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
 }
 
-@test "every child closed with the closing PR open is the closeout PR to merge, though the orchestrator's claim stands" {
+# <pr url> <draft true|false> <review state|NONE> <review time> -> the PR's draft
+# flag and pr-verdict.sh's read of it. Head is commit `h`, made at 10:00; a review
+# lands on `h` at <review time>.
+pr_review() {
+  jq --arg u "$1" --argjson d "$2" --arg v "$3" --arg t "$4" '.calls += {
+      ("draft:" + $u): {out: "\($d)\n", exit: 0},
+      ("verdict:" + $u): {out: ({headRefOid: "h", reviewDecision: "",
+          commits: [{oid: "h", committedDate: "2026-01-01T10:00:00Z"}],
+          reviews: (if $v == "NONE" then [] else
+            [{state: $v, submittedAt: $t, commit: {oid: "h"}}] end)} | tojson), exit: 0}}' \
+    "$FIXTURE" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
+}
+
+# A tracking issue every child of which is closed, claimed by its orchestrator,
+# with <pr url>... open and closing it.
+closeout_with() {
   use tracking-ready
   edit "set:$R#223" '.data.repository.issue.subIssues.nodes |= map(.state = "CLOSED")'
   edit "claim:$R#223" '.data.repository.issue.labels.nodes += [{name: "assigned:agent-session"}]'
-  closing_pr 223 "https://github.com/$R/pull/500" OPEN
+  closing_pr 223 OPEN "$@"
+}
+
+P1="https://github.com/$R/pull/500"
+P2="https://github.com/$R/pull/501"
+CLOSEOUT="result=OK kind=tracking stage=closeout"
+
+@test "a closeout PR approved at its head is the one to merge, though the orchestrator's claim stands" {
+  closeout_with "$P1"
+  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
   run "$STAGE" $R 223 $SLUG
-  [ "$output" = "result=OK kind=tracking stage=closeout next=merge-closeout evidence=children=12 open=0 prs=https://github.com/$R/pull/500" ]
+  [ "$output" = "$CLOSEOUT next=merge-closeout evidence=children=12 open=0 prs=$P1" ]
+  all_recorded
+}
+
+@test "a draft closeout PR, or one still in review, is orchestration's" {
+  closeout_with "$P1"
+  pr_review "$P1" true NONE ""
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=draft" ]
+
+  closeout_with "$P1"
+  pr_review "$P1" false NONE ""
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
+
+  closeout_with "$P1"
+  pr_review "$P1" false CHANGES_REQUESTED 2026-01-01T11:00:00Z
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
+}
+
+@test "an approval made before the head commit is in review" {
+  closeout_with "$P1"
+  pr_review "$P1" false APPROVED 2026-01-01T09:00:00Z
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
+}
+
+@test "an approval pr-verdict.sh cannot place against head is in review" {
+  closeout_with "$P1"
+  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
+  edit "verdict:$P1" '.commits = [{oid: "older", committedDate: "2026-01-01T09:00:00Z"}]'
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
+}
+
+@test "two closing PRs, one approved and one a draft, read as a draft" {
+  closeout_with "$P1" "$P2"
+  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
+  pr_review "$P2" true NONE ""
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1,$P2 closing=draft" ]
+  all_recorded
+}
+
+@test "a closing PR whose draft flag cannot be read is a query failure" {
+  closeout_with "$P1"
+  run "$STAGE" $R 223 $SLUG
+  [[ "$output" =~ ^result=ERROR\ reason=issue-query\ now= ]]
+}
+
+@test "an open tagged sibling PR puts a plain issue in progress" {
+  use plain-ready
+  closing_pr 407 OPEN
+  local u="https://github.com/acme/infra/pull/9"
+  jq --arg i "$R#407" --arg u "$u" '.calls += {
+      ("search:" + $i): {out: ([{url: $u}] | tojson), exit: 0},
+      ("prview:" + $u): {out: ({title: "[b] infra half", headRefName: "b",
+          closingIssuesReferences: [], state: "OPEN"} | tojson), exit: 0}}' \
+    "$FIXTURE" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
+  run "$STAGE" $R 407 $SLUG
+  [ "$output" = "result=OK kind=plain stage=in-progress next=resolve evidence=claim=none prs=$u" ]
+  all_recorded
 }
 
 @test "a claim on a tracking issue with no children yet is not orchestration" {
@@ -141,12 +231,12 @@ closing_pr() {
 
 @test "an open PR that closes a plain issue puts it in progress; a merged one does not" {
   use plain-ready
-  closing_pr 407 "https://github.com/$R/pull/500" OPEN
+  closing_pr 407 OPEN "https://github.com/$R/pull/500"
   run "$STAGE" $R 407 $SLUG
   [ "$output" = "result=OK kind=plain stage=in-progress next=resolve evidence=claim=none prs=https://github.com/$R/pull/500" ]
 
   use plain-ready
-  closing_pr 407 "https://github.com/$R/pull/500" MERGED
+  closing_pr 407 MERGED "https://github.com/$R/pull/500"
   run "$STAGE" $R 407 $SLUG
   [ "$output" = "result=OK kind=plain stage=ready next=resolve evidence=claim=none prs=none verdict=none" ]
 }
@@ -298,7 +388,7 @@ edited_at() { edit "set:$R#223" ".data.repository.issue.lastEditedAt = $1"; }
 # issue in progress, so the stage is not answered without it.
 @test "a closing PR whose state could not be read is a query failure, not ready" {
   use plain-ready
-  closing_pr 407 "https://github.com/$R/pull/500" OPEN
+  closing_pr 407 OPEN "https://github.com/$R/pull/500"
   jq --arg u "https://github.com/$R/pull/500" '.calls["prview:" + $u].exit = 1' \
     "$FIXTURE" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
   run "$STAGE" $R 407 $SLUG
