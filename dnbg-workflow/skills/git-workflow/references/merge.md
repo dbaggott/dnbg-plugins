@@ -77,9 +77,9 @@ more change, where the same item read after the merge costs a second PR.
   assumption the change now rests on, a check that passed for a reason worth
   knowing, and a finding you declined because the operator told you to, naming
   where they said so.
-- **Actionable**: findings deferred with "Merge as-is", a follow-up the reviewer
-  raised that you didn't take on your own judgement, setup or config the merged
-  change will need, an out-of-scope defect you left alone.
+- **Actionable**: each item the reviewer labelled Not this PR, findings
+  deferred with "Merge as-is", setup or config the merged change will need, an
+  out-of-scope defect you left alone.
 
 Write each item's findings entry now, at this handoff, per
 `<skill-dir>/../findings-review/references/entry.md`, and name its path on the
