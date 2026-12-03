@@ -7,6 +7,7 @@
 #     --question=<text> --answer=<text> --basis=<text> \
 #     [--parent=<parent issue URL> [--entry=<text>] [--table-state=<state>]] \
 #     --as=<role>
+#   decision-row.sh <owner/repo> <n> --next-id
 #
 # The comment reads, with no trailing newline:
 #   Decision log: <ID> — <state>
@@ -38,6 +39,14 @@
 # so a re-run on a later day appends nothing new either. `comment` means
 # listing the issue's comments or posting the row failed, so the outcome is
 # unknown; `role` means the resolver refused and nothing was read or written.
+#
+# `--next-id` writes nothing and takes no other flag. It reads the issue's
+# comments and prints the ID a new decision on it takes, `<n>-D<k>`, where <k>
+# is one more than the highest among comments whose first line opens
+# `Decision log: <n>-D<k>`, and 1 with none: the highest, not a count, since
+# one decision's `proposed` and `decided` rows share an ID.
+#   result=OK next=<n>-D<k>
+#   result=ERROR reason=bad-args|unsupported-forge|comment now=<iso>
 #
 # ⚠️ THE FORGE IS ASSUMED TO BE GITHUB: the `FORGE` guard
 # below refuses any other forge. The output above is not GitHub-shaped.
@@ -88,6 +97,20 @@ REPO="${1:-}"; N="${2:-}"
 shift 2
 case "$REPO" in */*/*|/*|*/) fail bad-args ;; */*) ;; *) fail bad-args ;; esac
 case "$N" in ''|0*|*[!0-9]*) fail bad-args ;; esac
+
+if [ "$*" = --next-id ]; then
+  FORGE="${FORGE:-github}"
+  [ "$FORGE" = github ] || fail unsupported-forge
+  # shellcheck disable=SC2016  # jq program, not shell.
+  K=$(gh api --paginate "repos/$REPO/issues/$N/comments" 2>/dev/null |
+    jq -rn --arg n "$N" '
+      [ inputs[] | (.body // "") | split("\n")[0]
+        | capture("^Decision log: \($n)-D(?<k>[0-9]+)(\\s|$)").k | tonumber ]
+      | (max // 0) + 1') || fail comment
+  [[ "$K" =~ ^[1-9][0-9]*$ ]] || fail comment
+  echo "result=OK next=$N-D$K"
+  exit 0
+fi
 
 ID=""; STATE=""; QUESTION=""; ANSWER=""; BASIS=""; PARENT=""; ENTRY=""
 TABLE_STATE=""; AS=""; SEEN=" "
