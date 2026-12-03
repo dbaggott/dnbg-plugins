@@ -128,8 +128,8 @@ one state a restart cannot recover.
    by its URL with `gh api repos/<owner>/<repo>/issues/comments/<id> --jq
    .body`, `<id>` being the number after `issuecomment-`. Read an `other`
    comment the same way only when its first line bears on the run. On
-   `result=ERROR`, say what failed and stop. Rows of an operator check before review
-   (`references/triage.md`, "The row") say where the check stands: when there
+   `result=ERROR`, say what failed and stop. Rows of an operator check before
+   review (`references/triage.md`, "The row") say where the check stands: when there
    are any, read `references/predecessor.md`, "Where an operator check
    stands", after answering any operator comment that answers the check.
 5. **The design.** Read the issue body. Its "Proposed approach", rejected

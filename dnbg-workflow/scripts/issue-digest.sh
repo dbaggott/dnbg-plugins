@@ -27,8 +27,9 @@
 #     drop a `[bot]` suffix, which GraphQL omits and REST spells.
 #   - `Decision log:` opens a `row`. Its first line and its first line opening
 #     `**Answer:**`, when it has one, are each cut at 160 characters.
-#   - `Delegated question:` opens a `question` when no row's `**Question:**`
-#     line holds its URL, else nothing: the row that links it answers it.
+#   - `Delegated question:` opens a `question`, its first line cut at 160, when
+#     no row's `**Question:**` line holds its URL, else nothing: the row that
+#     links it answers it.
 #   - `Usage:` alone is `usage`.
 #   - A minimized comment is `minimized`.
 #   - The rest are `operator` when the operator wrote it after the latest row,
