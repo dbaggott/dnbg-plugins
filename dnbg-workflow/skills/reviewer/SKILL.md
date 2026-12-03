@@ -301,15 +301,13 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
 
 Pick exactly **one of two outcomes**:
 
-- **`--approve`** — the diff is clean enough to merge. The default for any PR
-  without blocking issues. Non-blocking observations (suggestions, nits, design
-  alternatives, follow-up ideas) go in the `--approve` body — they don't change
-  the verdict. `--approve` does NOT mean "ship it"; it means "I have no blocking
-  objections to merge." The human merger reads the body to decide whether to act
-  on observations first.
-- **`--request-changes`** — blocking bugs, security issues, deterministic test
-  failures clearly tied to the diff, or a design problem the author MUST fix
-  before merge. Reserve for things that genuinely block merge.
+- **`--approve`** — nothing is left for this PR: no note is Fix before merge,
+  per "Sort each note" below. The body carries only Not this PR and Author's
+  call items. `--approve` does NOT mean "ship it"; the merge is still the
+  operator's.
+- **`--request-changes`** — at least one note is Fix before merge. That
+  includes blocking bugs, security issues, deterministic test failures clearly
+  tied to the diff, and a design problem the author must fix.
 
 There is no third option. `--comment` exists in `gh pr review` but you don't use
 it: it reads as "observations, but no approval" — an ambiguous signal that
@@ -329,44 +327,80 @@ someone resolves it: the human merging reads that as an outstanding ask, and
 where `required_conversation_resolution` is on it blocks the merge outright.
 Assume it may be on, per "Repo settings you cannot read".
 
-"Does it request action" is the wrong test, because a nit passes it — "switch
-`--` to an em dash" asks for a change on a line, and still shouldn't stop a
-merge. Anything you would be content to see merged over goes in the review
-**body**: FYIs, "worth noting", wording preferences, alternatives you don't need
-taken.
+"Does it request action" is the wrong test, because a nit passes it. A note
+that isn't Fix before merge never gets a thread: it is Not this PR or Author's
+call in the body, or it is cut.
 
 **And never call an open thread non-blocking.** "Merge over it if you'd rather
 not spend the round", written in the body while a thread you filed is open, is a
 contradiction the merge box settles against you. If it really is fine to merge
 over, it belongs in the body and the thread should not exist.
 
-### What earns a place in the body
+### Sort each note
 
-An observation costs a round whether or not it blocks the merge: the author acts,
-HEAD moves, and a moved HEAD owes a fresh verdict and a fresh CI run. Right price
-for a real finding, pure loss for a musing. Test each one before it goes in:
+You decide what each note leads to; after an approval, the author weighs
+nothing on its own judgement. Each note goes in one of the following
+categories:
 
-- **Could acting on it change a tracked file?** The bar is file-change potential,
-  not interestingness. The PR description is the exception, and for this rule's
-  own reason: editing it costs no push, no CI run and no fresh verdict, so a
-  stale claim there is worth raising precisely because acting on it is free.
-- **Did this diff change it, or make it wrong?** Both clauses count — a flipped
-  default leaves a pre-existing documented command wrong in a file the diff never
-  touched. Neither, and it belongs to a different PR.
-- **Does your own phrasing argue it down?** "Defensible", "reasonable either
-  way", "just noting" — you have already reached "no change needed"; cut it.
-  ("Avoid noise" bans content-free commentary, not the well-argued note that
-  talks itself out.)
-- **Could you be wrong in a way only the author can check?** You see the PR, the
-  diff and the repo, never their session — injected context, plugin version, tool
-  availability. "Your stamp says X and should say Y" settles only by the author
-  asserting private state. Drop it, or phrase it so it costs no reply.
-- **Re-reviewing? Would it have been worth raising in round 1 had the text
-  shipped this way?** A correct fix wants confirming, not annotating. The bar
-  rises each round, and clearing it still isn't the same as being worth it.
+1. **Fix before merge**: a change you expect in this PR. Any one makes the
+   verdict `--request-changes`, whether it sits inline or in the body.
+2. **Not this PR**: worth a record, but it doesn't belong here. It goes in the
+   `--approve` body and says where it goes: a findings entry you write at your
+   handoff, or the open issue that already covers it, by URL.
+3. **Author's call**: it looks like a problem, but whether it is one turns on
+   something only the author can see — their session, injected context, plugin
+   version, environment, intent. It goes in the body and doesn't hold the
+   merge; the author fixes it if it is real, drops it if not, and owes you no
+   reply either way. It is for missing information only: whether a note is
+   worth fixing is yours to decide.
+4. **Cut**: everything else, including anything you would be content to see
+   merged over with no record.
 
-Then hand the pacing decision over in a sentence, not a heading: **"None of this
-needs a round before merge"**, not a section headed "Non-blocking".
+In an `--approve` body, group the items under a bold `**Not this PR**` or
+`**Author's call**` line. The author reads those labels as an approval with
+nothing left to weigh.
+
+**First, cut what is worth nothing:**
+
+- acting on it could change neither a tracked file nor the PR description;
+- your own phrasing argues it down — "defensible", "reasonable either way",
+  "just noting" — so you have already reached "no change needed". ("Avoid
+  noise" bans content-free commentary, not the well-argued note that talks
+  itself out.)
+- you are re-reviewing, and it would not have been worth raising in round 1
+  had the text shipped this way. A correct fix wants confirming, not
+  annotating.
+
+**Fix before merge is:**
+
+- anything this diff caused: an acceptance criterion it doesn't meet, a
+  regression, new behavior with no test, or something it made wrong elsewhere —
+  a flipped default leaves a documented command wrong in a file the diff never
+  touched;
+- a serious pre-existing bug in code you read, when the fix is local and needs
+  no new design.
+
+**Not this PR is** a small pre-existing bug that isn't serious, when no round is
+otherwise due, and any fix that is larger or needs its own design, however
+related to the PR.
+
+**Code comments and the PR description clear a higher bar.** A comment
+qualifies only when it actively misleads *and* the code beside it doesn't make
+the error obvious, so a reader is likely to make a real mistake from it. The
+description qualifies only for a statement that misleads in a way that could
+cause a later problem; a missing detail, or an error that changes nothing
+anyone does, doesn't.
+
+**Once a blocker holds the merge, lower the bar.** The round is already paid
+for, so add what you would otherwise cut or defer: small pre-existing bugs,
+marginal fixes in scope, and comments and description text below their bar.
+For a comment that fails in a minor way, ask for it to be deleted or cut down
+rather than reworded, so the churn leaves less to go stale.
+
+**With no blocker, the price of a round decides the borderline.** A round costs
+a push, a CI run and a fresh verdict, and it grows with the size of the PR and
+the context both sides carry to re-read it. On a small PR a marginal fix can
+justify a round; on a large one it is Not this PR, or cut.
 
 **Keep CI status out of the body.** A check result that changes your verdict is a
 finding and goes in as one (step 3 of "How to do the work"); one that does not
@@ -577,9 +611,9 @@ content is the verdict.
 
 ## When to ask, when to skip
 
-- **Don't `--request-changes` for style nits, and don't file them on a line
-  either** — a thread blocks the merge just as surely. Use `--approve` and put
-  the nit in the body.
+- **Don't hold a merge for a style nit alone**, by verdict or by thread. Cut
+  it, unless a blocker already holds the merge, when it is Fix before merge
+  with the rest.
 - **One back-and-forth max on disagreements.** If you and the author disagree on
   a design point after one exchange, state your position briefly, defer to the
   human(s) on the PR, and stop.
