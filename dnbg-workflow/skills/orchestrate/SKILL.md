@@ -232,9 +232,10 @@ own Summary.
   "Surface design changes that emerge mid-implementation", and triage from the
   comment once its URL comes back;
 - the author's PR URL at send-to-review — a departure in the PR description
-  that no `Delegated question:` posts goes back to the author as above, and
-  the reviewer waits for its next send-to-review; otherwise dispatch the
-  reviewer, unless one is already reviewing that PR;
+  that no `Delegated question:` posts goes back to the author as above. Once
+  it is triaged, an answer other than the change as built sends the author
+  back, so the reviewer waits for its next send-to-review; otherwise dispatch
+  the reviewer, unless one is already reviewing that PR;
 - the author's merge handoff — relay it, under "Relay the merge handoff";
   its merge watch is armed;
 - the author's reminder that the PR is still open and needs merging — relay
@@ -283,9 +284,9 @@ A question reaches you as the asking agent's report, which links its
 log. Send the answer to the agent that asked.
 
 A departure from the design that an author reports as made rather than asks is
-a question it skipped. Triage it the same way, with the comment or the PR that
-reports it as the row's **Question**; an answer other than the change as built
-sends the author back to rework it.
+a question it skipped: it is posted first ("Wait on subagent reports"), then
+triaged the same way. An answer other than the change as built sends the author
+back to rework it.
 
 Triage it against the design (step 5) under the allowlist in
 `references/triage.md`, which also gives the log row's exact shape. You read it
