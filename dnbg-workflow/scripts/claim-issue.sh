@@ -77,20 +77,21 @@ shift 2
 case "$REPO" in */*/*|/*|*/) fail bad-args ;; */*) ;; *) fail bad-args ;; esac
 case "$N" in ''|*[!0-9]*) fail bad-args ;; esac
 
-CLAIM=0; RELEASE=0; HANDOVER=0; LABEL="assigned:agent-session"; STAMP=""; AS=""
+CLAIM=0; RELEASE=0; HANDOVER=0; LABEL="assigned:agent-session"; LABEL_GIVEN=0; STAMP=""; AS=""
 for a in "$@"; do
   case "$a" in
     --claim)   CLAIM=1 ;;
     --release) RELEASE=1 ;;
     --handover) HANDOVER=1 ;;
     --as=?*)   AS="${a#--as=}" ;;
-    --label=*) LABEL="${a#--label=}" ;;
+    --label=*) LABEL="${a#--label=}"; LABEL_GIVEN=1 ;;
     --stamp=*) STAMP="${a#--stamp=}" ;;
     *) fail bad-args ;;
   esac
 done
 [ $((CLAIM + RELEASE + HANDOVER)) -le 1 ] || fail bad-args
-[ "$CLAIM" = 1 ] || [ -z "$STAMP" ] || fail bad-args
+[ $((RELEASE + HANDOVER)) = 0 ] || [ -z "$STAMP" ] || fail bad-args
+[ "$HANDOVER" = 0 ] || [ "$LABEL_GIVEN" = 0 ] || fail bad-args
 case "$LABEL" in assigned:) fail bad-args ;; assigned:*) ;; *) fail bad-args ;; esac
 case "$STAMP" in *[!0-9A-Za-z.+-]*) fail bad-args ;; esac
 

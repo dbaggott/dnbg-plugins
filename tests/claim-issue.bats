@@ -311,6 +311,8 @@ EOF
   [[ "$output" == *"reason=bad-args"* ]]
   run "$CLAIM" o/r 7 --handover --stamp=2026.10.5
   [[ "$output" == *"reason=bad-args"* ]]
+  run "$CLAIM" o/r 7 --handover --label=assigned:bot-x
+  [[ "$output" == *"reason=bad-args"* ]]
   [ ! -s "$CALLS" ]
 }
 

@@ -193,6 +193,20 @@ CLOSEOUT="result=OK kind=tracking stage=closeout"
   [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
 }
 
+@test "a bot approval short of the repo's required reviews is in review" {
+  closeout_with "$P1"
+  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
+  edit "verdict:$P1" '.reviewDecision = "REVIEW_REQUIRED"'
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
+
+  closeout_with "$P1"
+  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
+  edit "verdict:$P1" '.reviewDecision = "APPROVED"'
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "$CLOSEOUT next=merge-closeout evidence=children=12 open=0 prs=$P1" ]
+}
+
 @test "two closing PRs, one approved and one a draft, read as a draft" {
   closeout_with "$P1" "$P2"
   pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z

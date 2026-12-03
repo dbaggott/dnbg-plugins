@@ -36,7 +36,9 @@
 # decompose, orchestrate, resolve, merge-closeout, none (closed), unknown
 # (below). A closeout is merge-closeout when the parent has an open closing PR
 # and every one is out of draft and approved at its head (pr-verdict.sh's
-# `verdict=APPROVED at_head=1 reviewed_after_head=1`), else orchestrate. A
+# `verdict=APPROVED at_head=1 reviewed_after_head=1`, and `review_decision`
+# empty or APPROVED, since where the repo requires approvals that is GitHub's
+# answer), else orchestrate. A
 # `reviewed_after_head=unknown` is not approval, even where it is permanent: the
 # operator merges that PR from its page, not from this prompt.
 #
@@ -205,7 +207,8 @@ closing_state() {
       *) fail issue-query-shape ;;
     esac
     case "$verdict" in
-      *" verdict=APPROVED "*" at_head=1 reviewed_after_head=1 "*) ;;
+      *" verdict=APPROVED "*" at_head=1 reviewed_after_head=1 review_decision= "*|\
+      *" verdict=APPROVED "*" at_head=1 reviewed_after_head=1 review_decision=APPROVED "*) ;;
       *) all_approved=0 ;;
     esac
   done

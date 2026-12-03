@@ -65,7 +65,9 @@ Decision log: <ID> — <state>
   one cites its heading, as in `Decision log: Proposed approach — applied`. A
   new decision takes the next unused `<n>-D<k>` on this issue, where `<n>` is
   the issue number, so it cannot collide with the parent's own IDs:
-  `decision-row.sh <owner>/<repo> <n> --next-id` prints it as `next=`.
+  `decision-row.sh <owner>/<repo> <n> --next-id` prints it as `next=`. It
+  reserves nothing, so take it for one decision at a time, after posting the
+  last one's first row.
 - **`<state>`** is `proposed` for a question escalated and not yet answered,
   `decided` for an answer given, and `applied` for an existing decision applied
   to a new case.
