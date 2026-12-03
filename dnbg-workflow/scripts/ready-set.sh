@@ -36,9 +36,9 @@
 # `git-workflow` defines it.
 # A read that fails, or a discovery source not `ok`, leaves the child waiting.
 #
-# A verdict is a comment by `<slug>` or `<slug>[bot]` whose first line is
-# `**Spec review…, round <n>: READY**` or `**Set review…, round <n>: …**`, with
-# READY or CHANGES REQUESTED. The project uses spec review when the parent
+# A verdict is a comment by `<slug>` or `<slug>[bot]`, not minimized, whose
+# first line is `**Spec review…, round <n>: READY**` or
+# `**Set review…, round <n>: …**`, with READY or CHANGES REQUESTED. The project uses spec review when the parent
 # carries one. The parent's are read from its oldest and newest comments, since
 # the design review sits among the first; a child's from its newest, where the
 # latest round sits. A child with no verdict there is `no-ready-verdict`.
@@ -93,8 +93,8 @@ Q='query($owner:String!, $repo:String!, $n:Int!) {
   repository(owner: $owner, name: $repo) {
     issue(number: $n) {
       url number lastEditedAt
-      oldest: comments(first: 100) { nodes { author { login } body url } }
-      newest: comments(last: 100) { totalCount nodes { author { login } body url } }
+      oldest: comments(first: 100) { nodes { author { login } body url isMinimized } }
+      newest: comments(last: 100) { totalCount nodes { author { login } body url isMinimized } }
       subIssues(first: 100) {
         totalCount
         nodes {
@@ -102,7 +102,7 @@ Q='query($owner:String!, $repo:String!, $n:Int!) {
           assignees(first: 20) { totalCount nodes { login } }
           labels(first: 100) { totalCount nodes { name } }
           blockedBy(first: 50) { totalCount nodes { url state stateReason } }
-          comments(last: 100) { nodes { author { login } body } }
+          comments(last: 100) { nodes { author { login } body isMinimized } }
         }
       }
     }

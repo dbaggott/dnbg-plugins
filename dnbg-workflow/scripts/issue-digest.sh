@@ -137,7 +137,7 @@ OUT=$(jq -rs -L "$HERE" --arg claim "${CLAIM#result=}" --arg claim_at "$CLAIM_AT
                      and any(lines_of[]; test("^claimed by"; "i")
                              and ($claim_id == "none" or contains("(\($claim_id))")))) | .url ]
      | last) as $claim_url
-  | ([ $c[] | select(.isMinimized | not) | . as $x | ($x | review_head) as $h
+  | ([ $c[] | . as $x | ($x | review_head) as $h
        | $x + { kind: $h.k } ]
      | group_by([.who, .kind]) | map(max_by(.i) | .url)) as $latest
   | [ $c[]

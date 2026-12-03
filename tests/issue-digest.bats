@@ -180,6 +180,15 @@ EOF
   [[ "$line" != *"$long"* ]]
 }
 
+@test "a minimized latest verdict is withdrawn for ready-set.sh too, so the two still agree" {
+  thread "$(c 1 "$BOT" '**Spec review, round 1: READY**')" \
+         "$(c 2 "$BOT" '**Spec review, round 2: CHANGES REQUESTED**' true)"
+  run "$D/ready-set.sh" o/r 7 --slug="$BOT"
+  [ "$(head -1 <<<"$output" | jq -r .parent.verdict_url)" = "${U}#issuecomment-1" ]
+  run "$DIGEST" o/r 7
+  [ "$(grep '^verdict ' <<<"$output")" = "verdict 2026-01-01T00:01:00Z ${U}#issuecomment-1 rev-bot **Spec review, round 1: READY**" ]
+}
+
 @test "a bot login loses its [bot] suffix, so its rounds are one author's" {
   thread "$(c 1 "$BOT[bot]" '**Set review, round 1: CHANGES REQUESTED**')" \
          "$(c 2 "$BOT" '**Set review, round 2: READY**')"
