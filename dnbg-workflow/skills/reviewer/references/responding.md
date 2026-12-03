@@ -75,7 +75,11 @@ Resolve **only** threads where the finding was actually answered. Don't
 blanket-resolve — a thread where the author pushed or replied but didn't address
 your point stays open so they know to come back to it.
 
-The exception is a thread that should never have been filed: if a nit of yours is
-the last thing blocking the merge, resolve it and restate the point in-thread as
-a suggestion. A genuine finding does not qualify — it stays open as the last
+The exception is a thread that should never have been filed: if a thread of
+yours that "Sort each note" in `SKILL.md` would not make Fix before merge is the
+last thing blocking the merge, resolve it, and restate the point under
+`**Not this PR**` in the re-verdict body that follows, or drop it. The author
+reads labelled items from review bodies, not thread replies. A nit filed while
+a blocker held the merge was Fix before merge when filed, so it is not this
+exception. A genuine finding does not qualify — it stays open as the last
 blocker, which is a blocked merge working correctly.

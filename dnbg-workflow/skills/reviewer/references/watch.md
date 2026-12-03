@@ -163,9 +163,10 @@ Under the headings:
 - **Observations**: a pattern worth knowing, a risk you checked and found
   handled, an area the change leaves untouched but adjacent, and a finding the
   author declined in a reply saying the operator told it to.
-- **Actionable**: any other finding you raised that stands unaddressed, a
-  thread you resolved on the author's reasoning that you still think deserves a
-  follow-up, a coverage gap the diff carries.
+- **Actionable**: each Not this PR item from your reviews, a thread you
+  resolved on the author's reasoning that you still think deserves a
+  follow-up, and, at the close-out, each Fix before merge item you still held
+  when the PR merged or closed without it.
 
 One turn can owe several reports, as when the issue-scoped mode approves one PR
 on the wake that another merged. Give each report its own first line at the

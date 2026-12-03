@@ -36,19 +36,24 @@ Who writes an entry:
 
 - **An item you already wrote an entry for**, in an earlier report on the same
   PR, is not written again. Name the existing path.
-- **The reviewer** writes one for every finding it raised that stands
-  unaddressed at its handoff, or at its close-out on a PR it gave no handoff.
-- **The author** writes one at its merge handoff for every finding it declined,
-  as `<skill-dir>/../git-workflow/references/merge.md`'s "The report that goes
+- **The reviewer** writes one for each item its report lists under Actionable
+  (`<skill-dir>/../reviewer/references/watch.md`, "Report the review"), so a
+  Fix before merge item gets one only at a close-out where it was still held.
+- **The author** writes one at its merge handoff for each item the reviewer
+  labelled Not this PR, and for every finding it declined, as
+  `<skill-dir>/../git-workflow/references/merge.md`'s "The report that goes
   with the command" has it.
+- **An Author's call item** gets an entry from neither role, and nor does a
+  Not this PR item that names the open issue covering it: name the issue's URL
+  in place of a path.
 - **The orchestrator** writes only the items no agent wrote an entry for. An
   item the reviewer lists without a path is usually one the author's handoff
   lists with one: use that path.
 
-Apart from the operator-ordered decline above, which gets none, a finding the
-author declined and the reviewer still holds therefore gets an entry from each:
-that is the expected pair, which the sweep merges as one item, as it does any
-other duplicate.
+Apart from the operator-ordered decline above and an issue-covered Not this PR
+item, which get none, a Not this PR item, or a finding the author declined and
+the reviewer still holds, therefore gets an entry from each: that is the expected pair, which the sweep merges as
+one item, as it does any other duplicate.
 
 ## Where it goes
 

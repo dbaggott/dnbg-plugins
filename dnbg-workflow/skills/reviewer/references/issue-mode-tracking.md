@@ -79,7 +79,8 @@ closeout PR, the one PR that closes the parent (`orchestrate`'s
    then gives the merged-PR union by URL and **one line per `A#`, every one
    named**: met, with its evidence (a PR, a file at the merged commit, a
    recorded run), or a finding with the ID `<parent>-B<n>`, or `<parent>-O<n>`
-   for an observation. Every round carries every `A#` line, re-graded rather
+   for a note `SKILL.md`'s "Sort each note" makes Not this PR or Author's call,
+   under that label. Every round carries every `A#` line, re-graded rather
    than carried over: this overrides `SKILL.md`'s rule that a re-verdict body
    states only what changed, since these lines are what the operator merges
    on.
