@@ -77,7 +77,9 @@ your point stays open so they know to come back to it.
 
 The exception is a thread that should never have been filed: if a thread of
 yours that "Sort each note" in `SKILL.md` would not make Fix before merge is the
-last thing blocking the merge, resolve it and restate the point in-thread as Not
-this PR, or drop it. A nit filed while a blocker held the merge was Fix before
-merge when filed, so it is not this exception. A genuine finding does not qualify — it stays open as the last
+last thing blocking the merge, resolve it, and restate the point under
+`**Not this PR**` in the re-verdict body that follows, or drop it. The author
+reads labelled items from review bodies, not thread replies. A nit filed while
+a blocker held the merge was Fix before merge when filed, so it is not this
+exception. A genuine finding does not qualify — it stays open as the last
 blocker, which is a blocked merge working correctly.

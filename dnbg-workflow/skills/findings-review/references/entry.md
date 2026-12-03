@@ -50,9 +50,9 @@ Who writes an entry:
   item the reviewer lists without a path is usually one the author's handoff
   lists with one: use that path.
 
-Apart from the operator-ordered decline above, which gets none, a Not this PR
-item, or a finding the author declined and the reviewer still holds, therefore
-gets an entry from each: that is the expected pair, which the sweep merges as
+Apart from the operator-ordered decline above and an issue-covered Not this PR
+item, which get none, a Not this PR item, or a finding the author declined and
+the reviewer still holds, therefore gets an entry from each: that is the expected pair, which the sweep merges as
 one item, as it does any other duplicate.
 
 ## Where it goes
