@@ -98,14 +98,10 @@ had; fix what the message names (`reviewer-setup` covers installing an App on
 an account) rather than running the command another way. A configured author
 never falls back to your account.
 
-Pushes take no prefix: step 4's `--install` configures the worktree's own git
-config with a credential helper that asks the resolver on every push, and turns
-an SSH `origin` into an HTTPS push URL so the helper is asked at all. The main
-checkout keeps your own credential. Commits stay yours: nothing changes
-`user.name`, `user.email` or the Co-Authored-By trailer. With no author App and
-an SSH `origin`, pushes then go over HTTPS with `gh`'s own token, which needs
-the `workflow` scope to push a change under `.github/workflows/`: `gh auth
-status` lists the scopes, and `gh auth refresh -s workflow` adds it.
+Pushes take no prefix: step 4's `--install` has the worktree's pushes ask the
+resolver, and the main checkout keeps your own credential. Commits stay yours:
+nothing changes `user.name`, `user.email` or the Co-Authored-By trailer. When a
+push from a worktree is refused, read `references/push-credentials.md`.
 
 ## Know the repo's merge settings
 
@@ -131,8 +127,6 @@ Throughout this skill and its references, `<skill-dir>` is the **Base directory*
 **Whether HEAD is approved** is `pr-verdict.sh`'s answer, never branch
 protection's: read `references/approval.md` before telling the operator a PR is
 ready to merge, or merging one.
-
-For a multi-repo change, read this **per repo**. Siblings genuinely differ, and a setting borrowed from the wrong one produces a merge command that fails or a cleanup step that silently does nothing.
 
 ## Writing the PR description
 
@@ -182,7 +176,7 @@ A PR resolving an issue whose title starts with a `[<slug>]` tag — a tracking 
 
 ## After opening a draft PR
 
-**Before this picker, if you made a substantive design change mid-implementation** — a departure from the approach agreed at pickup (the issue's "Proposed approach", or, for a PR with no issue, whatever you and the operator settled on in chat), a contract/interface change, anything a reviewer would be surprised by — surface that change and its rationale in chat *first* (without `AskUserQuestion`, as a `Delegated question:` of its own per `issue-workflow`'s `references/delegated.md`, posted before the send-to-review question and with the built state as one of its options), per `issue-workflow`'s `references/resolving.md`, "Surface design changes that emerge mid-implementation". The operator must learn the design moved before review and manual testing run against it, not discover it inside the review. This applies to any PR — without an issue, the agreed design lives in the chat thread instead of an issue body.
+**Before this picker, if you made a substantive design change mid-implementation** — a departure from the design agreed at pickup or in chat, a contract or interface change, anything a reviewer would be surprised by — surface it first, per `issue-workflow`'s `references/resolving.md`, "Surface design changes that emerge mid-implementation", on any PR, with an issue or without.
 
 Announce the draft PR with its full URL and the self-review's outcome — what it fixed, in a line, and each finding you declined with its reason, since those are what the operator is deciding to send on. Process friction that did not stop the task is not part of this announcement and is not offered for filing here: it waits for your close-out, per `<skill-dir>/../findings-review/references/report.md`'s "At a close-out". Then call `AskUserQuestion` with two options (the tool auto-appends "Other" for anything else). Without it, ask the same question per `<skill-dir>/../issue-workflow/references/delegated.md`:
 

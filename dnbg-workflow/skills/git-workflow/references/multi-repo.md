@@ -5,6 +5,8 @@ a change spans repos, and when a change turns multi-repo midway, before opening
 the next repo's PR. `SKILL.md`'s "Project tag" covers a PR tagged for a
 tracking issue.
 
+Read `SKILL.md`'s "Know the repo's merge settings" **per repo**. Siblings genuinely differ, and a setting borrowed from the wrong one produces a merge command that fails or a cleanup step that silently does nothing.
+
 When one logical change spans repos (e.g. an infrastructure change plus the application change it enables), pair the PRs so a list view shows what goes with what:
 
 1. **Same branch name in every repo.** Pick the branch name once and reuse it verbatim for each repo's worktree. It's the join key: it exists before any PR does (no ordering problem), it shows in `gh pr list`, and `gh search prs --owner <owner> head:<branch-name>` returns the whole set.

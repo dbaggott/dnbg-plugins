@@ -206,6 +206,27 @@ feedback, for a round; and `Proceed.` for the proceed. A dispatch-time request
 answers no question: its **Question** line reads `none, asked at dispatch`
 and its **Basis** is `operator`, in session.
 
+## The operator check before review
+
+When the operator asks at the start of the run for an operator check before
+review that the body does not declare, post it as a `decided` row before the
+dispatch, with the recipe as its **Answer** (above), so a restart sees it; the
+dispatch prompt's promote line, its last bracketed one, then has the author
+promote it into the body as its `## Operator check before review` section.
+
+The author's stop at the check always escalates. Ask with the author's two
+options, proceed or changes needed, and the URL it announced. Each outcome is a
+`decided` row in the check's shape above: feedback goes to the author by
+`SendMessage`, and it reworks, pushes, and stops again; on proceed it stops its
+server, runs its self-review, and sends to review. This is not the knob under
+`SKILL.md`'s "Dispatch the author, then the reviewer" where the operator
+reviews the PR in the bot's place: the check comes before the self-review, and
+the bot still reviews afterward.
+
+Without `AskUserQuestion`, your `proposed` row for the check carries no port,
+since the run's end takes the author's server with it: it names the branch,
+the worktree path, and the recipe, for the operator to run themselves.
+
 ## Promote decided rows into the body
 
 After a `decided` row, the issue body changes so a cold reader of it sees the

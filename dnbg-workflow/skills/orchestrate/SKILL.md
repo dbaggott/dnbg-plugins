@@ -52,10 +52,7 @@ below that asks the operator follows `issue-workflow`'s
 `references/delegated.md`: an answer given in your prompt settles the question
 it names, and a question nothing answered is posted on the issue, as a comment
 under "Write as the orchestrator" below, and ends the run with it as your
-report. Your `proposed` row for the author's operator
-check before review carries no port, since the run's end takes the author's
-server with it: it names the branch, the worktree path, and the recipe, for
-the operator to run themselves.
+report.
 
 ## Write as the orchestrator
 
@@ -85,11 +82,6 @@ fallback=<none|unconfigured>`, says whom a call ran as. On `result=ERROR`, or a
 script's `reason=role`, nothing was written: tell the operator the reason it
 gives, and never make the write another way, which would post as the operator
 past an App that is set up. Reads stay under your own `gh` auth.
-
-The closeout PR's own writes, its pushes, `gh pr create` and `gh pr ready
---undo`, and its follow-up filing, including closing a dropped follow-up, are
-the author's, made as `git-workflow` and `issue-workflow` make them
-(`references/closeout.md`).
 
 ## On start, read everything from GitHub
 
@@ -123,42 +115,17 @@ one state a restart cannot recover.
 3. **Open PRs.** `pr-sources.sh <owner>/<repo> <n>`. It lists every PR that
    mentions the issue, in any repo of the owner, each with its `state=`; skip
    the `MERGED` and `CLOSED` ones, and count `unknown`, which it could not
-   read, as open. Read
-   `gh pr view <url> --json state,isDraft,headRefOid,headRefName` on the rest,
-   dropping an `unknown` one that now reads merged or closed, and go by
-   `relevance=`:
-   - `closes` or `sibling` — an open one is a predecessor's work, which the
-     author you dispatch continues rather than restarts;
-   - `mention`, or `unknown` when the PR could not be read — not shown to be
-     the issue's work. Name each open one to the operator, saying when one
-     looks like the issue's work, and hand it to the author only if the
-     operator says so.
-
-   Read the per-source fields before treating `count=0` as none, as
-   `issue-workflow`'s `references/claiming.md` describes.
-
-   A predecessor on this machine may also have left its worktree, and `git
-   worktree add` for the same branch fails on it. In the local clone of the
-   issue's repository, the one the author works in, run `git worktree list`: a
-   worktree on the PR's branch goes into the dispatch prompt so the fresh
-   author continues in it.
+   read, as open. Read the per-source fields before treating `count=0` as
+   none, as `issue-workflow`'s `references/claiming.md` describes. When any is
+   left, read `references/predecessor.md`, "What step 3 found", which sorts
+   them and looks for a predecessor's worktree.
 4. **The log.** Read every comment on the issue. What is still open: a
    `Delegated question:` that no row's **Question** line links, a `proposed`
    row with no later row of the same ID, and an operator comment newer than the
-   last row. The rows of an operator check before review
-   (`references/triage.md`, "The row") also say where the check stands. Read
-   them after answering an operator comment that answers the check, since
-   that answer becomes one of these rows:
-   - **cleared** — a `decided` row answers `Proceed.`; the dispatch line says
-     so, and the author does not stop for it;
-   - **pending** — `Changes needed:` rows newer than the author's latest
-     `Delegated question:` for the check, with no proceed after them: nothing
-     has reworked to them. The dispatch line carries them by URL, and the fresh
-     author reworks to them in order before it stops;
-   - **unanswered** — a `proposed` row with nothing after it. Alone among
-     escalations it is not re-asked: the server behind its URL ended with the
-     predecessor, so the fresh author stops for the check again, and that
-     stop's rows supersede it.
+   last row. Rows of an operator check before review
+   (`references/triage.md`, "The row") say where the check stands: when there
+   are any, read `references/predecessor.md`, "Where an operator check
+   stands", after answering any operator comment that answers the check.
 5. **The design.** Read the issue body. Its "Proposed approach", rejected
    alternatives, acceptance criteria, and open questions with their defaults
    are what you triage against. Don't probe it against the tree or review it:
@@ -190,10 +157,8 @@ dispatch when any open child's body has one, list them for the operator per
 **The author**, at once, prompted with the recipe below. The claim you made is
 already the author's: a subagent shares your session id, so its pickup reads
 `OWN`. When the operator asks at the start of the run for an operator check
-before review that the body does not declare, post it as a `decided` row first,
-with the recipe as its **Answer** (`references/triage.md`, "The row"), so a
-restart sees it; the promote line, the last bracketed one, then has the author
-promote it into the body as its `## Operator check before review` section.
+before review that the body does not declare, record it first per
+`references/triage.md`, "The operator check before review".
 
 > Resolve `<issue URL>`, send it to review when you're done [once the
 > operator's check before review clears], and auto-handle any reviewer
@@ -329,15 +294,8 @@ row is the failure the log exists to prevent.
 A `decided` row is promoted into the issue body by the author, per
 `references/triage.md`.
 
-The author's operator check before review always escalates
-(`references/triage.md`). Ask with the author's two options, proceed or changes
-needed, and the URL it announced. Each outcome is a `decided` row in the
-check's shape from `references/triage.md`: feedback goes to the author by
-`SendMessage`, and it reworks, pushes, and stops again; on proceed it stops its
-server, runs its self-review, and sends to review. This is not the knob under
-"Dispatch the author" where the
-operator reviews the PR in the bot's place: the check comes before the
-self-review, and the bot still reviews afterward.
+The author's stop at its operator check before review always escalates, asked
+and recorded per `references/triage.md`, "The operator check before review".
 
 The author's stop at an operator step always escalates too, asked and recorded
 per `references/operator-steps.md`, "At the author's stop".
@@ -387,17 +345,8 @@ Without `AskUserQuestion`, a restart stops the run until the operator returns
 to start your successor, so skip the script: a restart is due after 40 wakes
 or at the first context compaction.
 
-Once a restart is due, dispatch no new author, and wait until every author in
-flight has a PR open or is waiting on the operator, so a fresh author can
-continue the pushed work. Then check every decision is on the issue,
-and in the parent under a tracking issue, stop your subagents, and
-tell the operator that you are restarting and why: they start a fresh session on
-the same URL, which resumes from GitHub and re-claims under "On start". Close
-out per `<skill-dir>/../process-review/references/retrospective.md`'s "When a
-retrospective is written", with `role: orchestrator`, as at Stop. End on
-your closing line, **Your move:**, with that session's prompt,
-`orchestrate <issue URL>`, in a fenced block, and notify, per
-`<skill-dir>/../findings-review/references/report.md`, "The closing line".
+Once a restart is due, dispatch no new author, and read
+`references/restart.md`, which carries the rest of the restart.
 
 ## Stop
 

@@ -1,8 +1,8 @@
 # Reviewer: re-reviewing a PR you already reviewed
 
-Part of the `reviewer` skill. `references/watch.md` and `SKILL.md`'s
-"Responding to comments and replies" route here; `SKILL.md` carries the first
-pass.
+Part of the `reviewer` skill. `references/watch.md` and
+`references/responding.md`'s "Responding to comments and replies" route here;
+`SKILL.md` carries the first pass.
 
 When asked to re-review a PR your bot already reviewed — new commits were pushed,
 the author asks for another look, or the last blocker under your
@@ -129,4 +129,4 @@ is required, and it is the only one there: `reviewDecision` is `null`, and
 neither the merge box nor `dismiss_stale_reviews` fills the gap.
 
 Alongside the fresh review, **resolve any inline thread whose concern is now
-answered** — `SKILL.md`'s "Resolving inline findings" carries the mechanics.
+answered** — `references/responding.md`'s "Resolving inline findings" carries the mechanics.

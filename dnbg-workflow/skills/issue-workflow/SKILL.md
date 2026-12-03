@@ -120,7 +120,7 @@ This sweep is maintenance, not context exploration, so the depth-1 reading cap i
 - **Promote comment-borne facts into the body.** New evidence or decisions that arrived as comments get folded into the body. A fact that lives only in a comment is invisible to the handoff.
 - **Sweep cross-references on state changes.** When a referenced PR or issue closes or is superseded, update the body text that depends on it — a "how to apply" that names a mechanism from a closed PR sends the resolver hunting for a file that doesn't exist.
 
-**A plain issue that has grown** until a test in `references/creating.md`, "Is this one issue or a project?", fires: ask with `AskUserQuestion` once per issue, recording the answer as a comment on it (the comment command in "Writing as the author"), with two options. **"Rewrite as a tracking issue"** rewrites its body and title in place per `references/tracking-issue.md`; **"Leave as is"** keeps it a plain issue, and the recorded answer stands for later touches. Without `AskUserQuestion`, leave it as is and say in the report which test fired.
+**A plain issue that has grown** until a test in `references/creating.md`, "Is this one issue or a project?", fires: read `references/tracking-issue.md`, "A plain issue that has grown", before moving on.
 
 ## Referencing issues and PRs
 

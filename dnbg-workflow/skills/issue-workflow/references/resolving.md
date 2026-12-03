@@ -61,6 +61,9 @@ When the run's invalidating paths overlap the skill text the diff changes, a rev
 
 The buy-in gates above fire *before* code — at pickup, on an under-researched issue, or when the critical review re-routes a grounded one. But design decisions also surface *during* implementation: you start building the agreed approach, then hit a wall, find a better path, or discover a contract has to change, and you course-correct. That mid-flight change had no gate — the operator signed off on the issue's design (or the one agreed at pickup), not this one. Left unsurfaced, it's discovered at review or manual-test time, after the change and any rework are already paid for and after review ran against a design no one approved — the latency this rule exists to remove.
 
+This applies to any PR. Without an issue, the agreed design is whatever you
+and the operator settled on in chat.
+
 A **substantive** design change is one that departs from the issue's described approach, alters an external contract or interface, or otherwise changes what a reviewer or manual tester would evaluate. Routine implementation choices are not this; don't announce every decision. The litmus: *would the operator be surprised to learn this at review time?*
 
 Where the issue spells out an interface (the calls, flags, variables, exit codes or outputs its callers see) or says which side computes a value, these changes to it are departures whatever the litmus suggests:

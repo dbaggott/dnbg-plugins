@@ -28,8 +28,8 @@ each report by its first line.
 - **`COMMITS`** (`new_head=…`) — the author pushed. Re-review at the new HEAD
   per `references/re-review.md`, and resolve threads the new diff addressed.
 - **`ACTIVITY`** — a new review, comment, or reply (not the bot's). Handle per
-  **Responding to comments and replies** in `SKILL.md`; resolve threads now
-  answered.
+  **Responding to comments and replies** in `references/responding.md`;
+  resolve threads now answered.
 - **`READY`** (`new_head=…`) — a draft you were holding back was marked ready.
   Review it now, as a first review; re-arm from the reported `new_head`,
   **without** `--was-draft`.
@@ -78,8 +78,8 @@ burst was something else — a verdict, a check — so there is nothing
 conversational to go looking for. The JSON lines above the result line say what
 landed and from whom; **the text is in the `── round ──` file**: read it.
 The primary result says what to do first; handle the conversation per
-**Responding to comments and replies** in `SKILL.md` in the same pass as the
-re-review — not on a later wake, because the re-arm below sets `since_iso` to
+**Responding to comments and replies** in `references/responding.md` in the
+same pass as the re-review — not on a later wake, because the re-arm below sets `since_iso` to
 the reported `now`, which filters out everything already reported. Deferring
 those replies deletes them.
 
