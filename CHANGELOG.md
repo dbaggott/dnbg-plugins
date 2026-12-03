@@ -10,6 +10,24 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.4 — 2026-12-03
+
+An author no longer counts a CI rerun that was cancelled or never started as the
+test's second failure. `gh run watch --exit-status` exits non-zero for those
+just as for a failed run; `git-workflow` now has the author read the run's
+conclusion first, and rerun once more if the PR's head has not moved. A
+timed-out rerun still counts as a second failure.
+
+Five reference passages that apply only on a rarely taken path now sit behind
+the condition that sends an agent to them, so a run that doesn't take the path
+no longer reads them. Merging a PR in a GitHub stack, and rebasing a stacked
+PR whose base moved, are now in `git-workflow`'s `references/stacked-branch.md`.
+The reviewer's issue wait is in its own `references/issue-wait.md`, and
+`orchestrate`'s branch-loaded session in `references/branch-loaded-session.md`.
+`findings-review`'s report now tells dispatched agents up front to skip "The
+closing line". The procedures themselves are unchanged.
+
+
 ## dnbg-workflow 2026.12.3 — 2026-12-03
 
 Fixed `git-workflow` telling the author that the first review round already
