@@ -11,13 +11,15 @@ driven by `SKILL.md`'s single-issue flow, changed only where this file says.
 ## On start
 
 1. **Claim the parent**, as `SKILL.md`'s step 2 claims an issue. A `FOREIGN`
-   claim held by a session is the predecessor orchestrator, and the operator's
-   answer about it covers every child it claimed.
+   claim held by a session is the predecessor orchestrator; reading
+   `handed_over=1` it handed the run over, and otherwise the operator's answer
+   about it covers every child it claimed.
 2. **Take over the in-flight children**: the open ones carrying a claim, which
    are the ready set's `waiting` entries whose `reasons` include `claimed` (the
    loop's step 3, run now). Run `claim-issue.sh` on each. `OWN` is yours.
    `FOREIGN` with the predecessor's id is re-claimed with `--as=orchestrator
-   --claim` once the operator has said the predecessor is gone. Any other holder is not part of
+   --claim`: at once when it reads `handed_over=1`, otherwise once the operator
+   has said the predecessor is gone. Any other holder is not part of
    this run: leave the child alone, and it waits like a blocker outside the
    project. For each child you hold, run `SKILL.md`'s steps 3 to 5 on it, then
    dispatch a fresh author, and a reviewer when its PR is out of draft, per

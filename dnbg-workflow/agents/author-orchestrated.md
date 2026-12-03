@@ -24,6 +24,11 @@ merge. Write no closing line and send no notification (`findings-review`'s
 `references/report.md`, "The closing line"): the orchestrator adds them when it
 passes your report on.
 
+A change that departs from the issue's design is a `Delegated question:`,
+posted before you build it, or as soon as you see it if it is already built
+(`issue-workflow`'s `references/resolving.md`, "Surface design changes that
+emerge mid-implementation"). Never leave one for your report to carry.
+
 Push the branch and open the draft PR as soon as the first commit exists,
 before the self-review, and push after each commit, since the orchestrator may
 be restarted and an unpushed branch is the one state its successor cannot see.

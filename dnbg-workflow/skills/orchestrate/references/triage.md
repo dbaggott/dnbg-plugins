@@ -63,9 +63,9 @@ Decision log: <ID> — <state>
   when there is one: a `D#` or `Q#` the issue or its parent defines, or the ID
   of an earlier row. A plain issue's sections carry no IDs, so a row applying
   one cites its heading, as in `Decision log: Proposed approach — applied`. A
-  new decision takes the next unused `<n>-D<k>` on this
-  issue, where `<n>` is the issue number, so it cannot collide with the parent's
-  own IDs.
+  new decision takes the next unused `<n>-D<k>` on this issue, where `<n>` is
+  the issue number, so it cannot collide with the parent's own IDs:
+  `decision-row.sh <owner>/<repo> <n> --next-id` prints it as `next=`.
 - **`<state>`** is `proposed` for a question escalated and not yet answered,
   `decided` for an answer given, and `applied` for an existing decision applied
   to a new case.
@@ -73,8 +73,8 @@ Decision log: <ID> — <state>
 Below the first line, in this order:
 
 - **Question** — the `Delegated question:` comment's URL, or the operator
-  comment's URL when the decision came from one; for a departure reported
-  rather than asked, the URL of the comment or PR that reports it.
+  comment's URL when the decision came from one. A departure reported without
+  one is posted as one first (`SKILL.md`, "Wait on subagent reports").
 - **Answer** — the answer, in a sentence or two.
 - **Basis** — the allowlist item it was decided under and the rationale it rests
   on, quoted or linked; or `operator`, with how they answered (in session, or
@@ -121,6 +121,12 @@ operator being away widens nothing on the allowlist. A delegation changes no
 design, so under a tracking issue its table row is written as `applied`: the
 call names the parent as both the issue and `--parent`, with
 `--table-state=applied`.
+
+When the operator says in session something that changes what is to be built,
+without having been asked, post a `decided` row on the issue it changes before
+your turn ends, with **Question** `none, volunteered in session` and **Basis**
+the operator's words, quoted. A later session reads only GitHub, so a change
+kept in the conversation is lost at the next restart.
 
 An escalation gets two rows: `proposed` when you ask, and `decided` with the
 operator's answer when it arrives. A restart reads a `proposed` row with nothing

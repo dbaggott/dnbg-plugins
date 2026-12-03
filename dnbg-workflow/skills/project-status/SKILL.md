@@ -48,7 +48,7 @@ not marked `(design mode)`), `round_url` (that round's comment), `prs` (open PRs
 | `decompose` | `decompose <URL>` |
 | `orchestrate` | `orchestrate <URL>` |
 | `resolve` | `resolve <URL>` |
-| `merge-closeout` | merge the closeout PR, the URL in `prs`; that is the operator's merge, not a prompt |
+| `merge-closeout` | merge the closeout PR, the URL in `prs`, approved at its head; that is the operator's merge, not a prompt |
 | `none` | nothing: it is closed |
 | `unknown` | the stage turns on a spec verdict and no reviewer bot is configured; run `reviewer-setup`, or rerun the script with `--slug=<reviewer bot login>` |
 

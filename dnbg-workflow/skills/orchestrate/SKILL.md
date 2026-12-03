@@ -105,8 +105,12 @@ one state a restart cannot recover.
      `dnbg-workflow` note at session start names a claim label, and
      `--stamp=<version>` when one names a version.
    - `OWN` — your own claim from earlier in this session. Proceed.
-   - `FOREIGN` — someone else holds it: another session (often a predecessor
-     orchestrator that died) when `claim=` carries an id, otherwise whoever
+   - `FOREIGN` reading `handed_over=1` — a predecessor that restarted on
+     schedule stopped its subagents and handed the issue to you
+     (`references/restart.md`). Claim it with the `--claim` call above, without
+     asking and without the project check, which the predecessor ran.
+   - `FOREIGN` otherwise — someone else holds it: another session (often a
+     predecessor orchestrator that died) when `claim=` carries an id, otherwise whoever
      `assignees=` and `labels=` name. Tell the operator the holder, the claim's
      `at`, and the time of the issue's latest comment as its last activity, and
      ask once whether that holder has let it go; for a session, whether it and
@@ -221,12 +225,16 @@ own Summary.
   its operator check before review is one, posted as a `Delegated question:`
   carrying the URL to look at, and so is its stop at an operator step, naming
   the step and what it is about to do that needs it;
-- the author's PR URL at send-to-review — a departure reported rather than
-  asked, in that report, the issue's comments since dispatch or the PR
-  description, goes under "Answer or escalate" first, and an answer other
-  than the change as built sends the author back, so the reviewer waits for
-  its next send-to-review; otherwise dispatch the reviewer, unless one is
-  already reviewing that PR;
+- any report that names a departure from the issue, or a decision it leaves
+  to you, without the URL of a `Delegated question:` that posts it — before
+  anything else the report asks for, send it back with `SendMessage` to post
+  that question, built or not, per `issue-workflow`'s `references/resolving.md`,
+  "Surface design changes that emerge mid-implementation", and triage from the
+  comment once its URL comes back;
+- the author's PR URL at send-to-review — a departure in the PR description
+  that no `Delegated question:` posts goes back to the author as above, and
+  the reviewer waits for its next send-to-review; otherwise dispatch the
+  reviewer, unless one is already reviewing that PR;
 - the author's merge handoff — relay it, under "Relay the merge handoff";
   its merge watch is armed;
 - the author's reminder that the PR is still open and needs merging — relay
