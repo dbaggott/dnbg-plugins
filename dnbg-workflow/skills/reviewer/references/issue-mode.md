@@ -3,8 +3,8 @@
 Part of the `reviewer` skill. Read this only when you are assigned as the reviewer
 for an **issue** rather than for a single PR; `SKILL.md` carries the per-PR flow
 that this mode reuses once it has a PR in hand. This file runs through the first
-discovery pass; `references/issue-mode-wait.md` carries the discovery loop and the
-wait, and a tracking issue continues in `references/issue-mode-tracking.md`.
+discovery pass; `references/issue-mode-wait.md` carries the discovery loop,
+`references/issue-wait.md` the wait, and a tracking issue continues in `references/issue-mode-tracking.md`.
 
 The operator can assign you as **the reviewer for an issue** rather than for a
 single PR — "you review issue 74", "be the reviewer on <issue URL>". It works
@@ -100,7 +100,7 @@ gh issue view <n> --repo <repo> --json comments --jq \
 ```
 
 **This step also fixes the first issue wait's `since`**
-(`references/issue-mode-wait.md`), from whichever path it took:
+(`references/issue-wait.md`), from whichever path it took:
 
 - **Posted:** the `created_at` the post printed. It stands in for the
   first-arm rule's stamp noted before the action: your own comment falls at

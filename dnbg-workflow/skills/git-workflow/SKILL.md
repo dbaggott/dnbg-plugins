@@ -43,7 +43,7 @@ applies on any forge.
 
    Run it on every worktree you work in, one you take over or continue included. It reads `result=OK`; on `result=ERROR`, stop and say what it named.
 
-   When your prompt names a branch to stack on, read `references/stacked-branch.md` before this step's calls, on a worktree or PR you continue too: it changes this step, step 7's ranges, step 8, and what step 9 keeps in the description.
+   When your prompt names a branch to stack on, read `references/stacked-branch.md` before this step's calls, on a worktree or PR you continue too: it changes this step, step 7's ranges, step 8, and what step 9 keeps in the description. The same file carries the merge command for a PR in a GitHub stack, which `references/merge.md` sends you to, and the rebase when a stacked PR's base moved or a PR was stacked on yours, which `references/merge-wait.md` sends you to.
 
    In a sandboxed Claude Code session, read `references/sandbox.md` before this step's calls, on a worktree you take over or continue too.
 5. Make changes in the worktree.

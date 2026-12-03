@@ -880,7 +880,7 @@ act_tokens_tables() {  # <reference>...
   [ -n "$script" ] || { echo "no act= values found in watch-pr.sh"; false; }
   [ "$script" = "$tables" ] || { echo "watch-pr.sh: script [$script] tables [$tables]"; false; }
   script=$(act_tokens_script "$w/watch-issue.sh")
-  tables=$(act_tokens_tables "$s/reviewer/references/issue-mode-wait.md" \
+  tables=$(act_tokens_tables "$s/reviewer/references/issue-wait.md" \
     "$s/issue-workflow/references/spec-review-wait.md")
   [ -n "$script" ] || { echo "no act= values found in watch-issue.sh"; false; }
   [ "$script" = "$tables" ] || { echo "watch-issue.sh: script [$script] tables [$tables]"; false; }
@@ -1214,7 +1214,7 @@ tree_agents() {  # -> each agent definition's path
   reasons=$(grep -oE '\bfail [a-z-]+' "$src" | sed 's/^fail //' | sort -u)
   [ -n "$reasons" ] || { echo "no fail reasons found in $(basename "$src") — the extractor broke"; false; }
 
-  for f in "$ROOT/dnbg-workflow/skills/reviewer/references/issue-mode-wait.md" \
+  for f in "$ROOT/dnbg-workflow/skills/reviewer/references/issue-wait.md" \
            "$ROOT/dnbg-workflow/skills/issue-reviewer/references/rounds.md" \
            "$ROOT/dnbg-workflow/skills/issue-workflow/references/spec-review-wait.md"; do
     for r in $reasons; do
