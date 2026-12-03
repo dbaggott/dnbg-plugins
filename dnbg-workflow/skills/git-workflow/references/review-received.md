@@ -15,7 +15,7 @@ here with the merge handoff; a review with findings continues in
 "<skill-dir>/../../scripts/pr-round.sh" <owner>/<repo> <n> <last-handled-sha> <since-iso> <author-login>
 ```
 
-The same values the watcher was armed with — the SHA you last handled, the timestamp marking "handled up to here", and the author role's login (the author App's, or yours when the role falls back), whose activity is excluded so your replies don't come back as news. It prints `── diff ──`, `── activity ──` and `── threads ──` sections, then one result line carrying `verdict`, `verdict_sha`, `at_head`, `reviewed_after_head` and a `_src` status per source. Pass `""` for the SHA when you have handled none yet; that asks for the full diff rather than a delta — which is what the watcher's call already does on a first round.
+The same values the watcher was armed with — the SHA you last handled, the timestamp marking "handled up to here", and the author role's login (the author App's, or yours when the role falls back), whose activity is excluded so your replies don't come back as news. It prints `── diff ──`, `── activity ──` and `── threads ──` sections, then one result line carrying `verdict`, `verdict_sha`, `at_head`, `reviewed_after_head` and a `_src` status per source. The watcher's call, and the `── next ──` line, pass the head the watch was armed on, even on a first round, so a first round's `── diff ──` covers only changes since that head, usually none (`diff=none`; the `diff=` field says which kind it is). When you need the PR's whole diff, read it with `gh pr diff <n> --repo <owner>/<repo>`, or run the call above with `""` for the SHA, which asks for the full diff rather than a delta.
 
 What the sections are for, and the mistake each one prevents:
 
