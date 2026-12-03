@@ -12,7 +12,7 @@ setup() {
   make_role_tree
   add_role author operator
   MANIFESTS="$BATS_TEST_TMPDIR/manifests"; : > "$MANIFESTS"
-  PORT=$((20000 + RANDOM % 20000))
+  PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("localhost", 0)); print(s.getsockname()[1])')
   export HOME="$BATS_TEST_TMPDIR/home"; mkdir -p "$HOME/Downloads"
   REVIEWER_DIR="$XDG_CONFIG_HOME/dnbg/reviewer"
 }
@@ -161,9 +161,10 @@ PY
 
 @test "an App never installed is created all the same, and reported not installed at the timeout" {
   github '{"uninstalled":["agent-author-tester"]}'
-  bootstrap --roles reviewer,author --timeout 2
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Timed out after 4s waiting for author"* ]]
+  # The window must hold both creates on a loaded CI runner, as well as expire.
+  bootstrap --roles reviewer,author --timeout 5
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"Timed out after 10s waiting for author"* ]]
   [ "$(summary | jq -c 'map([.role, .installed])')" = '[["reviewer",true],["author",false]]' ]
   [ -f "$XDG_CONFIG_HOME/dnbg/author/private-key.pem" ]
 }

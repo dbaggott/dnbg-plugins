@@ -1737,9 +1737,9 @@ arm_violations() {  # <file>...
   awk '
     function flush() {
       if (para != "" && tolower(para) ~ ARM && para !~ /── re-arm ──|re-arm line|first-arm rule/)
-        printf "%s:%d: arms a watch without naming the printed re-arm line or the first-arm rule\n", FILENAME, pstart
+        printf "%s:%d: arms a watch without naming the printed re-arm line or the first-arm rule\n", pfile, pstart
       if (para ~ /date -u|arm time/ && tolower(para) ~ /since|first arm/)
-        printf "%s:%d: stamps since from the clock\n", FILENAME, pstart
+        printf "%s:%d: stamps since from the clock\n", pfile, pstart
       para = ""
     }
     function flushfence() {
@@ -1757,7 +1757,8 @@ arm_violations() {  # <file>...
     }
     infence { fence = fence "\n" $0; next }
     /^[[:space:]]*$/ { flush(); next }
-    { if (para == "") pstart = FNR; para = para " " $0 }
+    # FNR == 1 flushes the last file'"'"'s final paragraph after FILENAME has moved on.
+    { if (para == "") { pstart = FNR; pfile = FILENAME }; para = para " " $0 }
     END { flush() }
   ' "$@"
 }
@@ -1773,6 +1774,14 @@ arm_violations() {  # <file>...
     > "$BATS_TEST_TMPDIR/site.md"
   run arm_violations "$BATS_TEST_TMPDIR/site.md"
   [[ "$output" == *"site.md:1: arms a watch"* ]]
+}
+
+@test "a violation in a file's last paragraph is reported under that file" {
+  printf '%s\n' "Then spawn a fresh background poll." > "$BATS_TEST_TMPDIR/first.md"
+  printf '%s\n' "Nothing to see." > "$BATS_TEST_TMPDIR/second.md"
+  run arm_violations "$BATS_TEST_TMPDIR/first.md" "$BATS_TEST_TMPDIR/second.md"
+  [[ "$output" == *"first.md:1: arms a watch"* ]]
+  [[ "$output" != *"second.md"* ]]
 }
 
 @test "a first arm stamped from the clock is caught" {
