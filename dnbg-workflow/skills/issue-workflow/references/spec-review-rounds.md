@@ -20,12 +20,23 @@ Read whether a reviewer is set up first, per "Is a reviewer set up?" below. On
 
 1. **"Spawn the reviewer (Recommended)"**: "A reviewer subagent reviews the
    issue from GitHub, and this session answers its rounds as they come back.
-   You can't talk to the reviewer directly."
+   You can't talk to the reviewer directly. To always spawn the reviewer
+   without this question, turn on `auto_run_spec_reviews` with
+   `/plugin configure dnbg-workflow`."
 2. **"My own session"**: "You start the reviewer in a new session with one
    prompt, and can talk to it there. This session watches for its rounds and
    answers them."
 
-Without `AskUserQuestion`, ask per `references/delegated.md`.
+**When the session-start context says spec reviews run without asking**
+(`auto_run_spec_reviews`), don't ask, with `AskUserQuestion` or without: take
+"Spawn the reviewer", saying in one line that the option is why. The review
+itself is never skipped here; the one exception is an instruction the operator
+gave in this session to run the reviewer in their own session, which takes "My
+own session".
+
+Otherwise, without `AskUserQuestion`, ask per `references/delegated.md`,
+leaving out the option's sentence: a dispatched agent cannot tell whether it is
+on.
 
 ### Is a reviewer set up?
 

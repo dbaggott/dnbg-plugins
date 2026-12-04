@@ -32,7 +32,9 @@ per `references/spec-review-rounds.md`, "Is a reviewer set up?". On
 the issue's.
 
 1. **"Spec-review it now (Recommended)"**: "A reviewer subagent reviews the
-   issue from GitHub, and this session answers its rounds as the author."
+   issue from GitHub, and this session answers its rounds as the author. To
+   always run spec reviews without this question, turn on
+   `auto_run_spec_reviews` with `/plugin configure dnbg-workflow`."
 2. **"Not now"**: "Nothing more happens here. Paste `review <URL> as a spec`
    into a new session when you want the review."
 
@@ -47,9 +49,17 @@ issue or a project?" in `references/creating.md` already hands over; for an
 issue filed by `findings-review`, `process-review` or `orchestrate`'s close-out,
 which offer the batch form below instead; or for a gap reported upstream, below.
 
-Without `AskUserQuestion`, take "Not now": end with the prompt and say in the
-report that the review was not run. This is the default, not a question to post
-per `references/delegated.md`.
+**When the session-start context says spec reviews run without asking**
+(`auto_run_spec_reviews`), make no offer, with `AskUserQuestion` or without:
+take "Spec-review it now", saying in one line that the option is why. The
+exception is an instruction the operator gave in this session not to review the
+filing it names, such as "file it, no review" or "I'll review it later", which
+takes "Not now". A standing preference read from earlier filings or a memory
+file is not one, and neither is "file these quickly".
+
+Otherwise, without `AskUserQuestion`, take "Not now": end with the prompt and
+say in the report that the review was not run. This is the default, not a
+question to post per `references/delegated.md`.
 
 ### With no reviewer set up
 
@@ -88,8 +98,10 @@ dispatch once per prompt, with that prompt in place of its
 `Review <URL> as a spec.`; answer each round per its "Answering". On "Not now",
 give the prompts to paste in the flow's report and go on with the flow.
 
-Without `AskUserQuestion`, take "Not now" and say in the report that the review
-was not run, as for a single issue.
+When spec reviews run without asking, take "Spec-review it now" for the batch
+as for a single issue, unless the operator said in advance not to review it.
+Otherwise, without `AskUserQuestion`, take "Not now" and say in the report that
+the review was not run, as for a single issue.
 
 ## Reporting a gap upstream
 

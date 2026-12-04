@@ -26,6 +26,7 @@ Edit with `/plugin configure dnbg-workflow`.
 | `findings_dir` | `<data_dir>/findings` | Where agents write what their reports found about the code. Absolute or under `~/` |
 | `retrospectives` | off | On: each agent writes a file on where the process slowed it when its work ends. Off: it reports in chat only where a skill was wrong or had to be worked around |
 | `retrospective_dir` | `<data_dir>/retrospectives` | Where those files go. Absolute or under `~/` |
+| `auto_run_spec_reviews` | off | On, in your own session: an issue an agent files is spec-reviewed without the "Spec-review now?" question, unless you said beforehand not to review it, and "Who runs the spec review?" is answered with a spawned reviewer. Agents another agent dispatched still ask |
 | `version_stamp` | off | On: PR descriptions, reviews and issue claim comments end with a hidden `<!-- dnbg-workflow <version> -->` |
 | `setup_notice` | on | On: each session opens with a one-line notice while `/dnbg-workflow:setup` still has something open, such as no accounts or no reviewer bot, or, when Claude Code is older than the plugins support, a notice to update it instead |
 

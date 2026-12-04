@@ -62,6 +62,12 @@
       "description": "On, every agent role writes a retrospective of the process friction it met to the retrospective directory when its part of the work ends, for process-review to count later, and says nothing more about that friction in chat. Off, no file is written, and a report surfaces only the friction where a skill was wrong or had to be worked around, with an offer to file it upstream. Off unless you turn it on — the files are for whoever maintains these prompts.",
       "default": false
     },
+    "auto_run_spec_reviews": {
+      "type": "boolean",
+      "title": "Run spec reviews without asking",
+      "description": "On, in your own session, an issue an agent files is spec-reviewed by a reviewer subagent without the \"Spec-review now?\" question, unless you said beforehand not to review it; and \"Who runs the spec review?\" at a tracking-issue or set hand-over is answered with a spawned reviewer. Agents dispatched by another agent are unaffected. Off, both questions are asked.",
+      "default": false
+    },
     "setup_notice": {
       "type": "boolean",
       "title": "Show a notice at session start while setup is incomplete",

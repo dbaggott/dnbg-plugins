@@ -14,8 +14,26 @@
 # once per spawn, and a subagent can act on none of it.
 
 set -u
+# shellcheck source=./lib.sh
+. "$(dirname "$0")/lib.sh"
 
 "$(dirname "$0")/rules-payload.sh"
+
+# --- spec reviews without asking ---------------------------------------------
+#
+# Here and not in rules-payload.sh, because that payload also reaches every
+# subagent, and its overrides note wins over the skills: there this line would
+# have each dispatched agent spawn spec reviewers of its own. A subagent keeps
+# the skills' default instead. It rides with the rules file, as the payload does,
+# so a broken install stays silent.
+auto_run_spec_reviews_enabled && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
+
+## dnbg-workflow: spec reviews run without asking
+
+`auto_run_spec_reviews` is on for this session. `issue-workflow`'s
+`references/filing.md` and `references/spec-review-rounds.md` say which
+questions that answers.
+EOF
 
 # --- dependency preflight ----------------------------------------------------
 #

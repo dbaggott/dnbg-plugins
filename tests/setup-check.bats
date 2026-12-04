@@ -61,7 +61,8 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 
 @test "a fresh install reads every check, and is open on owners and roles" {
   check --owners='${user_config.owners}' --retrospectives='${user_config.retrospectives}' \
-    --version-stamp='${user_config.version_stamp}' --setup-notice='${user_config.setup_notice}'
+    --version-stamp='${user_config.version_stamp}' --setup-notice='${user_config.setup_notice}' \
+    --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}'
   has_line "check=tools state=ok missing=none"
   has_line "check=gh-auth state=ok"
   has_line "check=claude-code state=ok version=2.1.311 floor=2.1.207"
@@ -69,12 +70,13 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   has_line "check=roles state=unconfigured configured=none fallback=author unconfigured=reviewer"
   has_line "check=retrospectives state=off"
   has_line "check=version-stamp state=off"
+  has_line "check=auto-run-spec-reviews state=off"
   has_line "check=setup-notice state=on"
   has_line "check=plugins state=unknown self=none installed=none"
   has_line "check=auto-update state=unknown"
   has_line "check=summary-dir state=unknown"
   has_line "result=OK setup=incomplete open=owners,roles"
-  [ "${#lines[@]}" -eq 12 ]
+  [ "${#lines[@]}" -eq 13 ]
 }
 
 @test "owners set, the reviewer configured and the tools present is complete, whatever the optional settings" {
@@ -83,7 +85,7 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   has_line "check=owners state=set value=acme-corp,yourname"
   has_line "check=roles state=ok configured=reviewer fallback=author unconfigured=none"
   has_line "result=OK setup=complete open=none"
-  check --owners=acme --retrospectives=true --version-stamp=true
+  check --owners=acme --retrospectives=true --version-stamp=true --auto-run-spec-reviews=true
   has_line "result=OK setup=complete open=none"
 }
 
@@ -96,14 +98,16 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 }
 
 @test "an optional setting is on for the affirmative alone" {
-  check --retrospectives=true --version-stamp=TRUE
+  check --retrospectives=true --version-stamp=TRUE --auto-run-spec-reviews=True
   has_line "check=retrospectives state=on"
   has_line "check=version-stamp state=on"
+  has_line "check=auto-run-spec-reviews state=on"
   local v
   for v in false yes '${user_config.retrospectives}'; do
-    check --retrospectives="$v" --version-stamp="$v"
+    check --retrospectives="$v" --version-stamp="$v" --auto-run-spec-reviews="$v"
     has_line "check=retrospectives state=off"
     has_line "check=version-stamp state=off"
+    has_line "check=auto-run-spec-reviews state=off"
   done
 }
 

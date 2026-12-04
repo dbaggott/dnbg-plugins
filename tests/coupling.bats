@@ -279,35 +279,10 @@ EOF
   }
 }
 
-# The exclusion decision in reverse. "Configurable opinions with opinionated
-# defaults" draws its line at mechanical-vs-behavioral, and the behavioral side —
-# drafts always, the send-to-review picker and its fixed option order, the
-# `[<branch-name>]` sibling title tag, "only a human merges" — is meant to have no
-# key at all. Nothing else notices a new key appearing, so the surface is
-# pinned by equality: a new knob is a decision to make deliberately, and this is
-# the test that makes someone make it.
-#
-# `version_stamp` is the one key that is neither a mechanical name nor a
-# workflow step, and it earns its place on a third ground: what it publishes is a
-# marker addressed to *tooling*, meaningless to the humans it lands in front of.
-# Nobody reading the PR can act on it, so it is theirs to decline. Content
-# addressed to those readers is not covered — the `[<branch-name>]` title tag
-# above writes onto a PR title people read, and stays an opinion because it is
-# there to be read. "The operator might prefer otherwise" is not a ground either,
-# or every behavioral choice above qualifies.
-#
-# `retrospectives` earns its place on the same third ground: what it writes is a
-# file addressed to whoever maintains these prompts, which a user who is not that
-# person has no use for and should not be left carrying.
-#
-# `setup_notice` is on a fourth ground: it governs nothing the workflow does or
-# publishes, only whether the user is told at session start that setup is
-# incomplete, which is theirs to decline once incomplete is where they mean to
-# stay.
 @test "the plugin exposes exactly the intended configuration keys" {
   local keys
   keys=$(jq -r '.userConfig | keys_unsorted[]' "$ROOT/dnbg-workflow/.claude-plugin/plugin.json" | sort | tr '\n' ' ')
-  [ "$keys" = "claim_label data_dir findings_dir owners retrospective_dir retrospectives setup_notice version_stamp worktree_path " ] || {
+  [ "$keys" = "auto_run_spec_reviews claim_label data_dir findings_dir owners retrospective_dir retrospectives setup_notice version_stamp worktree_path " ] || {
     echo "userConfig keys are: $keys"
     echo "adding one is a deliberate decision, and it gets a row in docs/configuration.md"
     false

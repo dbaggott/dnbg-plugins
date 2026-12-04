@@ -313,6 +313,15 @@ retrospectives_enabled() {
   return 1
 }
 
+# Has the operator asked for spec reviews to run without the offer? Off unless
+# the value reads true, so an unreadable one leaves the offer asked.
+auto_run_spec_reviews_enabled() {
+  case "${CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS:-}" in
+    [Tt][Rr][Uu][Ee]) return 0 ;;
+  esac
+  return 1
+}
+
 # --- matching a command, not a mention of one --------------------------------
 #
 # A Bash hook that gates a command has to tell an invocation from text that

@@ -466,6 +466,45 @@ run_hook_retrospectives() {  # [option-value]
   [ "$output" = "$DEFAULT_PAYLOAD" ]
 }
 
+# The option is the main session's alone, so it is announced here and nowhere in
+# the shared payload; inject-rules-subagent.bats pins the other side.
+run_hook_auto_spec() {  # [option-value]
+  if [ "$#" -eq 0 ]; then
+    run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" "$HOOK"
+  else
+    run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+      CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS="$1" "$HOOK"
+  fi
+}
+
+@test "announces spec reviews without asking when the option is on" {
+  stub_path jq git gh
+  run_hook_auto_spec true
+  [ "$status" -eq 0 ]
+  [[ "$output" == "$DEFAULT_PAYLOAD"* ]]
+  [[ "$output" == *"spec reviews run without asking"* ]]
+  [[ "$output" == *'`auto_run_spec_reviews` is on'* ]]
+}
+
+@test "says nothing about spec reviews when the option is unset, off, or unreadable" {
+  stub_path jq git gh
+  local v
+  run_hook_auto_spec
+  [ "$output" = "$DEFAULT_PAYLOAD" ]
+  for v in false '' yes; do
+    run_hook_auto_spec "$v"
+    [ "$output" = "$DEFAULT_PAYLOAD" ]
+  done
+}
+
+@test "stays silent with the option on when the rules file is missing" {
+  stub_path jq git gh
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$TMP/nonexistent" \
+    CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS=true "$HOOK"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
 @test "the off line comes before a rejected configuration, not inside it" {
   stub_path jq git gh
   run_hook_configured '../escape' ''

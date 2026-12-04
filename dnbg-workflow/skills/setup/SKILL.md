@@ -16,7 +16,7 @@ reads as unset:
 ```bash
 "<skill-dir>/../../scripts/setup-check.sh" --owners='${user_config.owners}' \
   --retrospectives='${user_config.retrospectives}' --version-stamp='${user_config.version_stamp}' \
-  --setup-notice='${user_config.setup_notice}'
+  --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}' --setup-notice='${user_config.setup_notice}'
 ```
 
 It prints one `check=<name> state=<state> …` line per check, then
@@ -77,6 +77,10 @@ it before or between:
 > - ✅ **Version stamp:** on. Change with `/plugin configure dnbg-workflow`.
 >   *(or: ➖ off. On, PRs, reviews and issue claims carry a hidden comment
 >   naming the plugin version. Change with `/plugin configure dnbg-workflow`.)*
+> - ✅ **Spec reviews without asking:** on. Change with
+>   `/plugin configure dnbg-workflow`. *(or: ➖ off. On, an issue an agent
+>   files is spec-reviewed without asking you first. Change with
+>   `/plugin configure dnbg-workflow`.)*
 > - ✅ **Summary files:** `<path>`. Change with
 >   `/plugin configure dnbg-agent-summaries`.
 > - ✅ **Auto-update:** on. *(or: ➖ recommended. Turn it on with `/plugin`,
@@ -102,7 +106,8 @@ lines there are, and what each says:
   "❌ **Bots:** can't be checked until `jq` is installed.", and at
   `state=error` one "❌ **Bots:**" line saying what `references/roles.md` says
   of its `reason=`.
-- **Retrospectives** and **Version stamp** take their state from their checks.
+- **Retrospectives**, **Version stamp** and **Spec reviews without asking**
+  take their state from their checks.
 - **Auto-update** takes its state from the `check=auto-update` line: ✅ at
   `on`, and the ➖ wording at `off` and `unknown`, where `<marketplace>` is the
   line's `marketplace=`, else `dnbg`.
