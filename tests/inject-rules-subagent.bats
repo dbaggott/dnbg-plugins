@@ -129,6 +129,19 @@ context_of() {  # <hook stdout>
 
 # --- what it deliberately leaves out -----------------------------------------
 
+@test "auto_run_spec_reviews never reaches a subagent, whatever its value" {
+  # On, the main session spawns spec reviewers without asking; a dispatched
+  # agent keeps the skills' default, so its payload is the same either way.
+  stub_path jq
+  local v
+  for v in true TRUE false yes; do
+    run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+      CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS="$v" "$HOOK"
+    [ "$status" -eq 0 ]
+    [ "$(context_of "$output")" = "$DEFAULT_PAYLOAD" ]
+  done
+}
+
 @test "omits the dependency preflight, which a subagent cannot act on" {
   stub_path jq   # git and gh absent: the preflight would report both
   run_hook
