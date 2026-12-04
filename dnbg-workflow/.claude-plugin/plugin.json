@@ -65,7 +65,7 @@
     "auto_run_spec_reviews": {
       "type": "boolean",
       "title": "Run spec reviews without asking",
-      "description": "On, in your own session, an issue an agent files is spec-reviewed by a reviewer subagent without the \"Spec-review now?\" question, unless you said beforehand not to review it; and \"Who runs the spec review?\" at a tracking-issue or set hand-over is answered with a spawned reviewer. Agents dispatched by another agent are unaffected. Off, both questions are asked.",
+      "description": "On, in your own session, an issue an agent files is spec-reviewed by a reviewer subagent without the \"Spec-review <issue> now?\" question, unless you said beforehand not to review it; and \"Who runs the spec review?\" at a tracking-issue or set hand-over is answered with a spawned reviewer. Agents dispatched by another agent are unaffected. Off, both questions are asked.",
       "default": false
     },
     "setup_notice": {

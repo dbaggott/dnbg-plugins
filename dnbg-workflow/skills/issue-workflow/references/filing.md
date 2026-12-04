@@ -50,8 +50,9 @@ issue filed by `findings-review`, `process-review` or `orchestrate`'s close-out,
 which offer the batch form below instead; or for a gap reported upstream, below.
 
 **When the session-start context says spec reviews run without asking**
-(`auto_run_spec_reviews`), make no offer, with `AskUserQuestion` or without:
-take "Spec-review it now", saying in one line that the option is why. The
+(`auto_run_spec_reviews`), then where the offer above would be made, on the
+read's `result=OK`, make no offer, with `AskUserQuestion` or without: take
+"Spec-review it now", saying in one line that the option is why. The
 exception is an instruction the operator gave in this session not to review the
 filing it names, such as "file it, no review" or "I'll review it later", which
 takes "Not now". A standing preference read from earlier filings or a memory

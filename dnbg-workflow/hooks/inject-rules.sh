@@ -30,7 +30,8 @@ auto_run_spec_reviews_enabled && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.m
 
 ## dnbg-workflow: spec reviews run without asking
 
-`auto_run_spec_reviews` is on for this session. `issue-workflow`'s
+`auto_run_spec_reviews` is on for this main session only: an agent spawned
+from it, a fork included, keeps the skills' default. `issue-workflow`'s
 `references/filing.md` and `references/spec-review-rounds.md` say which
 questions that answers.
 EOF

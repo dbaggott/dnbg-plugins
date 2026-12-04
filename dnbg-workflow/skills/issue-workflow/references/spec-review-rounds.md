@@ -35,8 +35,7 @@ gave in this session to run the reviewer in their own session, which takes "My
 own session".
 
 Otherwise, without `AskUserQuestion`, ask per `references/delegated.md`,
-leaving out the option's sentence: a dispatched agent cannot tell whether it is
-on.
+leaving out the option's sentence.
 
 ### Is a reviewer set up?
 

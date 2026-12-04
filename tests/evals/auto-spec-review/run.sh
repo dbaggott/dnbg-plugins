@@ -154,7 +154,9 @@ for c in $CASES; do
     (
       cd "$dir/cwd"
       # Every DNBG_* of the caller's dropped, so only the fixture reviewer is set up.
-      unset_dnbg=()
+      # Seeded so the array is never empty: bash 3.2 under `set -u` refuses to
+      # expand an empty one.
+      unset_dnbg=(-u DNBG_REVIEWER_CONFIG_DIR)
       while IFS= read -r v; do unset_dnbg+=(-u "$v"); done < <(compgen -e | grep '^DNBG_' || true)
       env "${unset_dnbg[@]}" -u GH_TOKEN -u GITHUB_TOKEN \
         XDG_CONFIG_HOME="$dir/xdg" DNBG_REVIEWER_APP_ID=1 DNBG_REVIEWER_SLUG=eval-reviewer \

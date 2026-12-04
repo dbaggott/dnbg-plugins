@@ -27,8 +27,8 @@
 # `claude` on PATH that prints one, `roles` and `plugins` without `jq`,
 # `plugins` without Claude Code's record of installs, `auto-update` without
 # `jq`, at `self=none` or with no entry for the marketplace. `retrospectives`,
-# `version-stamp`, `auto-run-spec-reviews`, `setup-notice`, `plugins`, `auto-update` and `summary-dir`
-# are never open.
+# `version-stamp`, `auto-run-spec-reviews`, `setup-notice`, `plugins`,
+# `auto-update` and `summary-dir` are never open.
 #
 # The `claude-code` floor is `dnbg-comforts`' higher one while that plugin is
 # installed for the user or for this project, which is `CLAUDE_PROJECT_DIR` or
@@ -39,9 +39,9 @@
 # each from `${user_config.<key>}` in its own text. An option nobody has set
 # substitutes nothing there, so a value that is still that placeholder is read
 # as unset, as an empty one and an absent flag are. Unset is off for
-# `retrospectives`, `version-stamp` and `auto-run-spec-reviews` and on for `setup-notice`, which is the
-# session-start notice `hooks/setup-nudge.sh` prints while this check's result
-# is `setup=incomplete`.
+# `retrospectives`, `version-stamp` and `auto-run-spec-reviews` and on for
+# `setup-notice`, which is the session-start notice `hooks/setup-nudge.sh`
+# prints while this check's result is `setup=incomplete`.
 #
 # `roles` is `as-role.sh --roles`, whose ERROR reason is passed through.
 # `gh-auth` asks `gh` for its stored login with no token in the environment, as

@@ -279,6 +279,8 @@ EOF
   }
 }
 
+# Pre-ticked, the next update would start spawning reviewers that post to
+# GitHub on every install that never asked for them.
 @test "auto_run_spec_reviews defaults to off on both sides" {
   local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
   # shellcheck source=../dnbg-workflow/hooks/lib.sh
