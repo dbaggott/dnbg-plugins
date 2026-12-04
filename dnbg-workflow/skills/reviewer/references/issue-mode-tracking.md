@@ -90,8 +90,8 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    re-graded rather than carried over: this overrides `SKILL.md`'s rule that a
    re-verdict body states only what changed, since these lines are what closes
    the project. Write the body to a file in your draft directory first
-   (`<skill-dir>/../git-workflow/references/draft-files.md`), and post it as the
-   bot:
+   (`<skill-dir>/../git-workflow/references/draft-files.md`), note the time,
+   and post it as the bot:
 
    ```bash
    "<skill-dir>/../../scripts/as-role.sh" reviewer <repo> -- \
@@ -101,7 +101,7 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    The printed login must be the bot's, `<slug>[bot]`; if it is not, stop and
    tell the operator.
 7. **Keep watching** after each verdict, with step 2's call on the parent and
-   the closeout issue. A response comment or a new ready comment starts the
+   the closeout issue, its first `--since` the time step 6 noted. A response comment or a new ready comment starts the
    next round, from step 1; a work child added or reopened sends you back to
    step 2's hold. Report at each verdict, and keep watching after it: the watch
    runs in the background, so a turn you end with it armed is woken when it
