@@ -279,6 +279,21 @@ EOF
   }
 }
 
+@test "auto_run_spec_reviews defaults to off on both sides" {
+  local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
+  # shellcheck source=../dnbg-workflow/hooks/lib.sh
+  . "$ROOT/dnbg-workflow/hooks/lib.sh"
+
+  [ "$(jq -r '.userConfig.auto_run_spec_reviews.default' "$manifest")" = "false" ] || {
+    echo "the manifest offers auto_run_spec_reviews pre-enabled"
+    false
+  }
+  ( unset CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS; ! auto_run_spec_reviews_enabled ) || {
+    echo "an unconfigured session runs spec reviews without asking"
+    false
+  }
+}
+
 @test "the plugin exposes exactly the intended configuration keys" {
   local keys
   keys=$(jq -r '.userConfig | keys_unsorted[]' "$ROOT/dnbg-workflow/.claude-plugin/plugin.json" | sort | tr '\n' ' ')
