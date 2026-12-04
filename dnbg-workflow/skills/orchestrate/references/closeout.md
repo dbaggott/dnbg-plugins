@@ -34,6 +34,10 @@ Read its comments, and resume at the first step not done:
   `**Project review, round <n>: …**` verdict and `**Closeout response, round
   <n>**` after it, are steps 5 and 6.
 
+A ready comment already posted, on a closeout issue still open, had its
+reviewer dispatched by a predecessor, which ended with that session: dispatch
+one now, as step 5 does, before resuming.
+
 A closeout issue already closed, under a parent still open, was closed at
 step 7: close the parent when the latest verdict reads `ACCEPTED`, and ask the
 operator otherwise.
@@ -145,8 +149,8 @@ directory line (`<skill-dir>/../git-workflow/references/draft-files.md`):
 > `<closeout URL>`.
 > Your draft directory: `<path>`
 
-A later ready comment needs no dispatch: the reviewer is watching the closeout
-issue.
+A later ready comment in the same session needs no dispatch: the reviewer you
+dispatched is watching the closeout issue.
 
 ## 6. Answer each round
 
