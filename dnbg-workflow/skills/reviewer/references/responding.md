@@ -7,7 +7,7 @@ reply. `SKILL.md` carries the first pass and the watch.
 ## Responding to comments and replies
 
 When the watcher surfaces `ACTIVITY`, the round is the source: the packet's
-`── activity ──` section, in the `── round ──` file of `SKILL.md`'s "Watch the
+`── activity ──` section, in the round of `SKILL.md`'s "Watch the
 PR (in-session)", step 4 (from its `── next ──` command when the watch could not fetch it). **That is what you
 read; don't go fetching the comment endpoints yourself.** The watcher's own
 JSON lines carry no bodies — they say what landed and from whom, not what it

@@ -9,7 +9,7 @@ here with the merge handoff; a review with findings continues in
 
 **Read the whole round in one call** — review bodies, inline findings, the standing verdict, and every unresolved thread. A verdict alone is a third of the review, and three separate reads are three chances to perform two.
 
-**Read the file the watcher named on its `── round ──` line.** The watcher has already made this call, with every argument filled in, and written its output there. When it printed a `── next ──` line in its place, the fetch failed: run that command, which is this:
+**Read the round the watcher printed after its `── round ──` line, or the file that line names when no contents follow it.** The watcher has already made this call, with every argument filled in. When it printed a `── next ──` line in its place, the fetch failed: run that command, which is this:
 
 ```bash
 "<skill-dir>/../../scripts/pr-round.sh" <owner>/<repo> <n> <last-handled-sha> <since-iso> <author-login>

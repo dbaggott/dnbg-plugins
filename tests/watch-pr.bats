@@ -541,6 +541,10 @@ EOF
 # caller fetch them again. These pin what it carries with the flag: enough to know
 # whether to act and on what, and the call that fetches the rest.
 
+# What the watch printed before its report: the heartbeats and the activity
+# summary.
+summary() { sed '/^── report ──$/,$d' <<<"$output"; }
+
 @test "the activity behind activity=1 is summarised, without the body" {
   printf '[{"state":"CHANGES_REQUESTED","submittedAt":"2999-01-01T00:00:00Z","author":{"login":"someone"},"body":"four things below","commit":{"oid":"%s"}}]' \
     "$(sha40 0)" > "$REVIEWS"
@@ -549,9 +553,10 @@ EOF
   [[ "$output" == *"result=ACTIVITY"* ]]
   [[ "$output" == *'"kind":"review"'* ]]
   [[ "$output" == *'"state":"CHANGES_REQUESTED"'* ]]
-  # The body is pr-round.sh's to deliver. Emitting it here made the wake look like
-  # a whole round while carrying neither the threads nor the diff one needs.
-  [[ "$output" != *"four things below"* ]]
+  # The body is pr-round.sh's to deliver. Emitting it in the summary made the wake
+  # look like a whole round while carrying neither the threads nor the diff one
+  # needs. The round, inlined after the report marker, does carry it.
+  [[ "$(summary)" != *"four things below"* ]]
 }
 
 # The wake carries the round itself, so the caller's first turn reads it rather
@@ -714,7 +719,7 @@ EOF
   # re-fetch. Survives the body being dropped; the GraphQL thread id is a
   # different namespace and comes from the round packet's threads section.
   [[ "$output" == *'"id":99'* ]]
-  [[ "$output" != *"the fourth thing"* ]]
+  [[ "$(summary)" != *"the fourth thing"* ]]
 }
 
 # A caller reading the lines above `result=` must not find leftovers on a quiet
@@ -1288,8 +1293,9 @@ EOF
   AT_TICK=3 AT_TICK_FILE="$PRSTATE" AT_TICK_VALUE=MERGED \
     INTERVAL=1 SETTLE=1 WINDOW=20 \
     run "$WATCH" o/r 1 "$(sha40 0)" 2999-01-01T00:00:00Z bot --role=reviewer
-  [ "${#lines[@]}" -eq 1 ]
-  [[ "${lines[0]}" == "result=CLOSED state=MERGED"* ]]
+  [ "${#lines[@]}" -eq 2 ]
+  [ "${lines[0]}" = "── report ──" ]
+  [[ "${lines[1]}" == "result=CLOSED state=MERGED"* ]]
   [ "$(cat "$TICKS")" -eq 3 ]
 }
 
@@ -1873,4 +1879,176 @@ expect_act() {  # <state> <result-prefix> <act> <watch flags...>
   expect_act ERROR ERROR read --role=author
   rm "$FAIL_PRVIEW"
   expect_act IDLE "ERROR reason=bad-args" read --role=author --bogus
+}
+
+# --- one read for the whole report ---------------------------------------------
+
+# The read the skills give a caller for a wake's output.
+report() { sed -n '/^── report ──$/,$p' <<<"$output"; }
+
+# A round small enough to print whole is printed after its path line, its own
+# result line included, since that carries the verdict and each source's status.
+inline_round_case() {  # <role>
+  review_burst
+  INTERVAL=1 SETTLE=1 WINDOW=10 run "$WATCH" o/r 1 "$(sha40 0)" 1970-01-01T00:00:00Z bot --role="$1"
+  [ "$status" -eq 0 ]
+  [[ "${lines[-1]}" == result=ACTIVITY* ]]
+  local f; f=$(round_file)
+  [ -s "$f" ]
+  local want; want=$(cat "$f")
+  [[ "$(tail -1 <<<"$want")" == "result=OK head="* ]]
+  # Marker, path line, the whole round, the closing line, then
+  # the re-arm pair and the result, in that order and nothing else.
+  local got; got=$(report)
+  local expect
+  expect=$(printf '── report ──\n── round ── %s\n%s\n── end round ──\n── re-arm ──\n%s\n%s' \
+    "$f" "$want" "$(grep -A1 '^── re-arm ──$' <<<"$output" | tail -1)" "${lines[-1]}")
+  [ "$got" = "$expect" ]
+}
+
+@test "an author's round under the cap is printed inline, closed, before the re-arm and result" {
+  inline_round_case author
+}
+
+@test "a reviewer's round under the cap is printed inline, closed, before the re-arm and result" {
+  inline_round_case reviewer
+}
+
+over_cap_case() {  # <role>
+  review_burst
+  ROUND_INLINE_MAX=10 INTERVAL=1 SETTLE=1 WINDOW=10 \
+    run "$WATCH" o/r 1 "$(sha40 0)" 1970-01-01T00:00:00Z bot --role="$1"
+  [ "$status" -eq 0 ]
+  local f; f=$(round_file)
+  [ -s "$f" ]
+  [[ "$output" != *"── end round ──"* ]]
+  # The path line is followed directly by the re-arm pair.
+  [ "$(grep -A1 '^── round ── ' <<<"$output" | tail -1)" = "── re-arm ──" ]
+  [ "$(report | head -2 | tail -1)" = "── round ── $f" ]
+}
+
+@test "an author's round over the cap is left in its file, named by the path line alone" {
+  over_cap_case author
+}
+
+@test "a reviewer's round over the cap is left in its file, named by the path line alone" {
+  over_cap_case reviewer
+}
+
+# The read starts at the marker, so the heartbeats and the activity summary
+# above it are dropped and the round, re-arm and result are kept.
+@test "the one read keeps the round, the re-arm line and the result, and drops the summary" {
+  review_burst
+  HEARTBEAT=1 INTERVAL=1 SETTLE=3 WINDOW=10 \
+    run "$WATCH" o/r 1 "$(sha40 0)" 1970-01-01T00:00:00Z bot --role=author
+  [[ "$output" == *"alive at="* ]]
+  [[ "$output" == *'"kind":"review"'* ]]
+  local got; got=$(report)
+  [[ "$got" != *"alive at="* ]]
+  local line seen=0
+  while IFS= read -r line; do
+    seen=1
+    ! grep -qxF -- "$line" <<<"$got"
+  done < <(summary | grep '^{')
+  [ "$seen" = 1 ]
+  [[ "$got" == *"── round ── "* ]]
+  [[ "$got" == *"── re-arm ──"* ]]
+  [ "$(tail -1 <<<"$got")" = "${lines[-1]}" ]
+  [ "$(grep -c '^── report ──$' <<<"$output")" -eq 1 ]
+}
+
+@test "the one read carries a ── next ── fallback whole" {
+  fake_round <<'STUB'
+exit 1
+STUB
+  review_burst
+  INTERVAL=1 SETTLE=1 WINDOW=10 run "$SCRIPTS/watch-pr.sh" o/r 1 "$(sha40 0)" 1970-01-01T00:00:00Z bot --role=author
+  # The watch's stderr note on the failed fetch falls inside the read too, as it
+  # does in a background task's output.
+  local got; got=$(report)
+  [[ "$(grep -A1 '^── next ──$' <<<"$got" | tail -1)" == *"/pr-round.sh\" o/r 1 $(sha40 0) 1970-01-01T00:00:00Z bot" ]]
+  [ "$(grep -A2 '^── next ──$' <<<"$got" | tail -1)" = "── re-arm ──" ]
+  [[ "$(tail -1 <<<"$got")" == result=ACTIVITY* ]]
+}
+
+@test "a result with no round or re-arm still opens the report" {
+  echo DIRTY > "$MERGESTATE"
+  INTERVAL=1 WINDOW=4 run "$WATCH" o/r 1 "$(sha40 0)" 2999-01-01T00:00:00Z bot --role=author
+  [ "$(report)" = "$(printf '── report ──\n%s' "${lines[-1]}")" ]
+  [[ "${lines[-1]}" == result=DIRTY* ]]
+}
+
+# --- a red build with no test named shows where it failed ----------------------
+
+# The jobs-endpoint log covers the whole job, post-job cleanup included, and
+# each line carries the log's timestamp, so a plain tail would show cleanup.
+@test "a checks-only wake with no not-ok line prints the job's log up to its last ##[error]" {
+  echo '[{"name":"lint","status":"COMPLETED","conclusion":"FAILURE","detailsUrl":"https://github.com/o/r/actions/runs/11/job/22"}]' > "$ROLLUP"
+  local i
+  : > "$RUNLOG"
+  for i in $(seq 1 40); do printf '2026-12-03T20:07:%02d.1Z step line %d\n' "$(( i % 60 ))" "$i" >> "$RUNLOG"; done
+  printf '2026-12-03T20:07:29.3Z \033[31mIn x.sh line 3: SC1091\033[0m\r\n' >> "$RUNLOG"
+  printf '2026-12-03T20:07:29.4Z ##[error]Process completed with exit code 1.\n' >> "$RUNLOG"
+  printf '2026-12-03T20:07:29.5Z Post job cleanup.\n' >> "$RUNLOG"
+  printf '2026-12-03T20:07:29.6Z Cleaning up orphan processes\n' >> "$RUNLOG"
+  INTERVAL=1 SETTLE=1 WINDOW=10 \
+    run "$WATCH" o/r 1 "$(sha40 0)" 2999-01-01T00:00:00Z bot --role=author
+  [[ "${lines[-1]}" == "result=CHECKS checks='lint' act=fix now="* ]]
+  local got; got=$(report)
+  [ "$(sed -n 2p <<<"$got")" = "── failed log ── 22" ]
+  local block; block=$(sed -n '3,32p' <<<"$got")
+  [ "$(wc -l <<<"$block")" -eq 30 ]
+  [ "$(tail -1 <<<"$block")" = "2026-12-03T20:07:29.4Z ##[error]Process completed with exit code 1." ]
+  [[ "$block" == *"In x.sh line 3: SC1091"* ]]
+  [[ "$block" != *$'\033'* ]]
+  [[ "$got" != *"Post job cleanup"* ]]
+  [[ "$got" != *"orphan processes"* ]]
+  [ "$(sed -n 33p <<<"$got")" = "── re-arm ──" ]
+}
+
+@test "a failed job whose log has no ##[error] line prints no log" {
+  echo '[{"name":"lint","status":"COMPLETED","conclusion":"FAILURE","detailsUrl":"https://github.com/o/r/actions/runs/11/job/22"}]' > "$ROLLUP"
+  printf '2026-12-03T20:07:29.3Z something failed\n2026-12-03T20:07:29.5Z Post job cleanup.\n' > "$RUNLOG"
+  INTERVAL=1 SETTLE=1 WINDOW=10 \
+    run "$WATCH" o/r 1 "$(sha40 0)" 2999-01-01T00:00:00Z bot --role=author
+  [[ "${lines[-1]}" == result=CHECKS* ]]
+  [[ "$output" != *"── failed log ──"* ]]
+}
+
+@test "a job whose log names a failing test fills failed_tests and prints no log" {
+  echo '[{"name":"test","status":"COMPLETED","conclusion":"FAILURE","detailsUrl":"https://github.com/o/r/actions/runs/11/job/22"}]' > "$ROLLUP"
+  printf '2026-12-03T20:07:28Z not ok 4 the thing\n2026-12-03T20:07:29Z ##[error]Process completed with exit code 1.\n' > "$RUNLOG"
+  INTERVAL=1 SETTLE=1 WINDOW=10 \
+    run "$WATCH" o/r 1 "$(sha40 0)" 2999-01-01T00:00:00Z bot --role=author
+  [[ "${lines[-1]}" == "result=CHECKS checks='test' failed_tests='the thing' act=fix now="* ]]
+  [[ "$output" != *"── failed log ──"* ]]
+}
+
+# --- the author runs the printed line after its own push, unedited --------------
+
+# An author watch armed with the head before its push adopts the new head
+# without waking, reports the next review, and hands back a line naming the new
+# head — so nothing about the push needs editing into the line by hand. The
+# round for that wake diffs from the head the watch was armed with, so the
+# author's own commits are in it.
+@test "an author watch armed on an older head reports the next review and its line runs unchanged" {
+  fake_round <<'STUB'
+echo "$*" >> "$ROUND_CALLS"
+echo result=OK
+STUB
+  echo 7 > "$HEADCOUNT"
+  printf '[{"state":"CHANGES_REQUESTED","submittedAt":"2999-01-01T00:00:00Z","author":{"login":"someone"},"body":"x","commit":{"oid":"%s"}}]' \
+    "$(sha40 7)" > "$REVIEWS"
+  INTERVAL=1 SETTLE=1 WINDOW=10 \
+    run "$SCRIPTS/watch-pr.sh" o/r 1 "$(sha40 0)" 2026-01-01T00:00:00Z bot --role=author
+  [[ "${lines[-1]}" == result=ACTIVITY* ]]
+  [[ "$output" != *"result=COMMITS"* ]]
+  grep -q "^o/r 1 $(sha40 0) 2026-01-01T00:00:00Z bot$" "$ROUND_CALLS"
+  local rearm; rearm=$(grep -A1 '^── re-arm ──$' <<<"$output" | tail -1)
+  [[ "$rearm" == *"o/r 1 $(sha40 7) "* ]]
+  [[ "$rearm" == *"--last-verdict=$(sha40 7) "* ]]
+  INTERVAL=1 SETTLE=1 run bash -c "$rearm"
+  [ "$status" -eq 0 ]
+  [[ "${lines[-1]}" == result=* ]]
+  [[ "${lines[-1]}" != result=ERROR* ]]
 }

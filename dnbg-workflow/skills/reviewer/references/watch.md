@@ -14,9 +14,22 @@ the reviewer:
 
 | `act=` | Results | What to do |
 |---|---|---|
-| `round` | `COMMITS`, `ACTIVITY`, `READY` | Read the `── round ──` file (fallback: run the `── next ──` command) first: the diff, bodies, threads and verdict the result's entry reads from. |
+| `round` | `COMMITS`, `ACTIVITY`, `READY` | Read the round first, from the report below, or from the file its `── round ──` line names when no contents follow that line (fallback: run the `── next ──` command): the diff, bodies, threads and verdict the result's entry reads from. |
 | `rearm` | `IDLE` | Re-arm from the printed line, as its entry says. |
 | `read` | `CLOSED`, `ERROR` | Act on its entry below. |
+
+What you act on is printed from a `── report ──` line to the end, below the
+`alive` heartbeats and the activity summary. Read it in one call, on the
+task's output file:
+
+```bash
+sed -n '/^── report ──$/,$p' <output file>
+```
+
+In order: a `── round ── <path>` line, then the round, closed by
+`── end round ──` (the path line alone when the round is too large to print),
+or a `── next ──` line carrying the call to run; then the `── re-arm ──` line;
+then the result line, last.
 
 Each return is also a line to the operator: what came back, what you did, the PR
 URL. Not a re-summary of the review — that is already on the PR, and the reports
@@ -66,17 +79,27 @@ each report by its first line.
   returning (a session ending, a reload, exit 143). This is the dangerous one,
   because it looks exactly like a quiet PR while being the opposite: the
   watcher stopped observing and anything pushed since is unreported. **Never
-  treat a missing result as "nothing changed."** Re-read the current
-  `headRefOid` and `reviewDecision` with `gh pr view`, and diff from the last
-  SHA you actually reviewed — per `references/re-review.md` — rather than from
-  whatever state the watcher last reported. Then re-arm.
+  treat a missing result as "nothing changed."** Arm from GitHub rather than
+  from whatever state the watcher last reported:
+
+  ```bash
+  "<skill-dir>/../../scripts/watch-arm.sh" <owner>/<repo> <n> --role=reviewer \
+    --round-dir=<draft directory>
+  ```
+
+  Spawn its `── re-arm ──` line as printed. It starts at the head your latest
+  verdict reviewed and at that verdict's time, so the watch wakes on every push
+  and reply since, including any you already handled: check the thread before
+  replying again. `result=NONE` means there is no head to start from: you
+  have posted no verdict on this PR, or the one you posted names no commit that
+  still exists. Review it as a first review instead.
   Re-arming is cheap; assuming quiet is not.
 
 **`activity=1` on any result is not decoration — read it.** It means comments
 or replies landed alongside whatever the result names. `activity=0` means the
 burst was something else — a verdict, a check — so there is nothing
 conversational to go looking for. The JSON lines above the result line say what
-landed and from whom; **the text is in the `── round ──` file**: read it.
+landed and from whom; **the text is in the round**: read it.
 The primary result says what to do first; handle the conversation per
 **Responding to comments and replies** in `references/responding.md` in the
 same pass as the re-review — not on a later wake, because the re-arm below sets `since_iso` to
@@ -104,7 +127,7 @@ indistinguishably from silence.
 the four clears without a human. (Those are author-role results; a reviewer sees
 only `CLOSED` and `ERROR` of them.) A killed task prints no result line, at most
 the `alive` heartbeats it printed while running — that is the one case where you
-rebuild the arguments yourself, per the bullet above.
+arm from `watch-arm.sh` instead, per the bullet above.
 
 The same applies after a watch is **paused and resumed** — an operator interrupt,
 a session restart. The gap is invisible from the watcher's side, so re-establish

@@ -11,8 +11,9 @@ verdict is keyed to the current HEAD, whether or not it moved.
 
 **Take the round in one call** — the delta diff, whatever landed in
 conversation, your standing verdict, and every unresolved thread. On a wake the
-watcher has already made this call and names its output on the `── round ──`
-line: read that file. When it prints a `── next ──` line instead, the fetch
+watcher has already made this call and prints its output after the
+`── round ──` line, or names the file holding it when nothing follows: read
+that. When it prints a `── next ──` line instead, the fetch
 failed: run that, arguments filled in, rather than composing it:
 
 ```bash
