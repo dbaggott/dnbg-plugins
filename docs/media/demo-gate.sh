@@ -21,7 +21,7 @@ BRANCH="fix-stale-token"
 # message names the repo root, and a $TMPDIR path would differ per machine and
 # per OS in both length and content — which changes where the message wraps.
 DEMO_ROOT="/tmp/dnbg-demo"
-REPO="$DEMO_ROOT/claude-plugins"
+REPO="$DEMO_ROOT/dnbg-plugins"
 
 # The plugin config the hooks read. In a real session this comes from the
 # operator's settings.json, set at plugin-enable time.
@@ -46,7 +46,7 @@ build_repo() {
   GIT_COMMITTER_NAME=demo GIT_COMMITTER_EMAIL=demo@example.com GIT_COMMITTER_DATE='2026-01-01T00:00:00Z' \
     git -C "$REPO" commit -q -m 'Add CONTRIBUTING.md, issue templates, and the PR-description rules (#96)'
   # The owner is what the hook checks; nothing is ever fetched.
-  git -C "$REPO" remote add origin https://github.com/dbaggott/claude-plugins.git
+  git -C "$REPO" remote add origin https://github.com/dbaggott/dnbg-plugins.git
   git -C "$REPO" update-ref refs/remotes/origin/main HEAD
 }
 build_repo >/dev/null 2>&1

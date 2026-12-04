@@ -9,7 +9,7 @@ set -euo pipefail
 # shellcheck source=./lib-demo.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib-demo.sh"
 
-P="https://github.com/dbaggott/claude-plugins/pull/104"
+P="https://github.com/dbaggott/dnbg-plugins/pull/104"
 
 panes "build — session A" "review — session B"
 
@@ -86,7 +86,7 @@ beat 1.0
 row "${C_OK}● APPROVED — ready to merge.${C_OFF}" \
     "${C_OK}● Approved. Watching until it merges.${C_OFF}"
 beat 0.9
-row "${C_DIM}  gh pr merge 104 --repo dbaggott/claude-plugins --squash${C_OFF}" ""
+row "${C_DIM}  gh pr merge 104 --repo dbaggott/dnbg-plugins --squash${C_OFF}" ""
 beat 0.8
 row "${C_SAY}  Summary — POLL_CURVE override; one review round.${C_OFF}" ""
 beat 0.6
@@ -97,7 +97,7 @@ beat 0.8
 row "${C_TOOL}● Task${C_OFF}   watch-pr.sh 104 --role=author ${C_DIM}(background)${C_OFF}" ""
 beat 1.8
 
-row "${C_USER}❯ !${C_OFF} gh pr merge 104 --repo dbaggott/claude-plugins --squash"
+row "${C_USER}❯ !${C_OFF} gh pr merge 104 --repo dbaggott/dnbg-plugins --squash"
 beat 1.4
 row "${C_DIM}   ✓ Squashed and merged pull request #104${C_OFF}" \
     "${C_DIM}         ← MERGED${C_OFF}"
