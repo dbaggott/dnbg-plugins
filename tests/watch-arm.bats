@@ -231,6 +231,13 @@ arm_line() { grep -A1 '^── re-arm ──$' <<<"$output" | tail -1; }
   [[ "$(arm_line)" == *"o/r 7 $(sha40 2) 2026-08-05T00:00:00Z bot[bot] "* ]]
 }
 
+@test "a reviewer verdict with no stamp and no reachable commit prints no line" {
+  arm_pr "$(sha40 3)" false 2026-08-01T00:00:00Z '[]' \
+    '[{"state":"APPROVED","author":{"login":"bot"},"commit":null,"submittedAt":"2026-08-05T00:00:00Z","body":"no stamp"}]'
+  run "$ARM" o/r 7 --role=reviewer --slug=bot
+  [ "$output" = "result=NONE reason=no-reviewed-head" ]
+}
+
 @test "a PR with no review by the bot prints no line" {
   arm_pr "$(sha40 3)" false 2026-08-01T00:00:00Z '[]' \
     "[$(review COMMENTED bot "$(sha40 3)" 2026-08-06T00:00:00Z),
@@ -251,7 +258,7 @@ arm_line() { grep -A1 '^── re-arm ──$' <<<"$output" | tail -1; }
 @test "arguments that cannot do their job are refused" {
   local args
   for args in "o/r 7" "o/r 7 --role=bystander" "or 7 --role=author" "o/r x --role=author" \
-              "o/r 7 --role=reviewer --merge-stage" "o/r 7 --role=author --bogus" "o/r 7 8 --role=author"; do
+              "o/r 7 --role=reviewer --merge-stage" "o/r 7 --role=author --bogus" "o/r 7 8 --role=author" "o/r/x 7 --role=author"; do
     # shellcheck disable=SC2086  # each case is a word list
     run "$ARM" $args
     [ "$output" = "result=ERROR reason=bad-args" ] || { echo "accepted: $args"; false; }

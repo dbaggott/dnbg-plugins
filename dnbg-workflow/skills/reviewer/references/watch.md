@@ -90,8 +90,9 @@ each report by its first line.
   Spawn its `── re-arm ──` line as printed. It starts at the head your latest
   verdict reviewed and at that verdict's time, so the watch wakes on every push
   and reply since, including any you already handled: check the thread before
-  replying again. `result=NONE reason=no-review` means you have posted no
-  verdict on this PR: review it as a first review instead.
+  replying again. `result=NONE` means there is no head to start from: you
+  have posted no verdict on this PR, or the one you posted names no commit that
+  still exists. Review it as a first review instead.
   Re-arming is cheap; assuming quiet is not.
 
 **`activity=1` on any result is not decoration — read it.** It means comments

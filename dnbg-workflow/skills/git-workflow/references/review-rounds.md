@@ -78,6 +78,6 @@ the context has been compacted since. Each result there says whether to re-arm;
 
 The `verdict=<state>` beside it says which verdict that is, so you can tell a clean approval from a findings round before fetching anything. It is a branching hint only — the clean-review path in `references/review-received.md` re-reads the verdict rather than trusting it.
 
-**Your own push needs no re-arm.** A running author watch takes your push as its head without waking, and the line it prints at its next result names the new head, so leave it running. Re-arm by running a printed line as printed, after a push too: it never needs a value edited in. A watch that is no longer running is armed from `watch-arm.sh`, per `references/watch-results.md`.
+**Your own push needs no re-arm.** A running author watch takes your push without waking, so leave it running, and run the line it prints next as printed: it never needs a value edited in. That line's head is the last one a round covered, so the next round's diff includes your own commits. A watch that is no longer running is armed from `watch-arm.sh`, per `references/watch-results.md`.
 
 

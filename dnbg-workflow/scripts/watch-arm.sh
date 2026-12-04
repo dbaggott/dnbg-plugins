@@ -10,7 +10,9 @@
 # Prints the line in the form a `── re-arm ──` line has, under that header,
 # then exactly one result line, then exits 0:
 #   result=OK role=<role> stage=review|merge
-#   result=NONE reason=no-review           # a reviewer with no verdict posted: no line
+#   result=NONE reason=no-review|no-reviewed-head
+#                                          # a reviewer with no verdict posted, or one
+#                                          # whose head is unrecoverable: no line
 #   result=REFUSED reason=not-approved|reviewed-after-head-unknown
 #                                          # --merge-stage on a head not approved: no line
 #   result=ERROR reason=bad-args|role|pr-view|pr-view-shape|pr-verdict
@@ -70,7 +72,7 @@ for arg in "$@"; do
 done
 
 case "$ROLE" in author|reviewer) ;; *) bad=1 ;; esac
-case "$REPO" in ?*/?*) ;; *) bad=1 ;; esac
+case "$REPO" in */*/*) bad=1 ;; ?*/?*) ;; *) bad=1 ;; esac
 case "$PR" in ''|*[!0-9]*) bad=1 ;; esac
 [ "$MERGE_STAGE" = 1 ] && [ "$ROLE" != author ] && bad=1
 case $ROUND_DIR in /*|'') ;; *) ROUND_DIR="$PWD/$ROUND_DIR" ;; esac
@@ -137,7 +139,9 @@ arm() {  # <window> <head> <since> <flags> <last-verdict>
 
 if [ "$ROLE" = reviewer ]; then
   [ -n "$REVIEWED_AT" ] || result NONE reason=no-review
-  case $REVIEWED in *[!0123456789abcdef]*|'') result ERROR reason=pr-view-shape ;; esac
+  # No stamp, and a force-push left its commit unreachable: what was reviewed
+  # is unknown, so there is nothing to diff from.
+  case $REVIEWED in *[!0123456789abcdef]*|'') result NONE reason=no-reviewed-head ;; esac
   draft_flag=""
   [ "$DRAFT" = true ] && draft_flag=" --was-draft"
   arm 21600 "$REVIEWED" "$REVIEWED_AT" "$draft_flag" ""
