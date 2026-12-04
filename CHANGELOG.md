@@ -10,6 +10,16 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.9 — 2026-12-04
+
+New option `auto_run_spec_reviews`, off by default, set with
+`/plugin configure dnbg-workflow`. When it is on, an issue an agent files in your
+own session goes straight to a spec reviewer without asking "Spec-review <issue>
+now?", unless you said beforehand not to review it. "Who runs the spec review?"
+is also answered with a spawned reviewer. While it is off, those questions point
+you at the option. `/dnbg-workflow:setup` shows whether it is on.
+
+
 ## dnbg-workflow 2026.12.8 — 2026-12-04
 
 An orchestrator now settles two kinds of author departure itself instead of
