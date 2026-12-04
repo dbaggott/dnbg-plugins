@@ -17,14 +17,14 @@ say()  { printf '%s\n' "$1"; }
 printf '%s❯%s file that symlink bug you just hit\n' "$C_USER" "$C_OFF"
 beat 1.5
 
-say "${C_TOOL}● Bash${C_OFF}   gh issue create --repo dbaggott/claude-plugins ..."
+say "${C_TOOL}● Bash${C_OFF}   gh issue create --repo dbaggott/dnbg-plugins ..."
 beat 1.0
 printf '\n'
 
 # Real hook, real payload, real exit code — this is the one part not scripted.
 TRANSCRIPT=$(mktemp)
 printf '{}\n' > "$TRANSCRIPT"
-printf '{"tool_name":"Bash","tool_input":{"command":"gh issue create --repo dbaggott/claude-plugins --title x --body y"},"transcript_path":"%s","cwd":"%s"}' \
+printf '{"tool_name":"Bash","tool_input":{"command":"gh issue create --repo dbaggott/dnbg-plugins --title x --body y"},"transcript_path":"%s","cwd":"%s"}' \
   "$TRANSCRIPT" "$ROOT" | bash "$ROOT/dnbg-workflow/hooks/check-issue-create.sh" || true
 rm -f "$TRANSCRIPT"
 beat 4.5
@@ -62,5 +62,5 @@ printf '\n'
 say "${C_SAY}  So resolving it costs one read, not a link crawl.${C_OFF}"
 beat 1.4
 printf '\n'
-say "${C_SAY}  Filed:${C_OFF} ${C_USER}https://github.com/dbaggott/claude-plugins/issues/97${C_OFF}"
+say "${C_SAY}  Filed:${C_OFF} ${C_USER}https://github.com/dbaggott/dnbg-plugins/issues/97${C_OFF}"
 beat 5.0

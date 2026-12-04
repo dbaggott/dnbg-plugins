@@ -8,7 +8,7 @@ set -euo pipefail
 # shellcheck source=./lib-demo.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib-demo.sh"
 
-U="https://github.com/dbaggott/claude-plugins/issues/17"
+U="https://github.com/dbaggott/dnbg-plugins/issues/17"
 
 panes "resolve — session A" "review — session B"
 
@@ -100,7 +100,7 @@ beat 1.0
 row "${C_OK}● APPROVED at 5b52654 — ready to merge.${C_OFF}" \
     "${C_OK}● Approved. Watching until it merges.${C_OFF}"
 beat 0.9
-row "${C_DIM}  gh pr merge 98 --repo dbaggott/claude-plugins --squash${C_OFF}" ""
+row "${C_DIM}  gh pr merge 98 --repo dbaggott/dnbg-plugins --squash${C_OFF}" ""
 beat 0.8
 row "${C_TOOL}● Task${C_OFF}   watch-pr.sh 98 --role=author ${C_DIM}(background)${C_OFF}" ""
 row "${C_SAY}  Merge whenever — I'll clean up when it lands.${C_OFF}" ""

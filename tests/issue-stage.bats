@@ -8,7 +8,7 @@
 
 STAGE="${BATS_TEST_DIRNAME}/../dnbg-workflow/scripts/issue-stage.sh"
 FIX="${BATS_TEST_DIRNAME}/fixtures/issue-stage"
-R=dbaggott/claude-plugins
+R=dbaggott/dnbg-plugins
 SLUG=--slug=agent-reviewer-dbaggott
 
 setup() {
