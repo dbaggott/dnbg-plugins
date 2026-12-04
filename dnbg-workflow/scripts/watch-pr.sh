@@ -55,6 +55,18 @@
 # neither — none of the four clears without a human, so a re-armed watch would
 # report the same state on its next tick for as long as it kept being re-armed.
 #
+# The report a caller acts on starts at a `── report ──` line, printed once,
+# before the first of the round, the re-arm line and the result, so
+# `sed -n '/^── report ──$/,$p'` reads the whole of it in one call and skips the
+# heartbeats and the activity summary. It anchors on the marker rather than on
+# `result=` because an inlined round can quote a result line. A round of at most
+# ROUND_INLINE_MAX bytes is printed after its `── round ──` line, without
+# pr-round.sh's own last line, and closed by `── end round ──`; a larger one is
+# left in its file. A checks-only wake whose failing jobs print no `not ok` line
+# carries, in place of a round, each job's log up to its last `##[error]` line
+# (at most FAILED_LOG_LINES lines, for at most FAILED_LOG_JOBS jobs), each under
+# `── failed log ── <job id>`.
+#
 # WHAT --role CHANGES, since it is not a label. An author and a reviewer want
 # mirror images of each other from one PR, and taking it as an argument is what
 # removes the caller's choice of which watcher to run:
@@ -118,7 +130,15 @@ WINDOW=${WINDOW:-$([ "$ROLE" = author ] && echo 1800 || echo 21600)}
 . "$(dirname "$0")/lib-role.sh"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-fatal() { echo "result=ERROR reason=$1 act=read now=$(poll_now_iso)"; exit 0; }
+
+report_started=0
+report_start() {
+  [ "$report_started" = 1 ] && return 0
+  report_started=1
+  printf '── report ──\n'
+}
+
+fatal() { report_start; echo "result=ERROR reason=$1 act=read now=$(poll_now_iso)"; exit 0; }
 
 # Enumerated rather than a range: bracket ranges match in collation order, which
 # under bash 3.2 in a UTF-8 locale interleaves case, so `a-f` would span
@@ -162,6 +182,12 @@ fi
 # skew between sources.
 SETTLE=${SETTLE:-45}
 SETTLE_MAX=${SETTLE_MAX:-300}
+
+# Sized so a findings round with its replies prints whole while a reviewer's
+# round, which carries the diff, usually stays in its file.
+ROUND_INLINE_MAX=${ROUND_INLINE_MAX:-8192}
+FAILED_LOG_LINES=${FAILED_LOG_LINES:-30}
+FAILED_LOG_JOBS=${FAILED_LOG_JOBS:-3}
 
 # Seconds between the read that first classifies a merge-stage block as terminal
 # and the re-read that confirms it. A poll has been seen to find every check
@@ -271,6 +297,10 @@ emit_round() {
      && "$HERE/pr-round.sh" "${ROUND_ARGS[@]}" > "$f" \
      && tail -1 "$f" | grep -q '^result=OK'; then
     printf '── round ── %s\n' "$f"
+    if [ "$(wc -c < "$f")" -le "$ROUND_INLINE_MAX" ]; then
+      sed '$d' "$f"
+      printf '── end round ──\n'
+    fi
     return 0
   fi
   if [ -n "$f" ] && [ ! -s "$f" ]; then rm -f "$f"; f=""; fi
@@ -319,6 +349,7 @@ report_idle() {
   local held=""
   NOW=$(poll_now_iso)
   split_left=$(poll_split_left)
+  report_start
   if have_burst; then
     watch_rearm "$(rearm_cmd "$ORIG_HEAD" "$ORIG_SINCE" "$ORIG_VERDICT")"
     held=" since=$ORIG_SINCE"
@@ -352,32 +383,52 @@ report_error() {
   if [ "$settle_until" != 0 ] && [ "$holding_draft" = 0 ] && have_burst; then
     report_burst
   fi
+  report_start
   echo "result=ERROR reason=$1 act=read now=$(poll_now_iso)"
   exit 0
 }
 
 # Read only on a checks-only wake, so it costs no tick. A check with no Actions
-# job link, a log gh cannot fetch, or a runner that prints no TAP leaves the
-# field off rather than failing the report.
+# job link, a log gh cannot fetch, or a runner that prints no TAP leaves
+# `failed_tests` off rather than failing the report.
 #
 # The jobs endpoint rather than `gh run view --job`, which refuses while any
 # other job in the run is still going — the usual state when one fails first.
 # An older gh has no `--allow-escape-sequences`, and prints escapes without it.
-# Only a line the runner itself printed counts: it starts with the log's
-# timestamp, where a test's echoed output is indented under it.
-failed_tests() {
-  printf '%s' "$last_json" | jq -r '.checks[] | select(.state == "failure") | .url // empty' \
-  | sed -n 's|.*/actions/runs/[0-9]*/job/\([0-9][0-9]*\).*|\1|p' | sort -u \
-  | while read -r job; do
-      gh api --allow-escape-sequences "repos/$REPO/actions/jobs/$job/logs" 2>/dev/null \
-        || gh api "repos/$REPO/actions/jobs/$job/logs" 2>/dev/null || true
-    done \
-  | awk '{ sub(/\r$/, ""); gsub("\033\\[[0-9;]*m", "") }
-         match($0, /^[0-9][-0-9T:.Z]* not ok [0-9]+/) {
-           t = substr($0, RSTART + RLENGTH); sub(/^ (- )?/, "", t)
-           if (t != "" && !seen[t]++) out = out (out == "" ? "" : "; ") t
-         }
-         END { printf "%s", out }'
+# Each line of that log starts with its timestamp, so only a line the runner
+# itself printed matches: a test's echoed output is indented under it.
+#
+# Sets FAILED_TESTS, and FAILED_LOGS: the `── failed log ──` blocks, which are
+# printed only when no `not ok` line named a test. The log covers the whole job,
+# post-job cleanup included, so a block ends at the job's last `##[error]` line,
+# where the runner records the failing step, and a log with none gives none.
+read_failures() {
+  local job log block all="" n=0
+  FAILED_TESTS=""; FAILED_LOGS=""
+  while read -r job; do
+    log=$({ gh api --allow-escape-sequences "repos/$REPO/actions/jobs/$job/logs" 2>/dev/null \
+            || gh api "repos/$REPO/actions/jobs/$job/logs" 2>/dev/null || true; } \
+          | awk '{ sub(/\r$/, ""); gsub("\033\\[[0-9;]*m", ""); print }')
+    all="$all$log"$'\n'
+    [ "$n" -lt "$FAILED_LOG_JOBS" ] || continue
+    n=$(( n + 1 ))
+    block=$(printf '%s\n' "$log" | awk -v job="$job" -v max="$FAILED_LOG_LINES" '
+      { buf[NR] = $0 }
+      /^[0-9][-0-9T:.Z]* ##\[error\]/ { last = NR }
+      END {
+        if (!last) exit
+        print "── failed log ── " job
+        for (i = (last > max ? last - max + 1 : 1); i <= last; i++) print buf[i]
+      }')
+    if [ -n "$block" ]; then FAILED_LOGS="$FAILED_LOGS$block"$'\n'; fi
+  done < <(printf '%s' "$last_json" | jq -r '.checks[] | select(.state == "failure") | .url // empty' \
+           | sed -n 's|.*/actions/runs/[0-9]*/job/\([0-9][0-9]*\).*|\1|p' | sort -u)
+  FAILED_TESTS=$(printf '%s' "$all" | awk '
+    match($0, /^[0-9][-0-9T:.Z]* not ok [0-9]+/) {
+      t = substr($0, RSTART + RLENGTH); sub(/^ (- )?/, "", t)
+      if (t != "" && !seen[t]++) out = out (out == "" ? "" : "; ") t
+    }
+    END { printf "%s", out }')
 }
 
 report_burst() {
@@ -389,10 +440,16 @@ report_burst() {
   # Stamped before the round is fetched, so activity landing during the fetch
   # falls after the re-arm's `since` and the next watch reports it.
   NOW=$(poll_now_iso)
+  report_start
   # Withheld for a checks-only wake, which only the author gets: the round is
   # four requests over the diff, the bodies and the threads, and a red build is
   # neither a re-review nor a finding to answer.
-  [ "$checks_only" = 0 ] && emit_round
+  if [ "$checks_only" = 0 ]; then
+    emit_round
+  else
+    read_failures || { FAILED_TESTS=""; FAILED_LOGS=""; }
+    if [ -z "$FAILED_TESTS" ]; then printf '%s' "$FAILED_LOGS"; fi
+  fi
   # The round spans from the head this run was armed with, so reporting is what
   # makes every move up to now handled.
   rearm_head="$obs_head"
@@ -406,9 +463,7 @@ report_burst() {
   # reducing an unhandled verdict to CHECKS loses it until the IDLE backstop
   # notices an approval standing at HEAD, a window later.
   if [ "$checks_only" = 1 ]; then
-    local ft
-    ft=$(failed_tests) || ft=""
-    echo "result=CHECKS checks=$(shq "$saw_checks")${ft:+ failed_tests=$(shq "$ft")}$mg act=$(act_for CHECKS) now=$NOW"
+    echo "result=CHECKS checks=$(shq "$saw_checks")${FAILED_TESTS:+ failed_tests=$(shq "$FAILED_TESTS")}$mg act=$(act_for CHECKS) now=$NOW"
     exit 0
   fi
   if [ "$saw_ready" = 1 ]; then
@@ -433,6 +488,7 @@ report_stop() {  # <result> [extra]
   # reads the state again (twice, for a terminal block),
   # so nothing is lost and the stop still happens.
   if have_burst; then stop_merge="$1"; report_burst; fi
+  report_start
   echo "result=$1${2:+ $2} act=$(act_for "$1") now=$(poll_now_iso)"
   exit 0
 }
@@ -488,6 +544,7 @@ while :; do
   esac
 
   if [ "$STATE" = MERGED ] || [ "$STATE" = CLOSED ]; then
+    report_start
     echo "result=CLOSED state=$STATE act=$(act_for CLOSED)"; exit 0
   fi
 
