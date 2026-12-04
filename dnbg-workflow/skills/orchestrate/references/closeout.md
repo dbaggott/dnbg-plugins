@@ -149,9 +149,9 @@ issue.
 
 ## 6. Answer each round
 
-The verdict arrives as a reviewer comment on the closeout issue, opening
+Each verdict is a reviewer comment on the closeout issue, opening
 `**Project review, round <n>: ACCEPTED**` or `**Project review, round <n>:
-CHANGES REQUESTED**`. Answer a `CHANGES REQUESTED` with one comment whose first
+CHANGES REQUESTED**`, and reaches you as the reviewer's report. Answer a `CHANGES REQUESTED` with one comment whose first
 line is `**Closeout response, round <n>**`, taking each finding by its ID:
 fixed, with the URL of a new `**Closeout run: A<n>**` comment, or rejected,
 with the reasoning. That comment starts the reviewer's next round.

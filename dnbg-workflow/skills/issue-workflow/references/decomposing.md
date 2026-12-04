@@ -96,8 +96,8 @@ so its coverage does not read as dropped.
 An `A<n>` met by a run, such as an eval or a live exercise, names who records
 it: the contributing child that depends on all the others, whose own
 criteria then include "run and record A<n>", or the closeout issue (step 4),
-whose orchestrator runs it before the project review. It also names the paths invalidating the
-run and the behavior it proves, per `creating.md`.
+whose orchestrator runs it before the project review. It also names the paths
+invalidating the run and the behavior it proves, per `creating.md`.
 
 ## 4. File the children and set their relationships
 
