@@ -1,0 +1,1 @@
+`coding-practices` adds E10: a past decision is evidence, not authority. Before following an earlier decision, check whether its reasoning still fits the situation, and change course, saying why, when it doesn't. A running project's decisions still bind its own work.

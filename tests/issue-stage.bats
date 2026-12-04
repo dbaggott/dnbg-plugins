@@ -104,16 +104,6 @@ all_recorded() { [ ! -s "$UNRECORDED" ] || { cat "$UNRECORDED"; false; }; }
   [ "$output" = "result=OK kind=tracking stage=orchestrating next=orchestrate evidence=claim=none children=12 open=12" ]
 }
 
-@test "every child closed is the closeout, with no closing PR yet" {
-  use tracking-ready
-  edit "set:$R#223" '.data.repository.issue.subIssues.nodes |= map(.state = "CLOSED")'
-  jq '.calls += {"closing:'$R'#223": {out: "{\"closedByPullRequestsReferences\":[]}", exit: 0},
-                 "timeline:'$R'#223": {out: "[[]]", exit: 0},
-                 "search:'$R'#223": {out: "[]", exit: 0}}' "$FIXTURE" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "result=OK kind=tracking stage=closeout next=orchestrate evidence=children=12 open=0 prs=none" ]
-}
-
 # <issue key suffix> <state> <pr url>... -> the PR sources answer these PRs, each
 # closing the issue
 closing_pr() {
@@ -127,99 +117,48 @@ closing_pr() {
     "$FIXTURE" --args "$@" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
 }
 
-# <pr url> <draft true|false> <review state|NONE> <review time> -> the PR's draft
-# flag and pr-verdict.sh's read of it. Head is commit `h`, made at 10:00; a review
-# lands on `h` at <review time>.
-pr_review() {
-  jq --arg u "$1" --argjson d "$2" --arg v "$3" --arg t "$4" '.calls += {
-      ("draft:" + $u): {out: "\($d)\n", exit: 0},
-      ("verdict:" + $u): {out: ({headRefOid: "h", reviewDecision: "",
-          commits: [{oid: "h", committedDate: "2026-01-01T10:00:00Z"}],
-          reviews: (if $v == "NONE" then [] else
-            [{state: $v, submittedAt: $t, commit: {oid: "h"}}] end)} | tojson), exit: 0}}' \
-    "$FIXTURE" > "$FIXTURE.new" && mv "$FIXTURE.new" "$FIXTURE"
-}
-
-# A tracking issue every child of which is closed, claimed by its orchestrator,
-# with <pr url>... open and closing it.
+# A tracking issue claimed by its orchestrator, every work child of which is
+# closed. With <state>, its last child is the closeout issue, labelled
+# `closeout`, in that state; without, it has no closeout issue.
 closeout_with() {
   use tracking-ready
   edit "set:$R#223" '.data.repository.issue.subIssues.nodes |= map(.state = "CLOSED")'
   edit "claim:$R#223" '.data.repository.issue.labels.nodes += [{name: "assigned:agent-session"}]'
-  closing_pr 223 OPEN "$@"
+  [ $# -eq 0 ] || edit "set:$R#223" '
+    .data.repository.issue.subIssues.nodes[-1] |= (.state = "'"$1"'"
+      | .labels.nodes += [{name: "closeout"}, {name: "assigned:agent-session"}]
+      | .labels.totalCount += 2)'
 }
 
-P1="https://github.com/$R/pull/500"
-P2="https://github.com/$R/pull/501"
-CLOSEOUT="result=OK kind=tracking stage=closeout"
+CLOSEOUT="result=OK kind=tracking stage=closeout next=orchestrate"
 
-@test "a closeout PR approved at its head is the one to merge, though the orchestrator's claim stands" {
-  closeout_with "$P1"
-  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
+@test "every child closed, with no closeout issue filed yet, is the closeout" {
+  closeout_with
   run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=merge-closeout evidence=children=12 open=0 prs=$P1" ]
+  [ "$output" = "$CLOSEOUT evidence=children=12 open=0" ]
   all_recorded
 }
 
-@test "a draft closeout PR, or one still in review, is orchestration's" {
-  closeout_with "$P1"
-  pr_review "$P1" true NONE ""
+@test "an open closeout issue as the only open child is the closeout, though it and the parent are claimed" {
+  closeout_with OPEN
   run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=draft" ]
-
-  closeout_with "$P1"
-  pr_review "$P1" false NONE ""
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
-
-  closeout_with "$P1"
-  pr_review "$P1" false CHANGES_REQUESTED 2026-01-01T11:00:00Z
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
-}
-
-@test "an approval made before the head commit is in review" {
-  closeout_with "$P1"
-  pr_review "$P1" false APPROVED 2026-01-01T09:00:00Z
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
-}
-
-@test "an approval pr-verdict.sh cannot place against head is in review" {
-  closeout_with "$P1"
-  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
-  edit "verdict:$P1" '.commits = [{oid: "older", committedDate: "2026-01-01T09:00:00Z"}]'
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
-}
-
-@test "a bot approval short of the repo's required reviews is in review" {
-  closeout_with "$P1"
-  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
-  edit "verdict:$P1" '.reviewDecision = "REVIEW_REQUIRED"'
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1 closing=in-review" ]
-
-  closeout_with "$P1"
-  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
-  edit "verdict:$P1" '.reviewDecision = "APPROVED"'
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=merge-closeout evidence=children=12 open=0 prs=$P1" ]
-}
-
-@test "two closing PRs, one approved and one a draft, read as a draft" {
-  closeout_with "$P1" "$P2"
-  pr_review "$P1" false APPROVED 2026-01-01T11:00:00Z
-  pr_review "$P2" true NONE ""
-  run "$STAGE" $R 223 $SLUG
-  [ "$output" = "$CLOSEOUT next=orchestrate evidence=children=12 open=0 prs=$P1,$P2 closing=draft" ]
+  [ "$output" = "$CLOSEOUT evidence=children=12 open=0" ]
   all_recorded
 }
 
-@test "a closing PR whose draft flag cannot be read is a query failure" {
-  closeout_with "$P1"
+@test "a closed closeout issue under a parent still open is the closeout" {
+  closeout_with CLOSED
   run "$STAGE" $R 223 $SLUG
-  [[ "$output" =~ ^result=ERROR\ reason=issue-query\ now= ]]
+  [ "$output" = "$CLOSEOUT evidence=children=12 open=0" ]
+  all_recorded
+}
+
+@test "an open work child beside the closeout issue is orchestration, not the closeout" {
+  closeout_with OPEN
+  edit "set:$R#223" '.data.repository.issue.subIssues.nodes[0].state = "OPEN"'
+  run "$STAGE" $R 223 $SLUG
+  [ "$output" = "result=OK kind=tracking stage=orchestrating next=orchestrate evidence=claim=foreign children=12 open=1" ]
+  all_recorded
 }
 
 @test "an open tagged sibling PR puts a plain issue in progress" {

@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Drive one GitHub issue to a merged PR from the main session — claim it, dispatch an author subagent and a reviewer subagent, answer the author's questions that the issue's own body answers, escalate the rest to the operator, log every answer on the issue, and stop when the PR merges. Given a tracking issue, does the same for each of its sub-issues in dependency order, ending on the closeout PR that resolves the parent; in stacked mode, bases a child on its blocker's approved, unmerged PR. Given several issues with no parent, drives each through its own PR, or the set through one PR. Load when asked to orchestrate an issue, a tracking issue or several issues ("orchestrate the resolution of <issue URL>", "orchestrate <issue URL>", "orchestrate <issue URL> and <issue URL>", "drive <issue> with an author and a reviewer"), or when restarting an orchestrator on an issue. Skip for resolving an issue yourself, which is `issue-workflow`, and for reviewing one, which is `reviewer`.
+description: Drive one GitHub issue to a merged PR from the main session — claim it, dispatch an author subagent and a reviewer subagent, answer the author's questions that the issue's own body answers, escalate the rest to the operator, log every answer on the issue, and stop when the PR merges. Given a tracking issue, does the same for each of its sub-issues in dependency order, ending on the closeout issue on which you close the project out; in stacked mode, bases a child on its blocker's approved, unmerged PR. Given several issues with no parent, drives each through its own PR, or the set through one PR. Load when asked to orchestrate an issue, a tracking issue or several issues ("orchestrate the resolution of <issue URL>", "orchestrate <issue URL>", "orchestrate <issue URL> and <issue URL>", "drive <issue> with an author and a reviewer"), or when restarting an orchestrator on an issue. Skip for resolving an issue yourself, which is `issue-workflow`, and for reviewing one, which is `reviewer`.
 ---
 
 # Orchestrate
@@ -24,8 +24,8 @@ A tracking issue is driven child by child, each through this flow, by the loop
 in `references/multi-issue.md`, which applies design changes per
 `references/design-change.md`; in stacked mode, which the prompt asks for or
 a `Stacked mode` row on the parent records, `references/stacked.md` changes
-that loop. Its parent is resolved by a closeout PR that you
-author, per `references/closeout.md`: the one artifact that is yours. Several
+that loop. Its parent is closed out on its closeout issue, which you work
+yourself, per `references/closeout.md`: the one artifact that is yours. Several
 issues with no parent, each resolved by its own PR or all by one, are driven
 per `references/several-issues.md`. Every
 agent in a run, you included, ends its part with a close-out, per
@@ -82,8 +82,7 @@ The stderr line, `as-role.sh: result=OK as=<login>
 fallback=<none|unconfigured>`, says whom a call ran as. On `result=ERROR`, or a
 script's `reason=role`, nothing was written: tell the operator the reason it
 gives, and never make the write another way, which would post as the operator
-past an App that is set up. Reads stay under your own `gh` auth. The closeout
-PR's own writes are the author's, per `references/closeout.md`.
+past an App that is set up. Reads stay under your own `gh` auth.
 
 ## On start, read everything from GitHub
 

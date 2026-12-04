@@ -67,17 +67,12 @@ An entry that no longer holds stays where it is, marked:
 ## Decisions
 
 ```markdown
-- **D<n>. <The choice, as a statement.>** Because: <rationale>. Revisit if: <reversal condition>.
+- **D<n>. <The choice, as a statement.>** Because: <rationale>.
 ```
 
 **The rationale is mandatory.** It is what a later reader extends to cases the
 decision's text never mentions, so state it in terms that let them tell whether
 a new case falls inside it.
-
-**The reversal condition is a condition, or the literal `none identified`.**
-Writing `none identified` is an answer; leaving the clause out is an omission. Do
-not invent a condition to fill the slot: later readers trust it, and one nobody
-believed sends them reopening a decision for no reason.
 
 ## Open questions
 
@@ -171,7 +166,7 @@ An accepted design is decomposed into its children per
 
 ## Who writes the body
 
-Once its children are being worked, until the closeout, the body has one
+Once its children are being worked, until it closes, the body has one
 writer: the session orchestrating the parent, `orchestrate`'s multi-issue mode.
 An edit replaces the whole body, so a second writer can silently undo the first.
 Anyone else, a child's orchestrator or author included, leaves what the body

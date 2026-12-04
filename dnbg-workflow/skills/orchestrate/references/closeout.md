@@ -1,38 +1,46 @@
-# Orchestrate: resolving a tracking issue through its closeout PR
+# Orchestrate: closing a tracking issue out on its closeout issue
 
 Part of the `orchestrate` skill. Read this when `references/multi-issue.md`'s
-loop finds every child closed. The parent resolves the way a plain issue does:
-one PR closes it, `reviewer`'s issue mode on the parent reviews that PR, and the
-operator merges it. You are that PR's author. Step 5 needs the operator's
-approval, so this runs in the main session.
-
-The closeout PR writes the project's as-built design into the repo and settles
-its findings log. The parent's shape and IDs are in `issue-workflow`'s
+loop reads `open=0`, every child but the closeout issue closed. The closeout
+issue is the child labelled `closeout` (`issue-workflow`'s
+`references/decomposing.md` step 4, "The closeout issue"). You work it yourself,
+in the main session, since step 4 needs the operator: no author is dispatched
+on it, and no PR resolves it. `reviewer`'s issue mode on the parent grades the
+project on it. The parent's shape and IDs are in `issue-workflow`'s
 `references/tracking-issue.md`.
 
 `<skill-dir>` is the **Base directory** announced when this skill loads, or,
 with no skill loaded, the directory holding this file's `references/`.
 
-The PR, opened at step 3, is the closeout's record: step 4's runs and step 5's
-table go in its description as each finishes, so a restart reads from it which
-steps are done.
+Every write in this file is yours, as `SKILL.md`'s "Write as the orchestrator"
+describes, the follow-up issues of step 4 included. The closeout issue's
+comments are the closeout's record, each opening with a first line this file
+gives, so a restart reads from them which steps are done.
 
-## 1. Find a predecessor's closeout PR
+## 1. Find the closeout issue and read where it stands
 
-```bash
-"<skill-dir>/../../scripts/pr-sources.sh" <owner>/<repo> <parent>
-gh pr view <url> --json state,isDraft,body,closingIssuesReferences
-```
+The ready set's `closeout` names it. When it is `null`, file it now per
+`decomposing.md` step 4, "The closeout issue", as the orchestrator. Claim it
+with `claim-issue.sh <owner>/<repo> <closeout> --as=orchestrator --claim`, and
+the same `--label` and `--stamp` as any claim, unless it reads `OWN`. A
+predecessor's `FOREIGN` claim on it is re-claimed as `references/multi-issue.md`'s
+"On start" step 2 re-claims a child.
 
-Read the per-source fields before treating `count=0` as none, as
-`issue-workflow`'s `references/claiming.md` describes. A line reading
-`relevance=closes state=OPEN` is a predecessor's closeout PR, and the second
-command reads it. Run that command on each `state=unknown` line too, which the
-script could not read: it is one when it is open and its
-`closingIssuesReferences` include the parent. Continue it rather than opening
-a second, at the first of steps 4 to 6 its description does not carry; one out
-of draft resumes at step 6, with a reviewer dispatched as step 6 does if none is
-reviewing it. Run step 2 too while its description has no step-5 table.
+Read its comments, and resume at the first step not done:
+
+- each `**Closeout run: A<n>**` comment is a step-3 run;
+- a `**Closeout findings table**` comment is step 4's table;
+- the latest `**Closeout ready for project review**` comment, and every
+  `**Project review, round <n>: …**` verdict and `**Closeout response, round
+  <n>**` after it, are steps 5 and 6.
+
+A ready comment already posted, on a closeout issue still open, had its
+reviewer dispatched by a predecessor, which ended with that session: dispatch
+one now, as step 5 does, before resuming.
+
+A closeout issue already closed, under a parent still open, was closed at
+step 7: close the parent when the latest verdict reads `ACCEPTED`, and ask the
+operator otherwise.
 
 ## 2. Gather the findings into the log
 
@@ -57,50 +65,15 @@ the bullets the log does not already carry. The bullets come from two places:
   `disposition` is `open`, which takes in entries no run folded. Skip an entry
   whose path a bullet already names.
 
-## 3. Write the as-built design and open the PR
+## 3. Run the criteria no child recorded
 
-`<doc path>` is `docs/design/<name>.md`, where `<name>` is the parent's
-description — its title without any `[<slug>] Tracking issue: ` prefix — as a
-lowercase-dashed slug. If the repo already keeps designs somewhere else under
-`docs/`, use that location instead. Open the PR as a draft per `git-workflow`,
-self-review included, drafting its description in your draft directory per
-`<skill-dir>/../git-workflow/references/draft-files.md`. The description opens
-with `Closes <parent URL>`, so the merge closes the parent.
+Every `A#` the closeout issue's body lists is yours to run now, on the default
+branch's head. Post each run as its own comment on the closeout issue,
+opening `**Closeout run: A<n>**`, with its output and the commit it ran on.
+Running a criterion is not judging it: whether a run meets its `A#` is the
+reviewer's call.
 
-The doc is the parent body as built, not as planned:
-
-- **Open with one line** linking the tracking issue.
-- **Keep** Problem, Goals, Non-goals, Constraints, Requirements, Decisions, Open
-  questions, and End-to-end acceptance criteria, with **every ID unchanged**,
-  including retired entries and their markings. Children, PRs and commits cite
-  these IDs, and once the issue closes the doc is the only place they still
-  resolve.
-- **Fold the decision log into the entries it changed**, after collecting the
-  children's comments whose first line starts with `Decision log: `, per
-  `references/multi-issue.md`, "Collect the children's rows". Each entry reads in
-  its final form. If a row's reason is not already in the entry's `Because:`,
-  add it there. The log itself does not carry over.
-- **Settle each open question.** A decided one points at its `D#`. One still
-  carrying its default records the default as what was built.
-- **Give each `A#` what bears on it**: the merged PRs its `Contributes:` line
-  leads to, and its recorded run, by URL, once step 4 has one. Say nothing
-  about whether they meet it.
-- **Replace the candidate decomposition with a "Where it was built" table**: each
-  child's title, its `Covers`, and its merged PR URLs.
-- **Drop execution state**: the decision log's states, `Depends on`, claims,
-  the findings log, and Required reading.
-
-## 4. Run the criteria no child recorded
-
-Every `A#` met by a run, such as an eval or a live exercise, that no child's
-own criteria record is yours to run now. Record each run's output and the
-commit it ran on as a section of the PR description, under the `A#` it is for,
-with the per-file statements `issue-workflow`'s `references/resolving.md` asks
-for when a later commit changes a file under the run's invalidating paths,
-and link it from the doc's `A#`. Running a criterion is not judging it: whether
-a run meets its `A#` is the reviewer's call, on this PR.
-
-## 5. Dispose of the findings log
+## 4. Dispose of the findings log
 
 Every findings-log entry is reviewed with the operator and gets exactly one
 disposition:
@@ -121,12 +94,11 @@ draft each follow-up's exact text, with **Deferred** where that skill would
 propose **keep**. Draft them all first, as a table, then show the operator the
 table and the exact text of every follow-up before filing any. Without
 `AskUserQuestion`, the table and the follow-up texts are the question in
-`<skill-dir>/../issue-workflow/references/delegated.md`, posted on the parent
-as the orchestrator (`SKILL.md`, "Write as the orchestrator"); file nothing
-until it is answered.
+`<skill-dir>/../issue-workflow/references/delegated.md`, posted on the
+closeout issue; file nothing until it is answered.
 
-The table goes in the PR description, not the parent body. It is the findings
-log's final state, and the merged PR is what the closed parent links to:
+Post the approved table as a comment on the closeout issue, opening
+`**Closeout findings table**`. It is the findings log's final state:
 
 ```markdown
 | Entry | Disposition |
@@ -136,12 +108,20 @@ log's final state, and the merged PR is what the closed parent links to:
 | 2026-10-15: no test for the empty-archive path | Deferred |
 ```
 
-Put the approved table in the description first, then file each approved
-follow-up per `issue-workflow`'s `references/creating.md`, writing its URL into
-its row as soon as it is filed. A row still without a URL on resume is searched
-for by its title before it is filed. A follow-up that a review round turns into
-a drop is closed as not planned, citing the round:
-`"<skill-dir>/../../scripts/as-role.sh" author <owner>/<repo> -- gh issue close <n> --repo <owner>/<repo> --reason "not planned" --comment "<round URL>"`.
+Then file each approved follow-up per `issue-workflow`'s
+`references/creating.md`, and write its URL into its row as soon as it is
+filed, editing the comment from a body file in your draft directory
+(`<skill-dir>/../git-workflow/references/draft-files.md`):
+
+```bash
+"<skill-dir>/../../scripts/as-role.sh" orchestrator <owner>/<repo> -- \
+  gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -F body=@<file>
+```
+
+A row still without a URL on resume is searched for by its title before it is
+filed. A follow-up that a review round turns into a drop is closed as not
+planned, citing the round:
+`"<skill-dir>/../../scripts/as-role.sh" orchestrator <owner>/<repo> -- gh issue close <n> --repo <owner>/<repo> --reason "not planned" --comment "<round URL>"`.
 
 Record each filed or dropped row in its entry, as `findings-review`'s step 5
 does, when the entry is on this machine; a row whose entry is not stays in the
@@ -151,40 +131,57 @@ When any follow-up was filed, offer the spec review for the follow-ups filed,
 per `issue-workflow`'s `references/filing.md`, "Offer the spec review for a
 batch".
 
-Every write in this file is the author's, as `git-workflow`'s "Acting as the
-author" describes, except the parent-body rows `log-row.sh` writes and the
-disposition question posted on the parent, which are the orchestrator's.
+## 5. Hand it to review
 
-## 6. Send it to review, and see it through
+Once steps 3 and 4 are done, post one comment on the closeout issue whose first
+line is `**Closeout ready for project review**`, listing each `A#` of the
+parent with the URL of what records it: its step-3 run comment, or the child PR
+or run that records it. Then the URL of the findings-table comment. The
+reviewer grades only against the latest ready comment and what it links, so
+post it last.
 
-Send it to review per `git-workflow`'s "After opening a draft PR". When it is
-out of draft, dispatch `reviewer` on the parent as
+On the first ready comment, dispatch `reviewer` on the parent as
 `dnbg-workflow:reviewer-orchestrated`, in the background, with its draft
 directory line (`<skill-dir>/../git-workflow/references/draft-files.md`):
 
 > Act as the reviewer on `<parent URL>`, in `reviewer`'s issue mode. It is a
-> tracking issue, so grade the whole project on its closeout PR.
+> tracking issue, so grade the whole project on its closeout issue
+> `<closeout URL>`.
 > Your draft directory: `<path>`
 
-Its review arrives on the PR, so handle every round as an author does, per
-`git-workflow`'s `references/review-received.md` and
-`references/review-findings.md`. A finding on an `A#` with no
-recorded run is answered by running it and recording it, as in step 4.
+A later ready comment in the same session needs no dispatch: the reviewer you
+dispatched is watching the closeout issue.
 
-A finding this PR cannot answer, such as unbuilt work that a new child would
-own, is an escalation, as `references/multi-issue.md`'s "Triage and the log"
+## 6. Answer each round
+
+Each verdict is a reviewer comment on the closeout issue, opening
+`**Project review, round <n>: ACCEPTED**` or `**Project review, round <n>:
+CHANGES REQUESTED**`, and reaches you as the reviewer's report. Answer a `CHANGES REQUESTED` with one comment whose first
+line is `**Closeout response, round <n>**`, taking each finding by its ID:
+fixed, with the URL of a new `**Closeout run: A<n>**` comment, or rejected,
+with the reasoning. That comment starts the reviewer's next round.
+
+A finding no run can answer, such as unbuilt work that a new child would own,
+is an escalation, as `references/multi-issue.md`'s "Triage and the log"
 describes: what to build next is the operator's call. When the answer adds or
-reopens a child, return the PR to draft with `"<skill-dir>/../../scripts/as-role.sh" author <owner>/<repo> -- gh pr ready <pr> --repo <owner>/<repo> --undo` and go
-back to the loop. It reaches this file again at `open=0`, where step 1 finds
-the PR and you bring its doc up to date before sending it back to review.
+reopens a child, give it its blocker edge from the closeout issue, per
+`decomposing.md` step 4, post a response comment naming it, and go back to the
+loop. It reaches this file again at `open=0`: re-run each `A#` the new work
+touches, and post a new ready comment.
 
-When the review is clean, give the operator the merge handoff per
-`git-workflow`'s `references/merge.md`, with the reviewer's handoffs beneath it
-as `SKILL.md`'s "Relay the merge handoff" places them, and re-arm the watch for the merge
-from its `── re-arm ──` line per its `references/merge-wait.md`. Never merge. The merge closes the parent. Run
-`git-workflow`'s post-merge cleanup (`references/post-merge.md`), then go to
-`references/multi-issue.md`'s "Stop", once the reviewer's end, the report
-opening `**Reviewer close-out: assignment ended**`, is in,
-and give your own close-out there, once for the whole run, with the parent as
-its issue (`references/findings-fold.md`, "Your own").
-If the PR closes unmerged, ask the operator whether to open a new one or stop.
+## 7. Close the project
+
+On `ACCEPTED`, with every approved follow-up filed, close the closeout issue
+and then the parent, without asking the operator, who approved the findings
+table at step 4:
+
+```bash
+"<skill-dir>/../../scripts/as-role.sh" orchestrator <owner>/<repo> -- \
+  gh issue close <n> --repo <owner>/<repo> --reason completed
+```
+
+The reviewer's watch wakes on the parent's close and ends its assignment. Go
+to `references/multi-issue.md`'s "Stop" once its end, the report opening
+`**Reviewer close-out: assignment ended**`, is in, and give your own close-out
+there, once for the whole run, with the parent as its issue
+(`references/findings-fold.md`, "Your own").

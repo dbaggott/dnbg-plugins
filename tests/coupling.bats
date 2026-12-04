@@ -928,8 +928,8 @@ act_tokens_tables() {  # <reference>...
   [ "$script" = "$tables" ] || { echo "watch-issue.sh: script [$script] tables [$tables]"; false; }
 }
 
-# A tracking issue's parent resolves through the closeout PR its orchestrator
-# authors, so the operator has no second command to give at the end of a
+# A tracking issue's parent is closed out by its orchestrator, on the closeout
+# issue, so the operator has no second command to give at the end of a
 # project. A site still telling them to say "close out" sends them to an entry
 # no skill answers. Matched as the bare phrase, since every form of that
 # instruction carries it and the noun "closeout" does not.
@@ -1544,40 +1544,26 @@ documented_verdict_lines() {  # -> one first line per documented form, filled in
     false; }
 }
 
-# Step 7 of issue-mode-tracking.md, the reviewer's parent watch beside the
-# closeout PR.
-tracking_watch_step() {  # <issue-mode-tracking.md>
-  awk '/^7\. /{inside=1} /^8\. /{exit} inside' "$1"
+# The closeout issue's comments are a protocol between the orchestrator, who
+# posts them, and the reviewer, who reads its round from them: each first line
+# closeout.md posts has to be one issue-mode-tracking.md reads, and the
+# reverse.
+closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it names
+  grep -oE '`\*\*Closeout [a-z ]+' "$1" | sed 's/^`//' | sort -u
 }
 
-# Prints the sentences of step 7 that name `--exclude` without naming step 4's
-# set (step 4, or the parent's `pr-sources.sh` run), one per line.
-tracking_watch_unsourced_exclude() {  # <issue-mode-tracking.md>
-  tracking_watch_step "$1" | tr '\n' ' ' | tr -s ' ' \
-    | sed 's/\. /.\
-/g' | grep -e '--exclude' | grep -v -e 'step 4' -e 'pr-sources\.sh'
-}
-
-@test "the tracking-issue parent watch arms with step 4's exclude set" {
-  local f="$ROOT/dnbg-workflow/skills/reviewer/references/issue-mode-tracking.md"
-  grep -q '^7\. .*Keep watching the parent' "$f" || {
-    echo "issue-mode-tracking.md has no step 7 parent watch"; false; }
-  tracking_watch_step "$f" | grep -q -e '--exclude' || {
-    echo "step 7 no longer names --exclude"; false; }
-  run tracking_watch_unsourced_exclude "$f"
-  [ -z "$output" ] || {
-    echo "step 7 names --exclude without step 4's set: $output"; false; }
-
-  # A step 7 that excludes the closeout PR alone has to fail the check.
-  cat > "$BATS_TEST_TMPDIR/tracking.md" <<'MD'
-7. **Keep watching the parent while you watch the PR**, with step 2's call on
-   the parent alone and the closeout PR's URL in its `--exclude`, since the
-   PR's own watch covers it, so a child added or reopened reaches you even when
-   the PR does not move.
-MD
-  run tracking_watch_unsourced_exclude "$BATS_TEST_TMPDIR/tracking.md"
-  [ -n "$output" ] || {
-    echo "the check passed a step 7 that excludes the closeout PR alone"; false; }
+@test "the closeout comments the orchestrator posts are the ones the reviewer reads" {
+  local o r
+  o=$(closeout_first_lines "$ROOT/dnbg-workflow/skills/orchestrate/references/closeout.md")
+  r=$(closeout_first_lines "$ROOT/dnbg-workflow/skills/reviewer/references/issue-mode-tracking.md")
+  [ -n "$o" ] || { echo "closeout.md names no closeout comment"; false; }
+  [ "$o" = "$r" ] || { echo "closeout.md: [$o] issue-mode-tracking.md: [$r]"; false; }
+  grep -qF '**Project review, round <n>: ACCEPTED**' \
+    "$ROOT/dnbg-workflow/skills/orchestrate/references/closeout.md" || {
+    echo "closeout.md no longer reads the reviewer's verdict line"; false; }
+  grep -qF '`**Project review, round <n>: ACCEPTED**`' \
+    "$ROOT/dnbg-workflow/skills/reviewer/references/issue-mode-tracking.md" || {
+    echo "issue-mode-tracking.md no longer posts the verdict line closeout.md reads"; false; }
 }
 
 @test "issue-workflow SKILL.md still points at each of its paths" {
@@ -2171,7 +2157,7 @@ collector_prefixes() {  # <file> -> each prefix the file filters comments on, qu
   local refs="$ROOT/dnbg-workflow/skills/orchestrate/references" prefix f found
   prefix=$(row_prefix "$refs/triage.md")
   [ -n "$prefix" ] || { echo "no row fence found under triage.md's '## The row'"; false; }
-  for f in multi-issue.md closeout.md; do
+  for f in multi-issue.md; do
     found=$(collector_prefixes "$refs/$f")
     [ -n "$found" ] || { echo "$f names no collector prefix"; false; }
     [ "$(sort -u <<<"$found")" = "$prefix" ] || {

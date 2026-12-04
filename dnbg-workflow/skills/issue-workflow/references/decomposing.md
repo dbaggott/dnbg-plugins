@@ -95,9 +95,9 @@ so its coverage does not read as dropped.
 
 An `A<n>` met by a run, such as an eval or a live exercise, names who records
 it: the contributing child that depends on all the others, whose own
-criteria then include "run and record A<n>", or the closeout PR's author, who
-runs it before the project review. It also names the paths invalidating the
-run and the behavior it proves, per `creating.md`.
+criteria then include "run and record A<n>", or the closeout issue (step 4),
+whose orchestrator runs it before the project review. It also names the paths
+invalidating the run and the behavior it proves, per `creating.md`.
 
 ## 4. File the children and set their relationships
 
@@ -138,6 +138,40 @@ one call:
 - **`reason=issue-query`** — the child could not be read in full, so nothing
   was written.
 - **Any other `reason`** — the call itself is wrong. Stop and surface it.
+
+### The closeout issue
+
+The last child filed is the closeout issue, on which the orchestrator closes
+the project out (`orchestrate`'s `references/closeout.md`). No author is ever
+dispatched on it. Mint its label beside the project label:
+
+```bash
+"<skill-dir>/../../scripts/as-role.sh" author <owner/repo> -- \
+  gh label create closeout --repo <owner/repo> --force --color 0E8A16 \
+  --description "A project's closeout issue, worked by its orchestrator"
+```
+
+Its title is `[<slug>] Close out <the parent's description>`, and its body
+opens with the three fixed lines of step 2, `Covers` reading `none` and
+`Depends on` naming every other child. Then it lists:
+
+- **The `A#` to run**: each `A<n>` step 3 gave the closeout issue as its
+  recorder, with the paths invalidating its run and the behavior it proves.
+- **The findings log's disposition**: every entry in the parent's Findings log
+  gets a follow-up issue, a drop or a deferral, approved by the operator.
+
+File it with `closeout` and `project:<slug>` among its labels, then set its
+relationships with step 4's call, `--blocked-by` naming every other child.
+
+The orchestrator files it the same way, under its own role, for a parent that
+reaches its closeout without one. **A child filed after the closeout issue**,
+by a design change or a finding in the project review, gets a blocker edge
+from it when it is filed, and its URL in the closeout issue's `Depends on`:
+
+```bash
+"<skill-dir>/../../scripts/as-role.sh" <role> <owner/repo> -- \
+  "<skill-dir>/../../scripts/set-issue-relations.sh" <owner/repo> <closeout issue> --parent=<parent> --blocked-by=<new child>
+```
 
 ## 5. Bring the parent up to date
 
