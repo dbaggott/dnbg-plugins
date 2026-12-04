@@ -166,7 +166,7 @@ An accepted design is decomposed into its children per
 
 ## Who writes the body
 
-Once its children are being worked, until the closeout, the body has one
+Once its children are being worked, until it closes, the body has one
 writer: the session orchestrating the parent, `orchestrate`'s multi-issue mode.
 An edit replaces the whole body, so a second writer can silently undo the first.
 Anyone else, a child's orchestrator or author included, leaves what the body

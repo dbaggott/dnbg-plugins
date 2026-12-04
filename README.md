@@ -42,7 +42,7 @@ Each stage runs in a fresh session, started from a prompt and a URL. Nothing car
 | Accept | Once the review reads `READY`, the same session asks whether you accept the design. | answer its question |
 | Decompose | The design is split into sub-issues with dependencies tracked in GitHub. The set is reviewed against the design for gaps and drift. | `decompose <URL>` |
 | Execute | An orchestrator works the issues in dependency order, a few at a time, dispatching an author for each and a reviewer once its PR is sent to review. The reviewer re-reviews every push until the PR merges. | `orchestrate <URL>` |
-| Close out | The orchestrator opens a closeout PR that writes the as-built design into the repo. You settle each finding the project left behind, the reviewer grades the whole project against the design’s acceptance criteria, and merging it closes the tracking issue. | merge the closeout PR |
+| Close out | Once the other children are closed, the orchestrator works the project’s closeout issue: it runs the end-to-end criteria no child recorded, and you settle each finding the project left behind. The reviewer grades the whole project against the design’s acceptance criteria there, and on its acceptance the orchestrator closes the closeout issue and the tracking issue. | none: the orchestrator carries on |
 
 Every stage ends by naming the next prompt. `where is <URL>` tells you where you are. A long-running orchestrator asks you to start a fresh one when its context has grown.
 
