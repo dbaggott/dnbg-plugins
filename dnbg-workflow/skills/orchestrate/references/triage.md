@@ -57,9 +57,9 @@ between competing values, and anything that contradicts the design. A change to
 an external contract or to user-visible behavior escalates too, and so does a
 discovery the issue's author could not have known about, because answering it
 is a new decision rather than a lookup; the exception to these three is a
-departure (g) or (h) covers. So does the author's stop at an operator check
-before review or at an operator step: the issue reserves each for the
-operator, and no design answers it.
+departure (g) or (h) covers. The author's stop at an operator check before
+review or at an operator step always escalates too: the issue reserves each for
+the operator, and no design answers it.
 
 A departure the author reports as already built goes through this same list as
 if it had asked first: being built makes nothing answerable. A question that
