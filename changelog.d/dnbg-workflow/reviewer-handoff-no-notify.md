@@ -1,0 +1,1 @@
+A reviewer running in its own session no longer sends a notification when it approves. The approval leaves you nothing to do there; the merge prompt, and its notification, come from the author's handoff.

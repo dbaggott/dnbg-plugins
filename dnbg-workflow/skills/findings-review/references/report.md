@@ -63,8 +63,7 @@ line under 200 characters with no markdown, leading with the action, such as
 `Answer the question on PR 570`. A "not sent" result means the operator is at
 the terminal and already sees the turn; it is not an error. A Done notifies only
 at `orchestrate`'s Stop, which ends a run long enough that the operator has
-likely left, and at the reviewer's approving handoff, whose notification
-`reviewer`'s `references/watch.md`, "Report the review", gives.
+likely left.
 
 A dispatched agent, any subagent whose turns end in a report to the session
 that dispatched it, writes no closing line and sends no notification.
