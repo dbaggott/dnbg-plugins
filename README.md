@@ -38,7 +38,7 @@ Each stage runs in a fresh session, started from a prompt and a URL. Nothing car
 
 | Stage | What happens | Prompt |
 | --- | --- | --- |
-| Design | You describe the work. If it’s more than one issue’s worth, the session offers to file it as a tracking issue: goals, constraints, decisions with their rationale and reversal conditions, and open questions with defaults. The reviewer bot reviews it in rounds. | `I want to plan out <the work>. File an issue for it.` |
+| Design | You describe the work. If it’s more than one issue’s worth, the session offers to file it as a tracking issue: goals, constraints, decisions with their rationale, and open questions with defaults. The reviewer bot reviews it in rounds. | `I want to plan out <the work>. File an issue for it.` |
 | Accept | Once the review reads `READY`, the same session asks whether you accept the design. | answer its question |
 | Decompose | The design is split into sub-issues with dependencies tracked in GitHub. The set is reviewed against the design for gaps and drift. | `decompose <URL>` |
 | Execute | An orchestrator works the issues in dependency order, a few at a time, dispatching an author for each and a reviewer once its PR is sent to review. The reviewer re-reviews every push until the PR merges. | `orchestrate <URL>` |
@@ -136,7 +136,6 @@ These hooks make no network calls, write no files and hold no credentials. They 
 - [`docs/forge-support.md`](docs/forge-support.md): what each skill does outside GitHub
 - [`docs/requirements.md`](docs/requirements.md): the Claude Code floor and command-line tools
 - [`docs/releases.md`](docs/releases.md): updating and versioning
-- [`docs/design/`](docs/design/): this repo’s own as-built designs, which double as worked examples
 - [`SECURITY.md`](SECURITY.md): what installing grants, role App keys, reporting a vulnerability
 - The skills under `dnbg-*/skills/`: they are the product, and the philosophy in full
 

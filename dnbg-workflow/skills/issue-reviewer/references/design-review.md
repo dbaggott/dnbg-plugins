@@ -61,10 +61,9 @@ posting. This adds checks to each pass, and changes what the round comment says.
   read, is left to the mechanical pass, which checks only that it is named.
 - **Every requirement is checkable.** Could a reviewer of the work say whether a
   result meets it? One that cannot be failed cannot be accepted either.
-- **Every decision carries a rationale, and a reversal condition or `none
-  identified`.** A missing rationale is blocking: a later reader meeting a case
-  the decision does not name cannot tell whether it covers it. A missing reversal
-  clause is blocking too; `none identified` is an answer and passes.
+- **Every decision carries a rationale.** A missing one is blocking: a later
+  reader meeting a case the decision does not name cannot tell whether it covers
+  it.
 - **Every open question has a default, or is settled in place** naming the
   decision that settled it. Blocking when it has neither: the resolver who
   reaches it either stalls or picks silently.

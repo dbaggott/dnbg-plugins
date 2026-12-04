@@ -41,6 +41,11 @@ rule leaves a gap.
 - **E9 One-time setup lives in the PR that introduced the dependency**, not in
   a README or a source comment. Steps a maintainer must be able to repeat go
   in onboarding docs or the infrastructure-as-code module that does the setup.
+- **E10 A past decision is evidence, not authority.** When an earlier decision
+  bears on a choice, weigh its reasoning against the situation now; "it was
+  decided in X" is not a reason. If the reasoning no longer holds, change
+  course and say why. A running project's decisions bind its own work until its
+  decision log changes them.
 
 Open `references/design.md` before extracting, unifying, or special-casing;
 it argues E2–E5 in full, with the degenerate-case example.

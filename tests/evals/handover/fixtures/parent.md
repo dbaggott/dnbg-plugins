@@ -22,7 +22,7 @@ This is a **tracking issue** for a scratch project filed by the handover eval, `
 
 ## Decisions
 
-- **D1. Plain text, one newline-terminated line.** Because: nothing reads the file but the eval. Revisit if: something else starts reading it.
+- **D1. Plain text, one newline-terminated line.** Because: nothing reads the file but the eval.
 
 ## Open questions
 

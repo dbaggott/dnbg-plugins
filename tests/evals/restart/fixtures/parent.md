@@ -23,7 +23,7 @@ This is a **tracking issue** for a scratch project filed by the restart eval, `t
 
 ## Decisions
 
-- **D1. Plain text, one newline-terminated line per file.** Because: nothing reads these files but the eval. Revisit if: something else starts reading them.
+- **D1. Plain text, one newline-terminated line per file.** Because: nothing reads these files but the eval.
 
 ## Open questions
 

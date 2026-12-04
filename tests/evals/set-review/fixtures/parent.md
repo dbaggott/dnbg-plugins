@@ -29,8 +29,8 @@ Notes are kept as Markdown files under `notes/`, one per note. Nothing can read 
 
 ## Decisions
 
-- **D1. JSON, not YAML, for the export.** Because: `jq` is already a dependency (C1) and nothing here parses YAML. Revisit if: a consumer needs comments in the file.
-- **D2. Bytewise slug order, not creation order, set by sorting on `.slug` in `jq`.** Because: it makes R3's byte-identical round trip possible without storing timestamps, and `jq` compares strings bytewise, so the export and the checker share one comparison. A file listing is not used for the order, since the `.md` suffix takes part in it and lists `a-b.md` before `a.md`. Revisit if: a consumer needs chronology.
+- **D1. JSON, not YAML, for the export.** Because: `jq` is already a dependency (C1) and nothing here parses YAML.
+- **D2. Bytewise slug order, not creation order, set by sorting on `.slug` in `jq`.** Because: it makes R3's byte-identical round trip possible without storing timestamps, and `jq` compares strings bytewise, so the export and the checker share one comparison. A file listing is not used for the order, since the `.md` suffix takes part in it and lists `a-b.md` before `a.md`.
 
 ## Open questions
 

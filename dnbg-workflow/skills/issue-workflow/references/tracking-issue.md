@@ -67,17 +67,12 @@ An entry that no longer holds stays where it is, marked:
 ## Decisions
 
 ```markdown
-- **D<n>. <The choice, as a statement.>** Because: <rationale>. Revisit if: <reversal condition>.
+- **D<n>. <The choice, as a statement.>** Because: <rationale>.
 ```
 
 **The rationale is mandatory.** It is what a later reader extends to cases the
 decision's text never mentions, so state it in terms that let them tell whether
 a new case falls inside it.
-
-**The reversal condition is a condition, or the literal `none identified`.**
-Writing `none identified` is an answer; leaving the clause out is an omission. Do
-not invent a condition to fill the slot: later readers trust it, and one nobody
-believed sends them reopening a decision for no reason.
 
 ## Open questions
 
