@@ -19,5 +19,5 @@ Without `AskUserQuestion`, an answer your prompt gives settles it, as under `SKI
 "Run it as the main session"; otherwise take "Leave it open" rather than
 posting the question. Say in the report which you took. Under a tracking issue
 each child gets this question, saying that a child left open holds back the
-parent's closeout, since the loop reaches it only once every child is closed
-(`references/multi-issue.md`).
+parent's closeout, since the loop reaches it only once every child but the
+closeout issue is closed (`references/multi-issue.md`).

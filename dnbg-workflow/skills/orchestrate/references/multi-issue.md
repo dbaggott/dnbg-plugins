@@ -39,9 +39,9 @@ driven by `SKILL.md`'s single-issue flow, changed only where this file says.
    an issue, then run `issue-workflow`'s critical review on it: the parent is
    yours, not an author's, and a design you believe is wrong is an escalation
    before any dispatch.
-5. **Run the loop.** With every child already closed, the loop goes straight
-   to the closeout, whose step 1 continues a predecessor's closeout PR. A parent already closed by that PR's merge has
-   only "Stop" left.
+5. **Run the loop.** With every child but the closeout issue already closed,
+   the loop goes straight to the closeout, whose step 1 reads where a
+   predecessor left it. A parent already closed has only "Stop" left.
 
 ## The loop
 
@@ -59,7 +59,8 @@ closing, first collect that child's rows (below).
    "<skill-dir>/../../scripts/ready-set.sh" <owner>/<repo> <parent> --slug=<slug>
    ```
 
-   `ready` is what may be dispatched, in the parent's order. `waiting` gives each
+   `ready` is what may be dispatched, in the parent's order, and never holds
+   the closeout issue, which `closeout` names apart. `waiting` gives each
    held child's `reasons`: `blocked` (with the `blocked_by` URLs, which include
    a blocker closed as not planned), `claimed`, and, when `parent.spec_review`
    is true, `no-ready-verdict` or `design-not-ready`, the parent's own latest
@@ -67,8 +68,9 @@ closing, first collect that child's rows (below).
    `result=ERROR` (`bad-args`, `unsupported-forge`, `not-found`, `issue-query`,
    `issue-query-shape`, or `set-overflow`) means the set was not read: dispatch
    nothing, say so, and stop.
-4. **`open=0`**: every child is closed. Once every child's agents have ended,
-   resolve the parent through its closeout PR, per `references/closeout.md`.
+4. **`open=0`**: every child but the closeout issue is closed. Once every
+   child's agents have ended, close the project out on its closeout issue, per
+   `references/closeout.md`.
 5. **Dispatch** while fewer than three children are in flight, or the cap the
    operator set: take the next `ready` child, skipping any that a `decided` row
    still being applied reaches, or whose blocker is still in flight, since its
@@ -100,8 +102,8 @@ the reports of the `issue-reviewer` agents you dispatch
 (`references/design-change.md`, section 4) and the replies of the bookkeeping
 subagents (below). A spec or set review verdict on a
 child is that agent's report: run the loop, and handle a `CHANGES REQUESTED`
-from a re-review in `references/design-change.md`. The closeout PR's review is
-handled from the PR, per `references/closeout.md`.
+from a re-review in `references/design-change.md`. The project review's
+rounds arrive on the closeout issue, per `references/closeout.md`.
 
 ## Triage and the log
 
@@ -335,8 +337,8 @@ rows`, and leave one row in its place pointing at that comment. Both writes are
 
 ## Stop
 
-Stop when the closeout PR has merged and its post-merge cleanup is done, or
-when the operator says to stop after it closed unmerged. Never judge the
-end-to-end criteria yourself: the reviewer grades them on that PR. Report under
-`SKILL.md`'s three headings, covering every child, with its PR, the closeout PR,
-and every escalation with its outcome.
+Stop when the closeout issue and the parent are closed, or when the operator
+says to stop. Never judge the end-to-end criteria yourself: the reviewer grades
+them on the closeout issue. Report under `SKILL.md`'s three headings, covering
+every child, with its PR, the closeout issue with its last verdict, and every
+escalation with its outcome.
