@@ -1886,8 +1886,8 @@ expect_act() {  # <state> <result-prefix> <act> <watch flags...>
 # The read the skills give a caller for a wake's output.
 report() { sed -n '/^── report ──$/,$p' <<<"$output"; }
 
-# A round small enough to print whole is printed after its path line, without
-# pr-round.sh's own result line, so the caller's one read is the round.
+# A round small enough to print whole is printed after its path line, its own
+# result line included, since that carries the verdict and each source's status.
 inline_round_case() {  # <role>
   review_burst
   INTERVAL=1 SETTLE=1 WINDOW=10 run "$WATCH" o/r 1 "$(sha40 0)" 1970-01-01T00:00:00Z bot --role="$1"
@@ -1895,16 +1895,15 @@ inline_round_case() {  # <role>
   [[ "${lines[-1]}" == result=ACTIVITY* ]]
   local f; f=$(round_file)
   [ -s "$f" ]
-  local want; want=$(sed '$d' "$f")
-  [ -n "$want" ]
-  # Marker, path line, the round without its last line, the closing line, then
+  local want; want=$(cat "$f")
+  [[ "$(tail -1 <<<"$want")" == "result=OK head="* ]]
+  # Marker, path line, the whole round, the closing line, then
   # the re-arm pair and the result, in that order and nothing else.
   local got; got=$(report)
   local expect
   expect=$(printf '── report ──\n── round ── %s\n%s\n── end round ──\n── re-arm ──\n%s\n%s' \
     "$f" "$want" "$(grep -A1 '^── re-arm ──$' <<<"$output" | tail -1)" "${lines[-1]}")
   [ "$got" = "$expect" ]
-  [[ "$got" != *"result=OK head="* ]]
 }
 
 @test "an author's round under the cap is printed inline, closed, before the re-arm and result" {

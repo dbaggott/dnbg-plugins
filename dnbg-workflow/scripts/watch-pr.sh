@@ -59,10 +59,10 @@
 # before the first of the round, the re-arm line and the result, so
 # `sed -n '/^── report ──$/,$p'` reads the whole of it in one call and skips the
 # heartbeats and the activity summary. It anchors on the marker rather than on
-# `result=` because an inlined round can quote a result line. A round of at most
-# ROUND_INLINE_MAX bytes is printed after its `── round ──` line, without
-# pr-round.sh's own last line, and closed by `── end round ──`; a larger one is
-# left in its file. A checks-only wake whose failing jobs print no `not ok` line
+# `result=` because an inlined round carries pr-round.sh's own result line, whose
+# verdict and `_src` fields the caller reads. A round of at most
+# ROUND_INLINE_MAX bytes is printed whole after its `── round ──` line and closed
+# by `── end round ──`; a larger one is left in its file. A checks-only wake whose failing jobs print no `not ok` line
 # carries, in place of a round, each job's log up to its last `##[error]` line
 # (at most FAILED_LOG_LINES lines, for at most FAILED_LOG_JOBS jobs), each under
 # `── failed log ── <job id>`.
@@ -298,7 +298,7 @@ emit_round() {
      && tail -1 "$f" | grep -q '^result=OK'; then
     printf '── round ── %s\n' "$f"
     if [ "$(wc -c < "$f")" -le "$ROUND_INLINE_MAX" ]; then
-      sed '$d' "$f"
+      cat "$f"
       printf '── end round ──\n'
     fi
     return 0
