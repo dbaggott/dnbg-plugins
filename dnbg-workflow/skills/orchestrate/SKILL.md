@@ -324,7 +324,10 @@ reviewed_after_head=1`, forward the handoff: the verdict and its
 `verdict_sha`, the merge command exactly as the author composed it, on its own
 line in a fenced block, the author's report beneath, and beneath that each
 reviewer handoff on that PR, oldest first, or a line saying none at the
-`verdict_sha` has arrived. Change nothing in any report. End the relay on
+`verdict_sha` has arrived. Above the forwarded reports, list each `decided` row
+on the issue whose **Basis** is allowlist (g) or (h) (`references/triage.md`),
+one line each with its row URL, so the operator sees the departures you
+settled alone while deciding the merge. Change nothing in any report. End the relay on
 your closing line, per `<skill-dir>/../findings-review/references/report.md`,
 "The closing line", after the last report passed on: **Your move:** merge,
 with the merge command repeated in its fenced block, while the author watches

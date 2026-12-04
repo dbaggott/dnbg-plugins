@@ -7,8 +7,8 @@ the context has been compacted since. `SKILL.md` says when one arrives.
 ## What you may decide alone
 
 Escalate by default. Answer a question yourself only when the answer is one of
-these, and the issue's recorded rationale covers the case at hand rather than
-merely mentioning it:
+these, and, except under (h), the issue's recorded rationale covers the case at
+hand rather than merely mentioning it:
 
 - **(a)** applying a decision whose recorded rationale names the case at hand,
   whether it is in the issue body, in its parent's body, or in an earlier
@@ -33,22 +33,44 @@ merely mentioning it:
   way. A branch that changes a script, a hook, or a skill a dispatched
   subagent loads needs a fresh session loading the branch instead, which you
   launch yourself, per `references/branch-loaded-session.md`: read it before
-  the one message above, since it can add the permission mode to that ask.
+  the one message above, since it can add the permission mode to that ask;
+- **(g)** a departure the issue's own requirements or acceptance criteria
+  force. The row's **Answer** quotes the requirement or criterion and says why
+  nothing else meets it; that quote is the recorded rationale. It escalates
+  when more than one change would meet the requirement, since the design does
+  not rank them, and when it breaks another of the issue's requirements or its
+  described approach, since choosing which of the issue's own statements gives
+  way contradicts the design;
+- **(h)** a protective addition: on an input or state that this issue's own
+  change introduces or makes reachable, such as a new config syntax, file or
+  code path, and whose handling the issue does not specify, it replaces a
+  silent wrong outcome (a typo accepted, a false clean report, a setting
+  overwritten) with a correct one or an explicit error, warning or refusal.
+  Every case the issue specifies still behaves as the issue says, and no flag,
+  option, step or output is added to any other path. A check on input to an
+  interface that existed before the issue is not (h), even one that catches a
+  typo, since callers may depend on what it accepted. The row's **Answer**
+  names the new input and the silent wrong outcome.
 
-Everything else escalates, and these always do: a change to an external
-contract or to user-visible behavior, a change of scope, a choice between
-competing values, and anything that contradicts the design. So does a discovery
-the issue's author could not have known about, because answering it is a new
-decision rather than a lookup. So does the author's stop at an operator check
+Everything else escalates, and these always do: a change of scope, a choice
+between competing values, and anything that contradicts the design. A change to
+an external contract or to user-visible behavior escalates too, and so does a
+discovery the issue's author could not have known about, because answering it
+is a new decision rather than a lookup; the exception to these three is a
+departure (g) or (h) covers. So does the author's stop at an operator check
 before review or at an operator step: the issue reserves each for the
 operator, and no design answers it.
 
 A departure the author reports as already built goes through this same list as
-if it had asked first: being built makes nothing answerable.
+if it had asked first: being built makes nothing answerable. A question that
+bundles several departures is split: decide the ones (g) or (h) covers,
+escalate the rest in one question, and answer the author once both parts are
+settled.
 
 When the issue is a child of a tracking issue whose decisions state an
 escalation allowlist of their own, that decision is the authority instead, and
-a difference between the two is itself an escalation.
+(g) and (h) apply under it only where it names them. A difference between the
+two is itself an escalation.
 
 ## The row
 
