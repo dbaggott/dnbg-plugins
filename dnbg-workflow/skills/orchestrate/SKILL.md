@@ -294,8 +294,8 @@ before the first question; triage each later one from that copy, reading it
 again only when the context has been compacted since. Each citation of it below
 points into that copy.
 
-- **Answerable** — the design's recorded rationale covers the case, and the
-  answer is on the allowlist. Post the `Decision log:` row on the issue with the
+- **Answerable** — the answer is on the allowlist and meets the condition
+  `references/triage.md` sets for it. Post the `Decision log:` row on the issue with the
   command `references/triage.md` gives, then continue the agent that asked with
   `SendMessage`, carrying the same answer and the row's URL.
 - **Not answerable** — post a `proposed` row, the same way, then ask the
@@ -324,8 +324,11 @@ reviewed_after_head=1`, forward the handoff: the verdict and its
 `verdict_sha`, the merge command exactly as the author composed it, on its own
 line in a fenced block, the author's report beneath, and beneath that each
 reviewer handoff on that PR, oldest first, or a line saying none at the
-`verdict_sha` has arrived. Change nothing in any report. End the relay on
-your closing line, per `<skill-dir>/../findings-review/references/report.md`,
+`verdict_sha` has arrived. Above the forwarded reports, list each `decided` row
+on each issue the PR resolves whose **Basis** is allowlist (g) or (h) (`references/triage.md`),
+one line each with its row URL, so the operator sees the departures you
+settled alone while deciding the merge. Change nothing in any report. End the
+relay on your closing line, per `<skill-dir>/../findings-review/references/report.md`,
 "The closing line", after the last report passed on: **Your move:** merge,
 with the merge command repeated in its fenced block, while the author watches
 for the merge. The line is yours, not part of any report. Forward a reviewer
