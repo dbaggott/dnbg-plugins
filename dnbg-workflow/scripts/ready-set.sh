@@ -29,9 +29,10 @@
 #
 # The child labelled `closeout` is the project's closeout issue, which the
 # orchestrator works itself once every other child is closed. It is in neither
-# list, so `open` counts the work children alone; `closeout` names it, the first
-# in sub-issue order should there be more than one, and is null when there is
-# none.
+# list, so `open` counts the work children alone; `closeout` names it, and is
+# null when there is none. Of several, an open one is named before a closed
+# one, then sub-issue order decides, so a replaced closeout issue never hides
+# its replacement.
 #
 # `--stacked` also readies a child held only by `blocked` whose one uncleared
 # blocker is an open sibling with a PR approved at head, for the child to be based on
@@ -197,7 +198,8 @@ set_of() {  # <stack object>
                       | select((.url | startswith($here)) and (.blocked_by[0] | startswith($here))
                                and (.blocked_by[0] as $b | any($siblings[]; . == $b)))
                       | {url, blocker: .blocked_by[0]} ],
-        closeout: ([ .subIssues.nodes[] | select(is_closeout) | {url, number, state} ] | first),
+        closeout: ([ .subIssues.nodes[] | select(is_closeout) | {url, number, state} ]
+                   | (map(select(.state == "OPEN")) + map(select(.state != "OPEN"))) | first),
         children: (.subIssues.nodes | length) }
     end' 2>/dev/null
 }

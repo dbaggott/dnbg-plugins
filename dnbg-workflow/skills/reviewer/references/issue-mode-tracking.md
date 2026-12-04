@@ -34,8 +34,8 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    reopened produces no watch event of its own, so the snapshot is the only
    place it shows up.
 2. **Hold until every child but the closeout issue is closed.** While any is
-   open, wait on the parent, the closeout issue and the open children in one
-   call, so a comment or body edit on the parent also reaches you. Read
+   open, wait on the parent, the closeout issue once one is filed, and the open
+   children in one call, so a comment or body edit on the parent also reaches you. Read
    `references/issue-wait.md` before the first arm.
    Spawn it in the background with `timeout: 7200000`, as
    `issue-wait.md`'s wait is. Its `--since` follows the first-arm rule in
@@ -43,21 +43,21 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    assignment step fixed.
 
    ```bash
-   "<skill-dir>/../../scripts/watch-issue.sh" <owner>/<repo> <parent> <closeout> <open child…> \
-     --role=reviewer --since=<as above> --slug=<slug>
+   "<skill-dir>/../../scripts/watch-issue.sh" <owner>/<repo> <parent> [<closeout>] <open child…> \
+     --role=reviewer --since=<as above> --slug=<slug> --wake-on=comment,body-edit,close
    ```
 
    `<slug>` is the bot's login, the `login=` of `as-role.sh --login reviewer
    <owner>/<repo>`, as in `issue-wait.md`'s wait, which keeps your own
-   comments from waking it. Dispatch
+   comments from waking it. Linked PRs do not wake it: each child's PRs are
+   its own reviewer's, and step 3 reads them. Dispatch
    `ERROR`, `IDLE` and `missing=` the same way, and re-arm from the
    `── re-arm ──` line. `CLOSED` and
-   `closed=` split by issue here. When they name only work children, that is
-   progress, not an ending: go back to step 1, and re-arm from the printed line
-   only while one is still open. When they name the parent, the assignment
-   ends. A `linked-pr` wake needs no triage here, since each child's PRs are its
-   own reviewer's. Whatever a result's `act=` says, step 1 comes first on every
-   return. A child whose URL names another repo of the same owner needs its own watch on that repo,
+   `closed=` split by issue here. When they name only work children or the
+   closeout issue, that is progress, not an ending: go back to step 1, and
+   re-arm on the parent and whatever of the rest is still open. When they name
+   the parent, the assignment ends. Whatever a result's `act=` says, step 1
+   comes first on every return. A child whose URL names another repo of the same owner needs its own watch on that repo,
    because the script watches one repo.
 3. **Collect the merged PRs.** Run `pr-sources.sh` once per child, taking
    `<owner>/<repo>` and the number from the child's own `url`, and once on the
@@ -67,7 +67,9 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    closed child is not part of it, so name that PR in your verdict.
 4. **Find the latest ready comment** on the closeout issue. Grade only when it
    is newer than your last verdict there, or a response comment newer than that
-   verdict answers it; otherwise wait with step 2's call.
+   verdict answers it and names no child added or reopened; a response that
+   names one waits for the ready comment posted once that work is built.
+   Otherwise wait with step 2's call.
 5. **Grade every `A#` against that union and the records the ready comment
    links**, judged on the merged result, not on each PR alone. A criterion's
    `Contributes:` line says which children's PRs to read first, but it does not

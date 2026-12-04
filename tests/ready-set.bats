@@ -248,6 +248,12 @@ round_of() {
   [ "$(object "$output" | jq -r .closeout.state)" = OPEN ]
 }
 
+@test "of two closeout children, the open one is named before a closed one ahead of it" {
+  answer "$(closeout_child 2 CLOSED)" "$(closeout_child 3)"
+  run "$READY" o/r 1 --slug=$BOT
+  [ "$(object "$output" | jq -r .closeout.url)" = "$U/3" ]
+}
+
 @test "a closed closeout child is still named, and none is null" {
   answer "$(child 2 CLOSED)" "$(closeout_child 3 CLOSED)"
   run "$READY" o/r 1 --slug=$BOT
