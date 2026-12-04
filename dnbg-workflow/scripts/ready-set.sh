@@ -13,7 +13,8 @@
 #    "waiting":[{"url":…,"number":…,"title":…,
 #                "reasons":["blocked"|"claimed"|"no-ready-verdict"|"design-not-ready",…],
 #                "blocked_by":["<blocker url>",…],
-#                "assignees":[…],"claim_labels":[…]}]}
+#                "assignees":[…],"claim_labels":[…]}],
+#    "closeout":{"url":…,"number":…,"state":"OPEN"|"CLOSED"}|null}
 #   result=OK now=<iso> children=<count> open=<count> ready=<count> stacked=<count>
 #   result=ERROR reason=bad-args|unsupported-forge|not-found|issue-query|issue-query-shape|set-overflow now=<iso>
 #
@@ -25,6 +26,12 @@
 # stood for was never built. `waiting` holds every other open child with each
 # reason it is held; closed children appear in neither list, only in the counts.
 # Both lists keep the parent's sub-issue order.
+#
+# The child labelled `closeout` is the project's closeout issue, which the
+# orchestrator works itself once every other child is closed. It is in neither
+# list, so `open` counts the work children alone; `closeout` names it, the first
+# in sub-issue order should there be more than one, and is null when there is
+# none.
 #
 # `--stacked` also readies a child held only by `blocked` whose one uncleared
 # blocker is an open sibling with a PR approved at head, for the child to be based on
@@ -153,6 +160,7 @@ set_of() {  # <stack object>
       else [.[1] | capture("^`?[`:\\s]*(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z|null\\b)")]
            | first | .t? end;
   def cleared: .state == "CLOSED" and (.stateReason == null or .stateReason == "COMPLETED");
+  def is_closeout: any(.labels.nodes[]; .name == "closeout");
   (.oldest | verdicts) as $first | (.newest | verdicts) as $last
   | if ($last | length) == 0 and ($first | length) > 0 and .newest.totalCount > 200
     then "overflow" else
@@ -160,7 +168,7 @@ set_of() {  # <stack object>
     | (if ($last | length) > 0 then $last | last else $first | last end) as $pr
     | ($pr.head.v? // null) as $pv
     | (.lastEditedAt // "null") as $edited
-    | [ .subIssues.nodes[] | select(.state == "OPEN")
+    | [ .subIssues.nodes[] | select(.state == "OPEN" and (is_closeout | not))
         | { url, number, title,
             blocked_by: [ .blockedBy.nodes[] | select(cleared | not) | .url ],
             open_blockers: [ .blockedBy.nodes[] | select(.state == "OPEN") | .url ],
@@ -189,6 +197,7 @@ set_of() {  # <stack object>
                       | select((.url | startswith($here)) and (.blocked_by[0] | startswith($here))
                                and (.blocked_by[0] as $b | any($siblings[]; . == $b)))
                       | {url, blocker: .blocked_by[0]} ],
+        closeout: ([ .subIssues.nodes[] | select(is_closeout) | {url, number, state} ] | first),
         children: (.subIssues.nodes | length) }
     end' 2>/dev/null
 }

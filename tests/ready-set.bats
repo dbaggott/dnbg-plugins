@@ -38,6 +38,9 @@ child() {
      assignees: {totalCount: 0, nodes: []}, labels: {totalCount: 0, nodes: []},
      blockedBy: {totalCount: 0, nodes: []}, comments: {nodes: []}}'
 }
+closeout_child() {  # <n> [state] -> a child labelled `closeout`
+  child "$@" | jq -c '.labels = {totalCount: 1, nodes: [{name: "closeout"}]}'
+}
 blocked_by() {  # <node> <n> <state> [stateReason] -> the node with one more blocker
   jq -c --argjson n "$2" --arg s "$3" --arg r "${4:-}" --arg u "$U" '
     .blockedBy.nodes += [{url: "\($u)/\($n)", state: $s,
@@ -222,10 +225,36 @@ round_of() {
 }
 
 @test "the output carries no GitHub field names" {
-  answer "$(blocked_by "$(child 2)" 3 OPEN)" "$(child 4)"
+  answer "$(blocked_by "$(child 2)" 3 OPEN)" "$(child 4)" "$(closeout_child 5)"
   run "$READY" o/r 1 --slug=$BOT
   [ "$(object "$output" | jq -c '[paths | map(strings) | .[]] | unique')" \
-    = '["assignees","blocked_by","claim_labels","number","parent","ready","reasons","spec_review","title","url","verdict","verdict_current","verdict_mode","verdict_url","waiting"]' ]
+    = '["assignees","blocked_by","claim_labels","closeout","number","parent","ready","reasons","spec_review","state","title","url","verdict","verdict_current","verdict_mode","verdict_url","waiting"]' ]
+}
+
+@test "the closeout-labelled child is named apart and counted in neither list" {
+  answer "$(child 2 CLOSED)" "$(blocked_by "$(child 3)" 2 CLOSED)" \
+         "$(blocked_by "$(closeout_child 4)" 3 OPEN)"
+  run "$READY" o/r 1 --slug=$BOT
+  [[ "$(line "$output")" == *" children=3 open=1 ready=1 stacked=0" ]]
+  [ "$(numbers "$output" ready)" = '[3]' ]
+  [ "$(numbers "$output" waiting)" = '[]' ]
+  [ "$(object "$output" | jq -c .closeout)" = "{\"url\":\"$U/4\",\"number\":4,\"state\":\"OPEN\"}" ]
+}
+
+@test "with every work child closed, an unblocked closeout child is still not ready" {
+  answer "$(child 2 CLOSED)" "$(blocked_by "$(closeout_child 3)" 2 CLOSED)"
+  run "$READY" o/r 1 --slug=$BOT
+  [[ "$(line "$output")" == *" children=2 open=0 ready=0 stacked=0" ]]
+  [ "$(object "$output" | jq -r .closeout.state)" = OPEN ]
+}
+
+@test "a closed closeout child is still named, and none is null" {
+  answer "$(child 2 CLOSED)" "$(closeout_child 3 CLOSED)"
+  run "$READY" o/r 1 --slug=$BOT
+  [ "$(object "$output" | jq -r .closeout.state)" = CLOSED ]
+  answer "$(child 2)"
+  run "$READY" o/r 1 --slug=$BOT
+  [ "$(object "$output" | jq -c .closeout)" = null ]
 }
 
 @test "a parent with no sub-issues is an empty set, not an error" {
