@@ -462,6 +462,14 @@ DISCOVERY="$ROOT/dnbg-workflow/scripts/pr-sources.sh"
     echo "reviewer/SKILL.md's resume does not name watch-arm.sh"; false; }
 }
 
+# A running author watch takes the author's own push, and its printed line runs
+# unchanged, so no reference may send an author to edit the head into it.
+@test "no reference has the author edit a new head into a re-arm line" {
+  run grep -rniE 're-arm[^.]*with the new head|change only the head|post-push rule' \
+    "$ROOT/dnbg-workflow/skills" --include='*.md'
+  [ -z "$output" ] || { echo "$output"; false; }
+}
+
 # The one read is given in both references and has to match what the watch
 # prints, or it returns nothing.
 @test "the one-read command anchors on the marker watch-pr.sh prints" {
