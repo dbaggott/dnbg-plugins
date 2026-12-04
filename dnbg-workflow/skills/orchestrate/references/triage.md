@@ -38,26 +38,27 @@ hand rather than merely mentioning it:
   force. The row's **Answer** quotes the requirement or criterion and says why
   nothing else meets it; that quote is the recorded rationale. It escalates
   when more than one change would meet the requirement, since the design does
-  not rank them, and when it breaks another of the issue's requirements or its
-  described approach, since choosing which of the issue's own statements gives
-  way contradicts the design;
+  not rank them, and when it breaks another of the issue's requirements, or a
+  part of its described approach the forcing requirement does not bear on,
+  since choosing which of the issue's own statements gives way contradicts the
+  design;
 - **(h)** a protective addition: on an input or state that this issue's own
   change introduces or makes reachable, such as a new config syntax, file or
   code path, and whose handling the issue does not specify, it replaces a
   silent wrong outcome (a typo accepted, a false clean report, a setting
   overwritten) with a correct one or an explicit error, warning or refusal.
-  Every case the issue specifies still behaves as the issue says, and no flag,
-  option, step or output is added to any other path. A check on input to an
-  interface that existed before the issue is not (h), even one that catches a
-  typo, since callers may depend on what it accepted. The row's **Answer**
+  Every case the issue specifies still behaves as the issue says, and the
+  addition is the check and its error, warning or refusal alone: no flag,
+  option, step or other output, on this path or any other. A check that refuses
+  input an interface accepted before the issue is not (h), even one that
+  catches a typo, since callers may depend on what it accepted. The row's **Answer**
   names the new input and the silent wrong outcome.
 
 Everything else escalates, and these always do: a change of scope, a choice
-between competing values, and anything that contradicts the design. A change to
-an external contract or to user-visible behavior escalates too, and so does a
-discovery the issue's author could not have known about, because answering it
-is a new decision rather than a lookup; the exception to these three is a
-departure (g) or (h) covers. The author's stop at an operator check before
+between competing values, and anything that contradicts the design. Unless (g)
+or (h) covers it, so do a change to an external contract, a change to
+user-visible behavior, and a discovery the issue's author could not have known
+about, because answering it is a new decision rather than a lookup. The author's stop at an operator check before
 review or at an operator step always escalates too: the issue reserves each for
 the operator, and no design answers it.
 
