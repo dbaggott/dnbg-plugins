@@ -78,8 +78,6 @@ the context has been compacted since. Each result there says whether to re-arm;
 
 The `verdict=<state>` beside it says which verdict that is, so you can tell a clean approval from a findings round before fetching anything. It is a branching hint only — the clean-review path in `references/review-received.md` re-reads the verdict rather than trusting it.
 
-**After pushing a fix in response to feedback, take the `── re-arm ──` line the watch printed and change only the head to the new one** — it is the third argument after the script path. `since` and `--last-verdict` stay as printed: reading the clock for `since` drops whatever the reviewer posted while you were composing the fix, and the old verdict is no longer at HEAD, so carrying it forward cannot wake the watch on it.
-
-⚠️ **The new head is the full 40-character SHA**, from `gh pr view <num> --repo <repo> --json headRefOid --jq .headRefOid` — never an abbreviated one you happened to print for a human. The watcher compares it as a string against what GitHub returns, so a short SHA can never match; it refuses one outright (`result=ERROR reason=bad-args`). This is the re-arm's exposure and the spawn's guard does not cover it: that guard tests `$HEAD` for *blankness*, and an abbreviated SHA is not blank. The same holds for `--last-verdict`, which is compared against `commit.oid` the same way — take it from the watcher's `verdict_sha` or from `pr-verdict.sh`, both of which report the full SHA.
+**Your own push needs no re-arm.** A running author watch takes your push as its head without waking, and the line it prints at its next result names the new head, so leave it running. Re-arm by running a printed line as printed, after a push too: it never needs a value edited in. A watch that is no longer running is armed from `watch-arm.sh`, per `references/watch-results.md`.
 
 

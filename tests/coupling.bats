@@ -434,19 +434,44 @@ DISCOVERY="$ROOT/dnbg-workflow/scripts/pr-sources.sh"
   done
 }
 
-# merge-wait.md names pr-verdict.sh elsewhere, for a terminal block, so the
-# check is scoped to the "No re-arm line" section and to its fenced commands.
-@test "the merge stage without a re-arm line reads pr-verdict.sh and arms the merge-stage watch" {
+# The line itself, WINDOW=21600 included, is watch-arm.bats's to pin; this pins
+# that the section runs the script for it rather than carrying a recipe.
+@test "the merge stage without a re-arm line runs watch-arm.sh --merge-stage" {
   local f="$ROOT/dnbg-workflow/skills/git-workflow/references/merge-wait.md" section
   section=$(awk '/^### No re-arm line$/{inside=1; next} inside && /^##/{exit} inside' "$f")
   [ -n "$section" ] || { echo "merge-wait.md has no '### No re-arm line' section"; false; }
   printf '%s\n' "$section" > "$BATS_TEST_TMPDIR/section.md"
-  pr_command_lines "$BATS_TEST_TMPDIR/section.md" | grep -q 'pr-verdict\.sh' || {
-    echo "the No re-arm line recipe never runs pr-verdict.sh"; false; }
-  # The arm is a continued command, so its lines are joined before matching.
+  # The call is a continued command, so its lines are joined before matching.
   pr_command_lines "$BATS_TEST_TMPDIR/section.md" | tr '\n' ' ' \
-    | grep -q -- 'WINDOW=21600 [^#]*--merge-stage' || {
-    echo "the No re-arm line recipe does not arm WINDOW=21600 ... --merge-stage"; false; }
+    | grep -q -- 'watch-arm\.sh[^#]*--role=author[^#]*--merge-stage' || {
+    echo "the No re-arm line section does not run watch-arm.sh --role=author --merge-stage"; false; }
+  ! pr_command_lines "$BATS_TEST_TMPDIR/section.md" | grep -q 'watch-pr\.sh' || {
+    echo "the No re-arm line section builds a watch-pr.sh line by hand"; false; }
+}
+
+# Each place that tells a role to arm a watch with no printed line to run names
+# the script that prints one, so none goes back to rebuilding it by hand.
+@test "the sites that arm without a printed line run watch-arm.sh for their role" {
+  local s="$ROOT/dnbg-workflow/skills" f
+  for f in "$s/git-workflow/references/watch-results.md:--role=author" \
+           "$s/reviewer/references/watch.md:--role=reviewer"; do
+    pr_command_lines "${f%%:*}" | tr '\n' ' ' | grep -q -- "watch-arm\.sh[^#]*${f##*:}" || {
+      echo "$(basename "${f%%:*}") does not run watch-arm.sh ${f##*:}"; false; }
+  done
+  grep -q 'watch-arm\.sh' "$s/reviewer/SKILL.md" || {
+    echo "reviewer/SKILL.md's resume does not name watch-arm.sh"; false; }
+}
+
+# The one read is given in both references and has to match what the watch
+# prints, or it returns nothing.
+@test "the one-read command anchors on the marker watch-pr.sh prints" {
+  local s="$ROOT/dnbg-workflow/skills" f
+  grep -q "printf '── report ──" "$ROOT/dnbg-workflow/scripts/watch-pr.sh" || {
+    echo "watch-pr.sh no longer prints the ── report ── marker"; false; }
+  for f in "$s/git-workflow/references/watch-results.md" "$s/reviewer/references/watch.md"; do
+    grep -qF "sed -n '/^── report ──\$/,\$p'" "$f" || {
+      echo "$(basename "$f") does not give the one-read command"; false; }
+  done
 }
 
 # Claims have one implementation, so a coder's pickup and an orchestrator's read
@@ -1676,7 +1701,7 @@ MD
 # next line says the guard refuses any other forge, and the `FORGE` guard that
 # refuses with `unsupported-forge` — or is listed here as GitHub-shaped throughout, so a
 # new forge call is one or the other by decision rather than by omission.
-GITHUB_ONLY_SCRIPTS="fetch-tree.sh pr-round.sh pr-sources.sh pr-threads.sh pr-verdict.sh setup-check.sh watch-pr.sh"
+GITHUB_ONLY_SCRIPTS="fetch-tree.sh pr-round.sh pr-sources.sh pr-threads.sh pr-verdict.sh setup-check.sh watch-arm.sh watch-pr.sh"
 # The role resolver is the seam itself: it reads the forge from the repo it is
 # given rather than assuming one, so it needs only the refusal for a forge with
 # no backend.

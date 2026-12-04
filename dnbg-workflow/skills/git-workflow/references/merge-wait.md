@@ -84,28 +84,23 @@ watch another author ran, there is no `── re-arm ──` line to edit. Build
 merge watch from GitHub instead:
 
 ```bash
-"<skill-dir>/../../scripts/pr-verdict.sh" <owner>/<repo> <num>
-```
-
-Go on only when its line has `verdict=APPROVED`, `at_head=1` and
-`reviewed_after_head=1`, with `review_decision` empty or `APPROVED`. A
-`reviewed_after_head=unknown` is the operator's to decide, as `SKILL.md` says.
-Anything else means the review is not clean, and the watch to arm is the
-review one in `references/review-rounds.md`. Then spawn this in place of the
-edited re-arm line, in the background with `timeout: 7200000`:
-
-```bash
-WINDOW=21600 "<skill-dir>/../../scripts/watch-pr.sh" <owner>/<repo> <num> \
-  <head> <verdict_at> "" --role=author --last-verdict=<verdict_sha> --merge-stage \
+"<skill-dir>/../../scripts/watch-arm.sh" <owner>/<repo> <num> --role=author --merge-stage \
   --round-dir=<draft directory>
 ```
 
-`<head>`, `<verdict_at>` and `<verdict_sha>` are those fields of the
-`pr-verdict.sh` line. `since` is the approval's time rather than the clock, so a
-comment posted after the approval still wakes the watch, and one already
-answered wakes it too: check the thread before replying again. Leave
-`--last-checks` off, since no printed value is left to carry, and a red check
-already reported comes back on the first tick.
+It first checks that HEAD is approved, by `references/approval.md`'s rule.
+`result=REFUSED reason=reviewed-after-head-unknown` is the operator's to
+decide, as `references/approval.md` says. `reason=not-approved` means the
+review is not clean: arm the review watch instead, the same call without
+`--merge-stage`, per `references/watch-results.md`.
+
+On `result=OK`, run the `── next ──` call it prints and answer what is
+unanswered there, since a comment posted after the approval may be. Then spawn
+the `── re-arm ──` line as printed, in place of the edited one, in the
+background with `timeout: 7200000`. Its `since` is the approval's time, so a
+comment already answered wakes the watch too: check the thread before replying
+again. It carries no `--last-checks`, so a red check already reported comes
+back on the first tick.
 
 ### On `result=BLOCKED cause=terminal`
 

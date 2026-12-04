@@ -9,6 +9,8 @@ ARM="${BATS_TEST_DIRNAME}/../dnbg-workflow/scripts/watch-arm.sh"
 
 load trace-dir
 load clock
+# Each printed line is run, which starts a watch; see tests/reap.bash.
+load reap
 
 sha40() { printf '%040d' "$1"; }
 

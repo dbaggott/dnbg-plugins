@@ -514,7 +514,8 @@ automatically: a background poller wakes you on a change, you act, then re-arm.
 
 The watch lives as long as your session. A sleeping laptop suspends it and its
 next poll catches up on wake; after quitting the session, re-invoke the skill
-on the PR to resume (it re-assesses current state and picks the watch back up).
+on the PR to resume (it re-assesses current state and runs the `── re-arm ──`
+line `watch-arm.sh` prints, per `references/watch.md`).
 
 1. **Record state** after each action: the HEAD SHA you last reviewed, a
    timestamp marking "handled up to here" (on the first arm, the review's
@@ -579,9 +580,10 @@ on the PR to resume (it re-assesses current state and picks the watch back up).
    Don't branch from the result names alone — the two `ERROR` codes take opposite
    remedies, and a missing `result=` line reads like a quiet PR while meaning the
    opposite.
-4. **Where the return carries a `── round ── <path>` line, read that file.** The
-   watch has already run `pr-round.sh` for the burst and written its output
-   there: the delta diff, the activity *with* bodies, every unresolved thread
+4. **Where the return carries a `── round ── <path>` line, read the round**:
+   its contents follow that line, closed by `── end round ──`, or, when nothing
+   follows it, they are in the file it names. The watch has already run
+   `pr-round.sh` for the burst: the delta diff, the activity *with* bodies, every unresolved thread
    with the `PRRT_…` id a reply takes, and the standing verdict. The watcher's
    own lines summarise — who posted what kind of thing, where — and this is what
    delivers. Where a `── next ──` line stands in its place, the watch could not
