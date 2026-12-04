@@ -106,7 +106,8 @@ Post the approved table as a comment on the closeout issue, opening
 
 Then file each approved follow-up per `issue-workflow`'s
 `references/creating.md`, and write its URL into its row as soon as it is
-filed, editing the comment:
+filed, editing the comment from a body file in your draft directory
+(`<skill-dir>/../git-workflow/references/draft-files.md`):
 
 ```bash
 "<skill-dir>/../../scripts/as-role.sh" orchestrator <owner>/<repo> -- \
