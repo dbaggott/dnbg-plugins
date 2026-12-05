@@ -10,6 +10,11 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.12 — 2026-12-05
+
+When you decline a question picker, by rejecting it or by answering that you'd rather talk it through, the agent now settles that question in conversation and doesn't re-open a picker for it, even where a skill says to ask with one. Later questions use a picker as usual.
+
+
 ## dnbg-workflow 2026.12.11 — 2026-12-05
 
 A reviewer running in its own session no longer sends a notification when it approves, since the approval leaves you nothing to do in that session. Where an agent authored the PR, its merge handoff still notifies you. On a PR no agent authored, approval sends no notification; GitHub's own review notification is the signal.
