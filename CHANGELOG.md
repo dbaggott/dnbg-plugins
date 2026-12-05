@@ -10,6 +10,19 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.15 — 2026-12-05
+
+Sessions now send a push notification whenever they hand you an action, not
+only when they happen to read the findings report's rules. A new always-on
+rule, "Notify when the operator owes an action", has the session that talks to
+you end every turn on **Your move:** while anything it handed you is still
+outstanding (listing every such item, even on a turn spent on other events),
+notify once for each new item, and notify just before each question picker. A
+question asked in plain text, such as after you decline a picker, now counts
+as an action owed. A reviewer's approval still owes you nothing and still ends
+on **Done:**.
+
+
 ## dnbg-workflow 2026.12.14 — 2026-12-05
 
 An author whose context is 100K tokens or more when its PR goes ready now hands the PR to a fresh **shepherd** context, which takes it from ready to merge. Every request after ready otherwise re-reads the whole implementation context.
