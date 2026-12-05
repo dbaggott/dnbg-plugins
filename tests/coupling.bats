@@ -2401,7 +2401,7 @@ NOTIFY_HEADING='## Notify when the operator owes an action'
 HANDOFF_FILE="$ROOT/dnbg-workflow/skills/reviewer/references/watch.md"
 HANDOFF_HEADING='## Report the review'
 HANDOFF_DONE='the handoff turn ends on `**Done:**`'
-MERGE_PHRASES=('ready to merge' 'merge it')
+MERGE_PHRASES=('ready to merge' 'merge it' 'merge PR')
 
 section_collapsed() {  # <file> <heading> -> the section, collapsed to one line
   awk -v h="$2" '$0 == h { s = 1; next } s && /^## / { exit } s' "$1" | tr -s '\n ' ' '

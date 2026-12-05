@@ -102,12 +102,14 @@ preference, so don't save it to memory as one.
 ## Notify when the operator owes an action
 
 While an action you handed the operator is outstanding (a merge, a
-question asked in plain text or on an issue, a check, a step), end
-every turn on **Your move:** listing each with its command or URL,
-whatever else the turn handled; **Done:** only when none is. A
-reviewer's approval hands over nothing. Call `PushNotification`,
-loading it if deferred, when an action is added, leading with it
-(`Merge PR 570`) and counting the rest; also just before each
-`AskUserQuestion` picker, once for all after a compaction, and at
-`orchestrate`'s Stop. A dispatched subagent does neither. The line's
-form: `findings-review`'s `references/report.md`, "The closing line".
+plain-text or issue question, a check, a step), end each turn on
+**Your move:** listing every one, with its command or URL if any,
+whatever else the turn did; **Done:** only when none is, as after a
+reviewer's approval. A turn ending on an `AskUserQuestion` picker
+ends on it. Call `PushNotification` if the harness has it (load it if
+deferred), leading with the action (`Answer 2 questions on issue 92`)
+and counting the rest: when one is added or a reminder re-raises it,
+just before each picker, at `orchestrate`'s Stop, and once for all on
+the first turn after a compaction. A subagent reporting to its
+dispatcher does neither. Line format: `findings-review`'s
+`references/report.md`, "The closing line".
