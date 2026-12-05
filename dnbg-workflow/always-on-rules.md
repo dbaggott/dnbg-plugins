@@ -86,3 +86,13 @@ in its issue or PR; a memory does not restate it. A memory holds what no
 issue, PR or code records: a way of working the operator asked for, a fact
 outside any repo, or a pointer to where a decision a later session would
 otherwise re-open is recorded.
+
+## A declined picker stays declined for that question
+
+When the operator declines an `AskUserQuestion` picker — rejects the
+call, or answers it by asking to talk the question through — settle
+that question in conversation, however many turns it takes. Don't
+put it back in a picker, not even once the discussion has narrowed
+the options; this holds where a skill says to ask it with one. The
+next question starts fresh: use a picker or not, as you otherwise
+would.

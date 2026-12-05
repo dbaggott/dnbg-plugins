@@ -1,0 +1,1 @@
+When you decline a question picker, by rejecting it or by answering that you'd rather talk it through, the agent now settles that question in conversation and doesn't re-open a picker for it, even where a skill says to ask with one. Later questions use a picker as usual.
