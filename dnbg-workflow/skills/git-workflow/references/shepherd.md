@@ -13,7 +13,7 @@ transcript. Read each thing below only when the step that names it needs it.
 ## 0. Claim the issue, when the PR resolves one
 
 ```bash
-gh pr view <n> --repo <owner>/<repo> --json closingIssuesReferences,body,headRefName,baseRefName
+gh pr view <n> --repo <owner>/<repo> --json closingIssuesReferences,body,headRefName
 ```
 
 The issue is the one `closingIssuesReferences` names, or, on a multi-repo
