@@ -10,6 +10,16 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.13 — 2026-12-05
+
+An attended `orchestrate` run now hands over to a fresh session when its context
+reaches 250K tokens instead of 150K, or, when the size can't be read, from its
+48th wake instead of its 20th. You start a successor far less often.
+
+A headless run, with no one to start its successor, is unchanged: it still
+restarts after 40 wakes or at the first compaction.
+
+
 ## dnbg-workflow 2026.12.12 — 2026-12-05
 
 When you decline a question picker, by rejecting it or by answering that you'd rather talk it through, the agent now settles that question in conversation and doesn't re-open a picker for it, even where a skill says to ask with one. Later questions use a picker as usual.
