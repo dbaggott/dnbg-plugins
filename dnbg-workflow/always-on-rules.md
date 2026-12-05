@@ -86,3 +86,15 @@ in its issue or PR; a memory does not restate it. A memory holds what no
 issue, PR or code records: a way of working the operator asked for, a fact
 outside any repo, or a pointer to where a decision a later session would
 otherwise re-open is recorded.
+
+## A declined picker stays declined for that question
+
+When the operator declines an `AskUserQuestion` picker — rejects the
+call, or answers it by asking to talk the question through — that
+question goes on in conversation only. When they take it up, keep
+talking until it is resolved; don't put it back in a picker, not
+even once the discussion has narrowed the options. This wins over a
+skill that says to ask the question with a picker. Every other
+question, including a later firing of the same skill's picker, is
+asked the way you otherwise would. A decline is not a standing
+preference, so don't save it to memory as one.
