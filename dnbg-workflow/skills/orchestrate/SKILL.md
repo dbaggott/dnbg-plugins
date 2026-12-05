@@ -345,7 +345,8 @@ handoff: continue the author and ask for one.
 ## Restart on schedule
 
 Every wake re-sends this session's whole context, so a large one is paid for on
-every wake that follows. The **restart size** is 250K tokens.
+every wake that follows. The **restart size** is 250K tokens. It assumes a
+session with a 1M-token context window.
 
 At the top of each wake, read the size of your context:
 
