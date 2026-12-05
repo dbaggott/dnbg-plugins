@@ -1,0 +1,3 @@
+An author whose context is 100K tokens or more when its PR goes ready now hands the PR to a fresh **shepherd** context, which takes it from ready to merge. Every request after ready otherwise re-reads the whole implementation context.
+
+In a main session, the author closes out, hands its claim over, and ends with two steps for you: start the reviewer as before, then run `/clear` and paste `take <PR URL> to merge`. Under `orchestrate`, the author pauses at ready, the orchestrator measures it with the new `context-size.sh --agent=<id>`, and it either dispatches a shepherd or tells the author to carry on. Below 100K nothing changes.
