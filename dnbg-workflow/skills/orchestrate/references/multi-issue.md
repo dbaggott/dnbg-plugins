@@ -22,8 +22,9 @@ driven by `SKILL.md`'s single-issue flow, changed only where this file says.
    has said the predecessor is gone. Any other holder is not part of
    this run: leave the child alone, and it waits like a blocker outside the
    project. For each child you hold, run `SKILL.md`'s steps 3 to 5 on it, then
-   dispatch a fresh author, and a reviewer when its PR is out of draft, per
-   `SKILL.md`'s "Dispatch the author, then the reviewer".
+   dispatch a fresh author, or a shepherd and a reviewer when its PR is out of
+   draft, per `SKILL.md`'s "Dispatch the author, then the reviewer" and
+   "Hand a ready PR to a shepherd".
 3. **Read the parent's log**: its decision-log table, and any
    `Decision log: archived rows` comment. For decisions the operator gave on
    the parent, read their comments from `<date>`, the table's last row's date,

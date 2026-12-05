@@ -16,7 +16,10 @@ step 3 left, dropping an `unknown` one that now reads merged or closed, and go
 by `relevance=`:
 
 - `closes` or `sibling` — an open one is a predecessor's work, which the
-  author you dispatch continues rather than restarts;
+  agent you dispatch continues rather than restarts: an author on a draft,
+  and on one out of draft a shepherd, per `SKILL.md`'s "Hand a ready PR to a
+  shepherd", whose prompt carries the worktree found below or, with none, no
+  worktree clause;
 - `mention`, or `unknown` when the PR could not be read — not shown to be
   the issue's work. Name each open one to the operator, saying when one
   looks like the issue's work, and hand it to the author only if the
@@ -51,7 +54,8 @@ The `Continue <PR URL>` line goes in only for an open PR that step 3 found as
 `closes` or `sibling`, that the operator handed over, or that a dead author
 left; the worktree line only for a worktree that step 3 found or a dead author
 left; and the died-mid-task line only when replacing a dead author, with each of
-its parts that applies.
+its parts that applies. A dead author or shepherd whose PR is out of draft is
+replaced by a shepherd, whose prompt takes the same died-mid-task line.
 
 ## An agent died on an error
 

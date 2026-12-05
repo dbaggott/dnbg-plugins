@@ -203,12 +203,48 @@ found a PR or a worktree, the operator handed one over, or you are replacing a
 dead author. The last line goes in only for `decided` rows the body does not
 yet carry.
 
-**The reviewer**, when the author's turn ends with its PR URL at
-send-to-review, or at once when step 3 found the PR already out of draft. Skip
+**The reviewer**, when the author's turn ends with its report at ready, or
+at once when step 3 found the PR already out of draft. Skip
 it when the operator said they will review the PR themselves.
 
 > Act as the reviewer on `<issue URL>`, in `reviewer`'s issue mode.
 > Your draft directory: `<path>`
+
+## Hand a ready PR to a shepherd
+
+The author marks its PR ready and ends its turn without arming a watch, with a
+report naming the PR, its worktree and its branch (`git-workflow`'s "Handing
+off at ready"). Dispatch the reviewer as above, then read the author's context
+with the agent id its dispatch returned:
+
+```bash
+"<skill-dir>/../../scripts/context-size.sh" --agent=<author's id>
+```
+
+- **At `git-workflow`'s handoff size or more, or `result=UNKNOWN`**: tell the
+  author with `SendMessage` to write its retrospective, covering claim to
+  ready, and end, then dispatch the shepherd as
+  `dnbg-workflow:author-orchestrated`, with its own draft directory:
+
+  > Take `<PR URL>` to merge, as its shepherd. [It resolves `<issue URL>`,
+  > which is already claimed under your session id.] Its branch is
+  > `<branch>`, and its worktree is at `<path>`; continue there.
+  > Your draft directory: `<path>`
+
+- **Below it**: tell the author with `SendMessage` to carry on to its watch.
+- **`result=ERROR`**: the id is wrong. Read again with the id the author's
+  dispatch returned, without the transcript's `agent-` prefix.
+
+With no live author to measure, as for an out-of-draft PR that step 3 found or
+that a dead agent left, dispatch the shepherd at once with the prompt above.
+
+Whichever agent arms the first watch takes its `since` from before the pause,
+so nothing the reviewer posts meanwhile is lost. From the shepherd's dispatch on, every event below
+and in this skill's references that is the author's after ready (its merge
+handoff, its reminder that the PR is still open, its final report, its PR
+closing unmerged, its questions, the safety net, a `SendMessage` about the
+PR's base) is the shepherd's, and its close-out is collected beside the
+author's.
 
 ## Wait on subagent reports
 
@@ -230,11 +266,12 @@ own Summary.
   that question, built or not, per `issue-workflow`'s `references/resolving.md`,
   "Surface design changes that emerge mid-implementation", and triage from the
   comment once its URL comes back;
-- the author's PR URL at send-to-review — a departure in the PR description
+- the author's report at ready — a departure in the PR description
   that no `Delegated question:` posts goes back to the author as above. Once
   it is triaged, an answer other than the change as built sends the author
   back, so the reviewer waits for its next send-to-review; otherwise dispatch
-  the reviewer, unless one is already reviewing that PR;
+  the reviewer, unless one is already reviewing that PR, and decide the
+  handoff under "Hand a ready PR to a shepherd";
 - the author's merge handoff — relay it, under "Relay the merge handoff";
   its merge watch is armed;
 - the author's reminder that the PR is still open and needs merging — relay
@@ -250,6 +287,9 @@ own Summary.
   `**Reviewer close-out: merged**` or `**Reviewer close-out: closed
   unmerged**` and whose Summary names the PR — it is not the reviewer's end,
   since an issue-mode reviewer keeps discovering; go to "Stop";
+- the author's retrospective at ready, after you told it to end — record its
+  path for Stop, where it is collected with the shepherd's; the shepherd's
+  final report, not this, is the one that goes to "Stop";
 - the author's final report, or the reviewer's end, a report whose first line
   is `**Reviewer close-out: assignment ended**` and whose Summary names the
   issue rather than one PR — go to "Stop";

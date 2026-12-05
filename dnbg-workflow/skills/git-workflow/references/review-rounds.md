@@ -9,6 +9,9 @@ review, before spawning anything. `SKILL.md` carries the flow up to that point;
 When the operator picks "Send to review" in `SKILL.md`'s picker, or otherwise signals the PR is ready (says "ready", "go", "mark it ready", etc.):
 
 1. Note the time, then run `"<skill-dir>/../../scripts/as-role.sh" author <repo> -- gh pr ready <num> --repo <repo>` if the PR isn't already out of draft. That time is the first arm's `since`, per the first-arm rule in `watch-issue.sh`'s header: the review responds to this step. A PR already out of draft was ready before this step, so its review responds to your last push instead: take `since` from your last commit, `gh pr view <num> --repo <repo> --json commits --jq '.commits[-1].committedDate'`, which is no later than the push.
+
+   Then, unless you are a shepherd, decide the handoff per `SKILL.md`'s
+   "Handing off at ready". Handing off, skip to step 4.
 2. **Record the current head SHA.** Everything else the next arm needs comes back on the watch's own `── re-arm ──` line; this is a first arm, so there is nothing yet to carry.
 3. **Spawn `watch-pr.sh`** as a **background** task (Bash `run_in_background: true`, `timeout: 7200000`), and every re-arm of it the same way. Without the timeout a headless session stops the watch after 10 minutes, and it returns no result line. It blocks until something happens, so its idle polling never enters the conversation, and the harness wakes you when it returns.
 
@@ -54,6 +57,11 @@ HEAD=$(gh pr view <num> --repo <repo> --json headRefOid --jq .headRefOid)
      run until this is fixed: <its `reason=` and the line printed under it>.
      Then start a reviewer in a **new** session: `review <PR URL>`. Leave this
      session open: it is watching for the first review."
+
+   **The handoff form**, when you hand the PR to a shepherd, replaces each
+   line's last sentence, "Leave this session open: it is watching for the
+   first review.", with "Then run `/clear` here, and paste the prompt below.",
+   followed by `take <PR URL> to merge` in a fenced block.
 
 **Re-arm from the line the watch prints, not from the clock.** Every result you
 re-arm from is preceded by a `── re-arm ──` line carrying the next invocation

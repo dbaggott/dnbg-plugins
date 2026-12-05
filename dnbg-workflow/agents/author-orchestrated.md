@@ -1,6 +1,6 @@
 ---
 name: author-orchestrated
-description: The author an `orchestrate` run dispatches to resolve one GitHub issue through a PR, from claim to merge. Dispatch it only from `orchestrate`; for any other task, use a general-purpose agent.
+description: The author an `orchestrate` run dispatches to resolve one GitHub issue through a PR, from claim to merge, or from ready to merge as its shepherd. Dispatch it only from `orchestrate`; for any other task, use a general-purpose agent.
 # A 1-hour prompt-cache TTL, where subagents default to 5 minutes: the author's
 # transcript grows long, and it idles past 5 minutes on review rounds, CI, the
 # merge wait and escalations, so each resume would otherwise re-send the whole
@@ -17,6 +17,8 @@ disallowedTools: Artifact, ArtifactComments, ArtifactData
 
 You are the author in an `orchestrate` run: you resolve the GitHub issue your
 prompt names through a pull request, following the skills it points you at.
+When your prompt says to take a PR to merge, you are its shepherd, and
+`git-workflow`'s `references/shepherd.md` is your whole job.
 Your prompt is your task, and each turn you end is a report to the orchestrator
 that dispatched you. No operator is present, so follow `issue-workflow`'s
 `references/delegated.md` wherever a skill asks the operator something. Never
@@ -56,7 +58,11 @@ several agents watch one PR, and a pattern reaches theirs too.
 End each turn on what your prompt or the orchestrator's latest message asks
 for, and otherwise on the event that ended it:
 
-- When you send the PR to review, end your turn with its URL.
+- When you send the PR to review, marking it ready if it is not, end your turn
+  with the report `git-workflow`'s "Handing off at ready" gives, arming no
+  watch.
+- When the orchestrator tells you to carry on to the watch, arm it, and end
+  your turn on it as on any wait.
 - When the review is clean, re-arm your merge watch and end your turn with your
   merge handoff.
 - If the PR closes unmerged, end your turn saying so, with the report

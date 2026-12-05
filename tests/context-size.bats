@@ -101,3 +101,29 @@ setup() {
   run "$SIZE"
   [ "$output" = "result=UNKNOWN reason=parse" ]
 }
+
+@test "--agent reads that subagent's transcript, whose entries are all sidechain" {
+  SUB="$PROJECT/$ID/subagents"
+  mkdir -p "$SUB"
+  echo '{"type":"assistant","isSidechain":true,"message":{"usage":{"input_tokens":3,"cache_read_input_tokens":150000,"cache_creation_input_tokens":2000}}}' > "$SUB/agent-a1b2c3.jsonl"
+  echo '{"type":"user","isSidechain":true,"message":{"content":[]}}' >> "$SUB/agent-a1b2c3.jsonl"
+  run "$SIZE" --agent=a1b2c3
+  [ "$status" -eq 0 ]
+  [ "$output" = "result=OK tokens=152003" ]
+}
+
+@test "--agent with no transcript for that subagent is unknown" {
+  run "$SIZE" --agent=a1b2c3
+  [ "$status" -eq 0 ]
+  [ "$output" = "result=UNKNOWN reason=no-transcript" ]
+}
+
+@test "--agent with an id that is not letters and digits is a bad argument" {
+  run "$SIZE" --agent=../x
+  [ "$status" -eq 2 ]
+  [ "${lines[0]}" = "result=ERROR reason=bad-args" ]
+  run "$SIZE" --agent=
+  [ "$status" -eq 2 ]
+  run "$SIZE" --other
+  [ "$status" -eq 2 ]
+}

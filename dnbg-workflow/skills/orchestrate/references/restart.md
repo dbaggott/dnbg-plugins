@@ -3,8 +3,8 @@
 Part of the `orchestrate` skill. Read this once `SKILL.md`'s "Restart on
 schedule" finds a restart due. Dispatch no new author from then on.
 
-Wait until every author in flight has a PR open or is waiting on the operator,
-so a fresh author can continue the pushed work. Then check every decision is on
+Wait until every author and shepherd in flight has a PR open or is waiting on
+the operator, so a fresh agent can continue the pushed work. Then check every decision is on
 the issue, and in the parent under a tracking issue, and stop your subagents.
 Hand over every issue you hold a claim on, the parent and each child included:
 `claim-issue.sh <owner>/<repo> <n> --handover --as=orchestrator`, which leaves

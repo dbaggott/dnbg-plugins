@@ -1,6 +1,6 @@
 ---
 name: git-workflow
-description: How to change any tracked file in a covered repo — worktree, draft PR, review rounds, merge handoff, post-merge cleanup. Load before you edit, write, or modify any tracked file in a covered repo (application code, skills, plugins, docs, configs, tests — anything that would show up in `git status`), and when opening a PR (including pairing PRs across repos for one multi-repo change), marking one ready, watching for or addressing review feedback, or cleaning up after a merge. The trigger is a tracked file changing, not the user's choice of words.
+description: How to change any tracked file in a covered repo — worktree, draft PR, review rounds, merge handoff, post-merge cleanup. Load before you edit, write, or modify any tracked file in a covered repo (application code, skills, plugins, docs, configs, tests — anything that would show up in `git status`), and when opening a PR (including pairing PRs across repos for one multi-repo change), marking one ready, watching for or addressing review feedback, taking a ready PR to merge ("take <PR URL> to merge"), or cleaning up after a merge. The trigger is a tracked file changing, not the user's choice of words.
 ---
 
 # Git workflow
@@ -66,7 +66,7 @@ applies on any forge.
    On a stacked branch, `references/stacked-branch.md` adds a flag to this call and a step after it.
 9. After each commit, push, and update the PR description if needed so it reflects the **as-built** state, written per **"Writing the PR description"** below — we do not narrate the development history in the description. On a stacked branch, keep the lines `references/stacked-branch.md` names. The new description goes in your draft directory too, per `references/draft-files.md`: `"<skill-dir>/../../scripts/as-role.sh" author <owner>/<repo> -- gh pr edit <number> --repo <owner>/<repo> --body-file <file>`.
 10. **Announce the PR and call `AskUserQuestion`** to ask whether to send it to review — see "After opening a draft PR" below for the exact two-option picker. Do **not** mark it ready yourself, and do **not** substitute a prose question for the picker. Without `AskUserQuestion`, follow `<skill-dir>/../issue-workflow/references/delegated.md`.
-11. When the operator picks "Send to review" (or later says "ready" / "go"), mark it ready (`"<skill-dir>/../../scripts/as-role.sh" author <repo> -- gh pr ready <number> --repo <repo>`) and start watching for the first review — see `references/review-rounds.md`, which carries the watch, and `references/watch-results.md` for what each of its results means. A review that comes in goes to `references/review-received.md`, findings to `references/review-findings.md`, and a clean verdict to `references/merge.md` for the handoff.
+11. When the operator picks "Send to review" (or later says "ready" / "go"), mark it ready (`"<skill-dir>/../../scripts/as-role.sh" author <repo> -- gh pr ready <number> --repo <repo>`), decide whether to hand it off per "Handing off at ready" below, and, keeping it, start watching for the first review — see `references/review-rounds.md`, which carries the mark-ready step and the watch, and `references/watch-results.md` for what each of its results means. A review that comes in goes to `references/review-received.md`, findings to `references/review-findings.md`, and a clean verdict to `references/merge.md` for the handoff.
 12. Never merge. Only a human merges PRs.
 
 Worktrees live in `.worktrees/` inside the repo. Ensure `.worktrees` is in `.gitignore`.
@@ -102,6 +102,41 @@ Pushes take no prefix: step 4's `--install` has the worktree's pushes ask the
 resolver, and the main checkout keeps your own credential. Commits stay yours:
 nothing changes `user.name`, `user.email` or the Co-Authored-By trailer. When a
 push from a worktree is refused, read `references/push-credentials.md`.
+
+## Handing off at ready
+
+The **handoff size** is 100K tokens. Every request after ready re-reads the
+context the implementation built, so an implementer at that size or more hands
+the PR to a fresh context, the **shepherd**, which takes it from ready to merge
+per `references/shepherd.md`. Below it, the implementer carries on to merge
+itself. Right after `gh pr ready`, before arming any watch:
+
+- **In a main session**, read `"<skill-dir>/../../scripts/context-size.sh"`.
+  Below the handoff size, or on `reason=no-session-id`, where no claim can be
+  handed over, carry on. At it or above, or on any other `result=UNKNOWN`, arm
+  no watch, and:
+  1. close out for claim to ready, per
+     `<skill-dir>/../process-review/references/retrospective.md`, "When a
+     retrospective is written", with `role: author`, reporting per
+     `<skill-dir>/../findings-review/references/report.md` with Summary naming
+     the PR and the handoff;
+  2. when the PR resolves an issue, hand your claim over, and name the issue in
+     the closing line when this does not read `result=OK`, since the shepherd
+     will then ask about it:
+
+     ```bash
+     "<skill-dir>/../../scripts/claim-issue.sh" <owner>/<repo> <issue> --handover --as=author
+     ```
+
+  3. end on `references/review-rounds.md` step 4's closing line, in its
+     handoff form.
+- **When dispatched**, arm no watch and write no retrospective: end your turn
+  with a report naming the PR URL, its worktree path and its branch. Your
+  dispatcher measures your context and replies either to close out for claim
+  to ready and end, or to carry on to the watch.
+
+A shepherd started with `take <PR URL> to merge` reads `references/shepherd.md`
+and nothing of this flow before it.
 
 ## Know the repo's merge settings
 
