@@ -168,11 +168,11 @@ moments on each PR:
   ends on `**Done:**`, naming each watch still running and what ends it: the PR
   watch ends at `CLOSED`, and in the issue-scoped mode the assignment runs on
   past it to a fresh discovery ("End state" above), with the issue wait named
-  too when it is armed. Its notification carries the verdict and the short head
-  SHA. The handoff carries no merge guidance: no merge command, no "ready to
-  merge", and no pointer to an author's handoff. The merge command is composed
-  from merge state you never read, and the PR may have no agent author; where
-  one exists, its handoff arrives on its own.
+  too when it is armed. It sends no notification, since it leaves the operator
+  nothing to do in this session. The handoff carries no merge guidance: no
+  merge command, no "ready to merge", and no pointer to an author's handoff.
+  The merge command is composed from merge state you never read, and the PR may
+  have no agent author; where one exists, its handoff arrives on its own.
 - **The close-out**, at `CLOSED`. Its first line is exactly
   `**Reviewer close-out: merged**` or `**Reviewer close-out: closed unmerged**`,
   then a delta against your last handoff, as the report's "A report after a
