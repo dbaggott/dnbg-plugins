@@ -153,7 +153,8 @@ the loop pauses until they answer, and the events that arrived meanwhile are
 handled after. Without it, post the question on the parent per
 `issue-workflow`'s `references/delegated.md`, with the comment command in
 `SKILL.md`'s "Write as the orchestrator", and end the turn with it as your
-report, on your closing line, **Your move:**, naming its comment URL. Only the
+report, on your closing line, **Your move:**, naming its comment URL, per
+`<skill-dir>/../findings-review/references/report.md`, "The closing line". Only the
 child that asked waits; the rest of the loop keeps moving as reports arrive.
 The operator's answer is a comment on the parent: at each loop while the
 question is open, read the parent's comments newer than it. With no

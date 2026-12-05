@@ -65,7 +65,7 @@ On a bare `result=IDLE` here — six hours of laptop-open time with no merge, an
 no `merge=` field naming a cause — wake **once** and say the PR is still open and
 still needs merging, with the URL, the merge command re-composed, and the handoff report's Actionable items repeated, ending,
 unless you are a dispatched agent, on the closing line in
-`<skill-dir>/../findings-review/references/report.md`: **Your move:** merge,
+`<skill-dir>/../findings-review/references/report.md`, "The closing line": **Your move:** merge,
 with the command repeated, and no watch running. Then stop; do not silently
 re-arm. An `IDLE` carrying a `merge=` field is the exception: it names a cause and has a remedy, so it is re-armed rather than stopped —
 `merge=behind` wants an "Update branch" click, `merge=unrecognised:<value>`

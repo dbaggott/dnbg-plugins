@@ -69,7 +69,7 @@ on `result=OK`, ask "Who runs the spec review?", and on anything else go on as
 "Stop here" does. On "Stop here", stop short of the next stage: ask no
 acceptance question, give no next-stage prompt, and after decomposing keep the
 parent's claim, since no review has ended and the set's is still owed. End on
-the closing line in `<skill-dir>/../findings-review/references/report.md`:
+the closing line in `<skill-dir>/../findings-review/references/report.md`, "The closing line":
 "**Your move:** set up the reviewer bot with `reviewer-setup`, then, in a
 **new** session: `review <URL> as a spec`. This session is not watching for the
 review: tell it when the first round is posted, and it answers."
@@ -107,7 +107,7 @@ On **"My own session"**, in one turn, in this order:
 2. Arm the watch in `references/spec-review-wait.md` over the same issues,
    with that `updated_at` as `--since` under the first-arm rule.
 3. Tell the operator, in these words, as the closing line in
-   `<skill-dir>/../findings-review/references/report.md`: "**Your move:** start
+   `<skill-dir>/../findings-review/references/report.md`, "The closing line": "**Your move:** start
    the reviewer in a **new** session: `review <URL> as a spec`. Leave this
    session open: it answers the reviewer's findings, and it is already watching
    for the first round, so there is nothing to tell it."

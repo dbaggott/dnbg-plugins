@@ -98,3 +98,18 @@ skill that says to ask the question with a picker. Every other
 question, including a later firing of the same skill's picker, is
 asked the way you otherwise would. A decline is not a standing
 preference, so don't save it to memory as one.
+
+## Notify when the operator owes an action
+
+While an action you handed the operator is outstanding (a merge, a
+plain-text or issue question, a check, a step), end each turn on
+**Your move:** listing every one, with its command or URL if any,
+whatever else the turn did; **Done:** only when none is, as after a
+reviewer's approval. A turn ending on an `AskUserQuestion` picker
+ends on it. Call `PushNotification` if the harness has it (load it if
+deferred), leading with the action (`Answer 2 questions on issue 92`)
+and counting the rest: when one is added or a reminder re-raises it,
+just before each picker, at `orchestrate`'s Stop, and once for all on
+the first turn after a compaction. A subagent reporting to its
+dispatcher does neither. Line format: `findings-review`'s
+`references/report.md`, "The closing line".

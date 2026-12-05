@@ -44,7 +44,8 @@ HEAD=$(gh pr view <num> --repo <repo> --json headRefOid --jq .headRefOid)
    ```
 
    Then end the turn on the closing line in
-   `<skill-dir>/../findings-review/references/report.md`, by what it answered:
+   `<skill-dir>/../findings-review/references/report.md`, "The closing line", by what it
+   answered:
 
    - **`result=OK`**: "**Your move:** if no reviewer is already on this PR,
      start one in a **new** session: `review <PR URL>`. Leave this session

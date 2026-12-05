@@ -46,7 +46,9 @@ in a stack"). A handoff for a PR with a child still to come above it is not
 the operator's move: hold it. Say in a line that the PR is approved and which
 PRs are approved so far, with no **Your move:** and no command, and keep the
 handoff. Relay the topmost handoff as `SKILL.md`'s "Relay the merge handoff"
-does, with its command as **Your move:** and the PRs it lands, once every open
+does, with its command as **Your move:** (per
+`<skill-dir>/../findings-review/references/report.md`, "The closing
+line") and the PRs it lands, once every open
 child is one whose handoff you hold or one waiting only on something this run
 cannot clear, such as a question only the operator answers; a held child is
 finished, not still to come, though `ready-set.sh` lists it as `waiting` until

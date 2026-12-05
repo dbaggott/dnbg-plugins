@@ -340,7 +340,10 @@ points into that copy.
 - **Not answerable** — post a `proposed` row, the same way, then ask the
   operator with `AskUserQuestion`, giving the question, the options it names,
   and your recommendation. Post the operator's answer as a `decided` row, the
-  same way again, then continue the agent that asked.
+  same way again, then continue the agent that asked. An escalation asked
+  without a picker, for any reason (a declined picker, or questions one picker
+  cannot hold), ends on **Your move:** answer the question(s) above: an
+  outstanding action under the always-on rule "Notify when the operator owes an action".
 
 Every answer, every escalation outcome, and every application of a decision
 already in the log to a new case is a row. Applying a prior decision without a
@@ -447,7 +450,7 @@ Give each finding under Observations or Actionable its findings entry path,
 writing the entry per `<skill-dir>/../findings-review/references/entry.md` for
 any item no agent gave a path for. End on your closing line, **Done:**, naming
 anything of yours still running and what ends it, or saying the session can be
-closed, and notify, per
-`<skill-dir>/../findings-review/references/report.md`, "The closing line".
+closed, per `<skill-dir>/../findings-review/references/report.md`, "The
+closing line", and notify, per the always-on rule "Notify when the operator owes an action".
 
 Never merge.

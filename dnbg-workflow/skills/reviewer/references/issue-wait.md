@@ -129,7 +129,7 @@ the catch-all**:
   list forward), and after the second empty window tell the operator nothing has
   landed rather than waiting silently, ending, unless you are a dispatched
   agent, on the closing line in
-  `<skill-dir>/../findings-review/references/report.md`: **Your move:**
+  `<skill-dir>/../findings-review/references/report.md`, "The closing line": **Your move:**
   saying whether a PR is coming or the assignment should end. Both sources ran,
   so this genuinely means no PR references the issue — **don't reach for "the issue number is probably wrong"
   as the explanation**. An `IDLE` carrying `window_left=` is one run of a window

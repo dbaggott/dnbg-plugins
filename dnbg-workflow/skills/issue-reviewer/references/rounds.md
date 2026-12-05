@@ -157,7 +157,7 @@ catch-all**:
 - **`IDLE`** — the deadline elapsed. Re-arm; after a second empty window, tell the
   operator nothing has landed rather than waiting silently, ending, unless you
   are a dispatched agent, on the closing line in
-  `<skill-dir>/../findings-review/references/report.md`: **Your move:**
+  `<skill-dir>/../findings-review/references/report.md`, "The closing line": **Your move:**
   naming the response the watch waits on. An `IDLE` carrying
   `window_left=` is one run of a window too long for a single run, not an empty
   window: re-arm and don't count it.
