@@ -95,4 +95,5 @@ that question in conversation, however many turns it takes. Don't
 put it back in a picker, not even once the discussion has narrowed
 the options; this holds where a skill says to ask it with one. The
 next question starts fresh: use a picker or not, as you otherwise
-would.
+would. A decline is not a standing preference, so don't save it to
+memory as one.
