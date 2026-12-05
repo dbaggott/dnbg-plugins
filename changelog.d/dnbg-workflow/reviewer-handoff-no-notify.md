@@ -1,1 +1,0 @@
-A reviewer running in its own session no longer sends a notification when it approves, since the approval leaves you nothing to do in that session. Where an agent authored the PR, its merge handoff still notifies you. On a PR no agent authored, approval sends no notification; GitHub's own review notification is the signal.

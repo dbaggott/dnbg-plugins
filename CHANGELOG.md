@@ -10,6 +10,11 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.11 — 2026-12-05
+
+A reviewer running in its own session no longer sends a notification when it approves, since the approval leaves you nothing to do in that session. Where an agent authored the PR, its merge handoff still notifies you. On a PR no agent authored, approval sends no notification; GitHub's own review notification is the signal.
+
+
 ## dnbg-practices 2026.12.1 — 2026-12-04
 
 `coding-practices` adds E10: a past decision is evidence, not authority. Before following an earlier decision, check whether its reasoning still fits the situation, and change course, saying why, when it doesn't. A running project's decisions still bind its own work.
