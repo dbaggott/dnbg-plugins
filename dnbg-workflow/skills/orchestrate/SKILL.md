@@ -345,7 +345,7 @@ handoff: continue the author and ask for one.
 ## Restart on schedule
 
 Every wake re-sends this session's whole context, so a large one is paid for on
-every wake that follows. The **restart size** is 150K tokens.
+every wake that follows. The **restart size** is 250K tokens.
 
 At the top of each wake, read the size of your context:
 
@@ -356,7 +356,7 @@ At the top of each wake, read the size of your context:
 A restart is due at the first of these:
 
 - it answers `result=OK tokens=<n>` with `<n>` at the restart size or more;
-- it answers `result=UNKNOWN` on a wake that is your 20th or later;
+- it answers `result=UNKNOWN` on a wake that is your 48th or later;
 - the first context compaction.
 
 Without `AskUserQuestion`, a restart stops the run until the operator returns
