@@ -112,7 +112,8 @@ per `references/shepherd.md`. Below it, the implementer carries on to merge
 itself. Right after `gh pr ready`, before arming any watch:
 
 - **In a main session**, read `"<skill-dir>/../../scripts/context-size.sh"`.
-  Below the handoff size, carry on. At it or above, or on `result=UNKNOWN`, arm
+  Below the handoff size, or on `reason=no-session-id`, where no claim can be
+  handed over, carry on. At it or above, or on any other `result=UNKNOWN`, arm
   no watch, and:
   1. close out for claim to ready, per
      `<skill-dir>/../process-review/references/retrospective.md`, "When a

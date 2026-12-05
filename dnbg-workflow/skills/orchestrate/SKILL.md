@@ -232,6 +232,11 @@ with the agent id its dispatch returned:
   > Your draft directory: `<path>`
 
 - **Below it**: tell the author with `SendMessage` to carry on to its watch.
+- **`result=ERROR`**: the id is wrong. Read again with the id the author's
+  dispatch returned, without the transcript's `agent-` prefix.
+
+With no live author to measure, as for an out-of-draft PR that step 3 found or
+that a dead agent left, dispatch the shepherd at once with the prompt above.
 
 Whichever agent arms the first watch takes its `since` from before the pause,
 so nothing the reviewer posts meanwhile is lost. From the shepherd's dispatch on, every event below
@@ -282,6 +287,9 @@ own Summary.
   `**Reviewer close-out: merged**` or `**Reviewer close-out: closed
   unmerged**` and whose Summary names the PR — it is not the reviewer's end,
   since an issue-mode reviewer keeps discovering; go to "Stop";
+- the author's retrospective at ready, after you told it to end — record its
+  path for Stop, where it is collected with the shepherd's; the shepherd's
+  final report, not this, is the one that goes to "Stop";
 - the author's final report, or the reviewer's end, a report whose first line
   is `**Reviewer close-out: assignment ended**` and whose Summary names the
   issue rather than one PR — go to "Stop";

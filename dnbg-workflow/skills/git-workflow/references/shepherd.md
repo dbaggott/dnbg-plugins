@@ -13,7 +13,7 @@ transcript. Read each thing below only when the step that names it needs it.
 ## 0. Claim the issue, when the PR resolves one
 
 ```bash
-gh pr view <n> --repo <owner>/<repo> --json closingIssuesReferences,body,headRefName
+gh pr view <n> --repo <owner>/<repo> --json closingIssuesReferences,body,headRefName,headRefOid
 ```
 
 The issue is the one `closingIssuesReferences` names, or, on a multi-repo
@@ -87,7 +87,10 @@ git worktree add .worktrees/<branch> <branch>
 ```
 
 Either way, run `SKILL.md` step 4's credential `--install` on it, and read
-`git status` there first.
+`git status` there first. When its `HEAD` is not the PR's `headRefOid`, bring
+it there with `git merge --ff-only origin/<branch>`; when that refuses, the
+branch holds commits the PR lacks, which are not yours to drop, so ask the
+operator, or post a `Delegated question:` when you were dispatched.
 
 ## 4. After the merge
 

@@ -58,8 +58,9 @@ several agents watch one PR, and a pattern reaches theirs too.
 End each turn on what your prompt or the orchestrator's latest message asks
 for, and otherwise on the event that ended it:
 
-- When you mark the PR ready, end your turn with the report `git-workflow`'s
-  "Handing off at ready" gives, arming no watch.
+- When you send the PR to review, marking it ready if it is not, end your turn
+  with the report `git-workflow`'s "Handing off at ready" gives, arming no
+  watch.
 - When the orchestrator tells you to carry on to the watch, arm it, and end
   your turn on it as on any wait.
 - When the review is clean, re-arm your merge watch and end your turn with your
