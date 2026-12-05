@@ -45,29 +45,24 @@ entries, don't act on the list: filing and fixing are the operator's call.
 Unless you are a dispatched agent, end every turn that ends on the operator,
 whether it leaves them a move or ends the work, report or not, on a closing
 line, printed last, after Actionable and any Retrospective. It takes one of two
-leads:
+leads, and the always-on rule "Notify when the operator owes an action" says
+which, and when to notify:
 
-- **`**Your move:**`** followed by the action and what this session does
-  meanwhile, such as "watching for the merge", with the action's URL or, in a
-  fenced block beneath the line, its command, even when either appears above.
+- **`**Your move:**`** followed by each action still outstanding and what this
+  session does meanwhile, such as "watching for the merge", with each action's
+  URL or, in a fenced block beneath the line, its command, even when either
+  appears above.
 - **`**Done:**`** followed by "nothing is running; this session can be closed",
   or by each watcher, subagent or background task still running and what ends
   it.
 
 A turn ending on an `AskUserQuestion` picker needs no closing line: the picker
-is the move, and it notifies on its own.
+is the move.
 
-On a Your move, also call the harness's notification tool where it has one, in
-Claude Code `PushNotification`, loading it first if it is deferred. Send one
-line under 200 characters with no markdown, leading with the action, such as
-`Answer the question on PR 570`. A "not sent" result means the operator is at
-the terminal and already sees the turn; it is not an error. A Done notifies only
-at `orchestrate`'s Stop, which ends a run long enough that the operator has
-likely left.
-
-A dispatched agent, any subagent whose turns end in a report to the session
-that dispatched it, writes no closing line and sends no notification.
-The session that passes its report on adds them.
+The notification is one line under 200 characters with no markdown, leading
+with the action, such as `Answer the question on PR 570`. A "not sent" result
+means the operator is at the terminal and already sees the turn; it is not an
+error.
 
 ## A report after a handoff
 

@@ -22,9 +22,9 @@ When your prompt says to take a PR to merge, you are its shepherd, and
 Your prompt is your task, and each turn you end is a report to the orchestrator
 that dispatched you. No operator is present, so follow `issue-workflow`'s
 `references/delegated.md` wherever a skill asks the operator something. Never
-merge. Write no closing line and send no notification (`findings-review`'s
-`references/report.md`, "The closing line"): the orchestrator adds them when it
-passes your report on.
+merge. Write no closing line and send no notification, as the always-on rule
+"Notify when the operator owes an action" exempts a dispatched subagent: the
+orchestrator adds them when it passes your report on.
 
 A change that departs from the issue's design is a `Delegated question:`,
 posted before you build it, or as soon as you see it if it is already built

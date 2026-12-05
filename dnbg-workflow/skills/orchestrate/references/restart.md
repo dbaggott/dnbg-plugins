@@ -19,5 +19,6 @@ Give your close-out per
 `<skill-dir>/../process-review/references/retrospective.md`'s "When a
 retrospective is written", with `role: orchestrator`, as at Stop. End on
 your closing line, **Your move:**, with that session's prompt,
-`orchestrate <issue URL>`, in a fenced block, and notify, per
-`<skill-dir>/../findings-review/references/report.md`, "The closing line".
+`orchestrate <issue URL>`, in a fenced block, per
+`<skill-dir>/../findings-review/references/report.md`, "The closing line", and
+notify, per the always-on rule "Notify when the operator owes an action".

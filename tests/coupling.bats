@@ -2391,11 +2391,13 @@ reviewer_refusals_handled() {  # <reviewer post-errors.md> <as-role.sh>
 
 # A reviewer in its own session hands over an APPROVE on report.md's closing
 # line. The merge command is the author's to compose from the merge state, which
-# the reviewer never reads, so a merge example in the closing-line contract, or
-# a reviewer handoff that stops ending on Done, has the reviewer tell the
-# operator to merge.
+# the reviewer never reads, so a merge example in the closing-line contract or
+# in the always-on rule saying when it owes a move, or a reviewer handoff that
+# stops ending on Done, has the reviewer tell the operator to merge.
 CLOSING_FILE="$ROOT/dnbg-workflow/skills/findings-review/references/report.md"
 CLOSING_HEADING='## The closing line'
+RULES_FILE="$ROOT/dnbg-workflow/always-on-rules.md"
+NOTIFY_HEADING='## Notify when the operator owes an action'
 HANDOFF_FILE="$ROOT/dnbg-workflow/skills/reviewer/references/watch.md"
 HANDOFF_HEADING='## Report the review'
 HANDOFF_DONE='the handoff turn ends on `**Done:**`'
@@ -2405,42 +2407,99 @@ section_collapsed() {  # <file> <heading> -> the section, collapsed to one line
   awk -v h="$2" '$0 == h { s = 1; next } s && /^## / { exit } s' "$1" | tr -s '\n ' ' '
 }
 
-reviewer_handoff_leaves_merge() {  # <report.md> <watch.md>
-  local closing handoff p bad=0
-  closing=$(section_collapsed "$1" "$CLOSING_HEADING")
-  handoff=$(section_collapsed "$2" "$HANDOFF_HEADING")
-  [ -n "$closing" ] || { echo "no '$CLOSING_HEADING' section in $1"; return 1; }
-  [ -n "$handoff" ] || { echo "no '$HANDOFF_HEADING' section in $2"; return 1; }
-  for p in "${MERGE_PHRASES[@]}"; do
-    grep -qiwF -- "$p" <<<"$closing" \
-      && { echo "'$CLOSING_HEADING' in $1 carries the merge phrase '$p'"; bad=1; }
+reviewer_handoff_leaves_merge() {  # <report.md> <always-on-rules.md> <watch.md>
+  local pair file heading text handoff p bad=0
+  for pair in "$1|$CLOSING_HEADING" "$2|$NOTIFY_HEADING"; do
+    file=${pair%%|*} heading=${pair#*|}
+    text=$(section_collapsed "$file" "$heading")
+    [ -n "$text" ] || { echo "no '$heading' section in $file"; bad=1; continue; }
+    for p in "${MERGE_PHRASES[@]}"; do
+      grep -qiwF -- "$p" <<<"$text" \
+        && { echo "'$heading' in $file carries the merge phrase '$p'"; bad=1; }
+    done
   done
+  handoff=$(section_collapsed "$3" "$HANDOFF_HEADING")
+  [ -n "$handoff" ] || { echo "no '$HANDOFF_HEADING' section in $3"; return 1; }
   [[ "$handoff" == *"$HANDOFF_DONE"* ]] \
-    || { echo "'$HANDOFF_HEADING' in $2 no longer says $HANDOFF_DONE"; bad=1; }
+    || { echo "'$HANDOFF_HEADING' in $3 no longer says $HANDOFF_DONE"; bad=1; }
   return "$bad"
 }
 
 @test "the closing-line contract carries no merge phrase, and the reviewer's handoff ends on Done" {
-  run reviewer_handoff_leaves_merge "$CLOSING_FILE" "$HANDOFF_FILE"
+  run reviewer_handoff_leaves_merge "$CLOSING_FILE" "$RULES_FILE" "$HANDOFF_FILE"
   echo "$output"
   [ "$status" -eq 0 ]
 }
 
-@test "a merge phrase in the closing-line section, or the handoff's Done sentence removed, is caught" {
-  local p report="$BATS_TEST_TMPDIR/report.md" watch="$BATS_TEST_TMPDIR/watch.md"
+@test "a merge phrase in the closing-line or notify section, or the handoff's Done sentence removed, is caught" {
+  local p report="$BATS_TEST_TMPDIR/report.md" rules="$BATS_TEST_TMPDIR/rules.md" \
+    watch="$BATS_TEST_TMPDIR/watch.md"
   for p in "${MERGE_PHRASES[@]}"; do
     awk -v h="$CLOSING_HEADING" -v p="$p" '{ print } $0 == h { print "Notify `PR 570 approved — " p "`." }' \
       "$CLOSING_FILE" > "$report"
-    run reviewer_handoff_leaves_merge "$report" "$HANDOFF_FILE"
-    [ "$status" -ne 0 ] && [[ "$output" == *"merge phrase '$p'"* ]] \
+    run reviewer_handoff_leaves_merge "$report" "$RULES_FILE" "$HANDOFF_FILE"
+    [ "$status" -ne 0 ] && [[ "$output" == *"'$CLOSING_HEADING' in $report carries the merge phrase '$p'"* ]] \
       || { echo "'$p' in the closing-line section was not caught: $output"; false; }
+    awk -v h="$NOTIFY_HEADING" -v p="$p" '{ print } $0 == h { print "Notify `PR 570 approved — " p "`." }' \
+      "$RULES_FILE" > "$rules"
+    run reviewer_handoff_leaves_merge "$CLOSING_FILE" "$rules" "$HANDOFF_FILE"
+    [ "$status" -ne 0 ] && [[ "$output" == *"'$NOTIFY_HEADING' in $rules carries the merge phrase '$p'"* ]] \
+      || { echo "'$p' in the always-on notify section was not caught: $output"; false; }
   done
   # Removed from the collapsed section, so the sentence wrapped across lines goes too.
   printf '%s\n%s\n' "$HANDOFF_HEADING" "$(section_collapsed "$HANDOFF_FILE" "$HANDOFF_HEADING" \
     | sed 's/the handoff turn ends on `\*\*Done:\*\*`//')" > "$watch"
-  run reviewer_handoff_leaves_merge "$CLOSING_FILE" "$watch"
+  run reviewer_handoff_leaves_merge "$CLOSING_FILE" "$RULES_FILE" "$watch"
   [ "$status" -ne 0 ] && [[ "$output" == *"no longer says"* ]] \
     || { echo "removing the Done sentence was not caught: $output"; false; }
+}
+
+# When to notify is the always-on rule's, so no skill file names the
+# notification tool, and every file that prints or cites the closing line
+# cites that rule or report.md's section by its quoted, path-qualified form.
+# The bare words `closing line` don't count: the search finds files by them.
+CLOSING_CITES=('"Notify when the operator owes an action"'
+  'findings-review/references/report.md`, "The closing line"')
+
+closing_line_sites_cite() {  # <skills-dir>
+  local f text c cited bad=0
+  while IFS= read -r f; do
+    [ "$f" -ef "$CLOSING_FILE" ] && continue
+    text=$(tr -s '\n ' ' ' < "$f")
+    cited=0
+    for c in "${CLOSING_CITES[@]}"; do
+      [[ "$text" == *"$c"* ]] && cited=1
+    done
+    [ "$cited" -eq 1 ] || { echo "$f prints or cites the closing line without citing either section"; bad=1; }
+  done < <(grep -rlE 'closing line|Your move' "$1")
+  while IFS= read -r f; do
+    echo "$f names PushNotification; when to notify is the always-on rule's"; bad=1
+  done < <(grep -rlF PushNotification "$1")
+  return "$bad"
+}
+
+@test "every closing-line site cites the notify rule or report.md's section, and no skill names PushNotification" {
+  run closing_line_sites_cite "$ROOT/dnbg-workflow/skills"
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "a closing-line site citing neither section, or a skill naming PushNotification, is caught" {
+  local skills="$BATS_TEST_TMPDIR/skills"
+  mkdir -p "$skills/x" "$skills/findings-review/references"
+  cp "$CLOSING_FILE" "$skills/findings-review/references/report.md"
+  CLOSING_FILE="$skills/findings-review/references/report.md"
+  printf 'End on the closing line in `report.md`: **Your move:** merge.\n' > "$skills/x/bare.md"
+  run closing_line_sites_cite "$skills"
+  [ "$status" -ne 0 ] && [[ "$output" == *"x/bare.md prints or cites the closing line"* ]] \
+    || { echo "a bare closing-line site was not caught: $output"; false; }
+  printf 'End on the closing line in `<skill-dir>/../findings-review/references/report.md`, "The\nclosing line".\n' > "$skills/x/bare.md"
+  run closing_line_sites_cite "$skills"
+  [ "$status" -eq 0 ] || { echo "a wrapped quoted citation was not accepted: $output"; false; }
+  printf 'Call `PushNotification` here.\n' > "$skills/x/notify.md"
+  run closing_line_sites_cite "$skills"
+  [ "$status" -ne 0 ] && [[ "$output" == *"x/notify.md names PushNotification"* ]] \
+    || { echo "a skill naming PushNotification was not caught: $output"; false; }
 }
 
 # A `${user_config.<key>}` in a skill or an agent definition is filled only from

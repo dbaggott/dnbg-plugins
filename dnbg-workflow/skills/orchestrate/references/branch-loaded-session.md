@@ -45,7 +45,7 @@ log's final `result` line, and the PR's state from the forge:
   merged and the forge confirms it.
 - **An event not yet on the forge:** tell the operator what it waits on,
   ending on the closing line in
-  `<skill-dir>/../findings-review/references/report.md`: **Your move:**
+  `<skill-dir>/../findings-review/references/report.md`, "The closing line": **Your move:**
   naming that event. Resume when they say it has happened.
 
 Resume with the same flags, a prompt naming the event and the subagents to

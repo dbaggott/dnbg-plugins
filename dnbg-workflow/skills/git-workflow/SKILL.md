@@ -129,7 +129,9 @@ itself. Right after `gh pr ready`, before arming any watch:
      ```
 
   3. end on `references/review-rounds.md` step 4's closing line, in its
-     handoff form.
+     handoff form, per
+     `<skill-dir>/../findings-review/references/report.md`, "The closing
+     line".
 - **When dispatched**, arm no watch and write no retrospective: end your turn
   with a report naming the PR URL, its worktree path and its branch. Your
   dispatcher measures your context and replies either to close out for claim
