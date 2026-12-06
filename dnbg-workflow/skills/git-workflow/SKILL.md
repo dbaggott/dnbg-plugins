@@ -105,15 +105,22 @@ push from a worktree is refused, read `references/push-credentials.md`.
 
 ## Handing off at ready
 
-The **handoff size** is 100K tokens. Every request after ready re-reads the
-context the implementation built, so an implementer at that size or more hands
-the PR to a fresh context, the **shepherd**, which takes it from ready to merge
-per `references/shepherd.md`. Below it, the implementer carries on to merge
-itself. Right after `gh pr ready`, before arming any watch:
+Every request after ready re-reads the context the implementation built, so an
+implementer at its handoff size or more hands the PR to a fresh context, the
+**shepherd**, which takes it from ready to merge per `references/shepherd.md`.
+Below it, the implementer carries on to merge itself. There are two sizes,
+these defaults unless a `dnbg-workflow` note at session start names others:
+
+- the **main-session handoff size**, 200K tokens. It assumes a session with a
+  1M-token context window;
+- the **dispatched handoff size**, 100K tokens, which the orchestrator applies
+  to an author it dispatched.
+
+Right after `gh pr ready`, before arming any watch:
 
 - **In a main session**, read `"<skill-dir>/../../scripts/context-size.sh"`.
-  Below the handoff size, or on `reason=no-session-id`, where no claim can be
-  handed over, carry on. At it or above, or on any other `result=UNKNOWN`, arm
+  Below the main-session handoff size, or on `reason=no-session-id`, where no
+  claim can be handed over, carry on. At it or above, or on any other `result=UNKNOWN`, arm
   no watch, and:
   1. close out for claim to ready, per
      `<skill-dir>/../process-review/references/retrospective.md`, "When a

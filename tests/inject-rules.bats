@@ -505,6 +505,60 @@ run_hook_auto_spec() {  # [option-value]
   [ -z "$output" ]
 }
 
+# Both readers of the handoff sizes run in the main session, so they are
+# announced here only; inject-rules-subagent.bats pins the other side.
+run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
+  local env=(PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT")
+  [ "$1" = - ] || env+=(CLAUDE_PLUGIN_OPTION_MAIN_SESSION_HANDOFF_SIZE="$1")
+  [ "$2" = - ] || env+=(CLAUDE_PLUGIN_OPTION_DISPATCHED_HANDOFF_SIZE="$2")
+  run env -i "${env[@]}" "$HOOK"
+}
+
+@test "says nothing about handoff sizes when both are at their defaults" {
+  stub_path jq git gh
+  run_hook_handoff - -
+  [ "$output" = "$DEFAULT_PAYLOAD" ]
+  run_hook_handoff 200000 100000
+  [ "$output" = "$DEFAULT_PAYLOAD" ]
+}
+
+@test "a changed main-session handoff size is announced with both values in force" {
+  stub_path jq git gh
+  run_hook_handoff 100000 -
+  [ "$status" -eq 0 ]
+  [[ "$output" == "$DEFAULT_PAYLOAD"* ]]
+  [[ "$output" == *"**main-session handoff size** is 100000 tokens"* ]]
+  [[ "$output" == *"**dispatched handoff size** is 100000 tokens"* ]]
+}
+
+@test "a changed dispatched handoff size is announced with both values in force" {
+  stub_path jq git gh
+  run_hook_handoff - 140000
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"**main-session handoff size** is 200000 tokens"* ]]
+  [[ "$output" == *"**dispatched handoff size** is 140000 tokens"* ]]
+}
+
+@test "an unparseable handoff size falls back to its default" {
+  stub_path jq git gh
+  local v
+  for v in '' 200K abc 0 -5 1.5 1e5 0000000000123; do
+    run_hook_handoff "$v" "$v"
+    [ "$output" = "$DEFAULT_PAYLOAD" ] || { echo "value '$v' changed the output"; false; }
+  done
+  run_hook_handoff 0150000 junk
+  [[ "$output" == *"**main-session handoff size** is 150000 tokens"* ]]
+  [[ "$output" == *"**dispatched handoff size** is 100000 tokens"* ]]
+}
+
+@test "stays silent about handoff sizes when the rules file is missing" {
+  stub_path jq git gh
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$TMP/nonexistent" \
+    CLAUDE_PLUGIN_OPTION_MAIN_SESSION_HANDOFF_SIZE=100000 "$HOOK"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
 @test "the off line comes before a rejected configuration, not inside it" {
   stub_path jq git gh
   run_hook_configured '../escape' ''

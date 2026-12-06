@@ -68,6 +68,18 @@
       "description": "On, in your own session, an issue an agent files is spec-reviewed by a reviewer subagent without the \"Spec-review <issue> now?\" question, unless you said beforehand not to review it; and \"Who runs the spec review?\" at a tracking-issue or set hand-over is answered with a spawned reviewer. Agents dispatched by another agent are unaffected. Off, both questions are asked.",
       "default": false
     },
+    "main_session_handoff_size": {
+      "type": "number",
+      "title": "Main-session handoff size (tokens)",
+      "description": "Context size, in tokens written in full (e.g. 200000, no 'K'), at which an implementer in your own session hands its ready PR to a fresh shepherd session, which costs you a /clear and a pasted prompt. Assumes a session with a 1M-token context window; on a 200K window the session compacts before reaching 200000, so set 100000. Empty, non-numeric or not positive uses 200000.",
+      "default": 200000
+    },
+    "dispatched_handoff_size": {
+      "type": "number",
+      "title": "Dispatched handoff size (tokens)",
+      "description": "Context size, in tokens written in full (e.g. 100000, no 'K'), at which the orchestrator hands an author it dispatched to a fresh shepherd subagent once its PR is ready. Needs nothing from you. Empty, non-numeric or not positive uses 100000.",
+      "default": 100000
+    },
     "setup_notice": {
       "type": "boolean",
       "title": "Show a notice at session start while setup is incomplete",

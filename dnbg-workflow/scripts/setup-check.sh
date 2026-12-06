@@ -3,6 +3,7 @@
 #
 #   setup-check.sh [--owners=<value>] [--retrospectives=<value>] [--version-stamp=<value>]
 #                  [--auto-run-spec-reviews=<value>] [--setup-notice=<value>]
+#                  [--main-session-handoff-size=<value>] [--dispatched-handoff-size=<value>]
 #
 # One line per check, then exactly one result line, then exit 0:
 #   check=tools state=<ok|missing> missing=<tool,…|none>
@@ -14,6 +15,8 @@
 #   check=version-stamp state=<on|off>
 #   check=auto-run-spec-reviews state=<on|off>
 #   check=setup-notice state=<on|off>
+#   check=main-session-handoff-size value=<tokens>
+#   check=dispatched-handoff-size value=<tokens>
 #   check=plugins state=<ok|unknown> self=<plugin@marketplace|none> installed=<plugin,…|none>
 #   check=auto-update state=<on|off|unknown> [marketplace=<name>]
 #   check=summary-dir state=<ok|absent|unknown> [value=<path>]
@@ -27,21 +30,23 @@
 # `claude` on PATH that prints one, `roles` and `plugins` without `jq`,
 # `plugins` without Claude Code's record of installs, `auto-update` without
 # `jq`, at `self=none` or with no entry for the marketplace. `retrospectives`,
-# `version-stamp`, `auto-run-spec-reviews`, `setup-notice`, `plugins`,
-# `auto-update` and `summary-dir` are never open.
+# `version-stamp`, `auto-run-spec-reviews`, `setup-notice`, the two handoff
+# sizes, `plugins`, `auto-update` and `summary-dir` are never open.
 #
 # The `claude-code` floor is `dnbg-comforts`' higher one while that plugin is
 # installed for the user or for this project, which is `CLAUDE_PROJECT_DIR` or
 # else the working directory.
 #
-# The five options are the plugin's own, which reach a hook as
+# The seven options are the plugin's own, which reach a hook as
 # CLAUDE_PLUGIN_OPTION_* and reach no script an agent runs, so the skill passes
 # each from `${user_config.<key>}` in its own text. An option nobody has set
 # substitutes nothing there, so a value that is still that placeholder is read
 # as unset, as an empty one and an absent flag are. Unset is off for
 # `retrospectives`, `version-stamp` and `auto-run-spec-reviews` and on for
 # `setup-notice`, which is the session-start notice `hooks/setup-nudge.sh`
-# prints while this check's result is `setup=incomplete`.
+# prints while this check's result is `setup=incomplete`. A handoff size is the
+# value in force: the option when it is a positive whole number, else the
+# default `hooks/lib.sh` falls back to, as `hooks/inject-rules.sh` reads it.
 #
 # `roles` is `as-role.sh --roles`, whose ERROR reason is passed through.
 # `gh-auth` asks `gh` for its stored login with no token in the environment, as
@@ -66,6 +71,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=../hooks/lib.sh
+. "$HERE/../hooks/lib.sh"
 
 TOOLS="jq git gh python3 openssl curl"
 SIBLING_PLUGINS="dnbg-practices dnbg-work-summary dnbg-agent-summaries"
@@ -74,6 +81,7 @@ CLAUDE_CODE_FLOOR=2.1.207
 COMFORTS_FLOOR=2.1.299
 
 OWNERS=""; RETROSPECTIVES=""; VERSION_STAMP=""; AUTO_RUN_SPEC_REVIEWS=""; SETUP_NOTICE=""
+MAIN_SESSION_HANDOFF_SIZE=""; DISPATCHED_HANDOFF_SIZE=""
 for arg in "$@"; do
   case "$arg" in
     --owners=*) OWNERS="${arg#*=}" ;;
@@ -81,6 +89,8 @@ for arg in "$@"; do
     --version-stamp=*) VERSION_STAMP="${arg#*=}" ;;
     --auto-run-spec-reviews=*) AUTO_RUN_SPEC_REVIEWS="${arg#*=}" ;;
     --setup-notice=*) SETUP_NOTICE="${arg#*=}" ;;
+    --main-session-handoff-size=*) MAIN_SESSION_HANDOFF_SIZE="${arg#*=}" ;;
+    --dispatched-handoff-size=*) DISPATCHED_HANDOFF_SIZE="${arg#*=}" ;;
     *) echo "result=ERROR reason=bad-args"; exit 0 ;;
   esac
 done
@@ -191,6 +201,10 @@ echo "check=retrospectives state=$(on_or_off "$RETROSPECTIVES")"
 echo "check=version-stamp state=$(on_or_off "$VERSION_STAMP")"
 echo "check=auto-run-spec-reviews state=$(on_or_off "$AUTO_RUN_SPEC_REVIEWS")"
 echo "check=setup-notice state=$(on_unless_false "$SETUP_NOTICE")"
+echo "check=main-session-handoff-size value=$(resolve_handoff_size \
+  "$(unset_if_placeholder "$MAIN_SESSION_HANDOFF_SIZE")" "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE")"
+echo "check=dispatched-handoff-size value=$(resolve_handoff_size \
+  "$(unset_if_placeholder "$DISPATCHED_HANDOFF_SIZE")" "$DEFAULT_DISPATCHED_HANDOFF_SIZE")"
 
 # Each entry reads `true` or `false` by its `autoUpdate`, and nothing when the
 # file holds no entry for the marketplace or cannot be read.

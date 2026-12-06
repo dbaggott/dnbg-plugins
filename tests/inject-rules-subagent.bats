@@ -142,6 +142,17 @@ context_of() {  # <hook stdout>
   done
 }
 
+@test "no handoff size reaches a subagent, whatever its value" {
+  # Both readers run in the main session; a dispatched author pauses at ready
+  # whatever its size, so its payload is the same either way.
+  stub_path jq
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+    CLAUDE_PLUGIN_OPTION_MAIN_SESSION_HANDOFF_SIZE=100000 \
+    CLAUDE_PLUGIN_OPTION_DISPATCHED_HANDOFF_SIZE=140000 "$HOOK"
+  [ "$status" -eq 0 ]
+  [ "$(context_of "$output")" = "$DEFAULT_PAYLOAD" ]
+}
+
 @test "omits the dependency preflight, which a subagent cannot act on" {
   stub_path jq   # git and gh absent: the preflight would report both
   run_hook
