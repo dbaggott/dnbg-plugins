@@ -210,7 +210,9 @@ the worktree path, and the recipe, for the operator to run themselves.
 
 After a `decided` row, the issue body changes so a cold reader of it sees the
 decision without the log: the section the decision affects, such as the
-"Proposed approach" or an acceptance criterion, changes and links the row.
+"Proposed approach" or an acceptance criterion, changes and links the row. A
+decision that changes the design the `## Overview` describes updates the
+Overview too.
 
 On the issue whose question the row answers, the author makes that edit, never
 you: the message carrying the answer tells it to, and a row decided before

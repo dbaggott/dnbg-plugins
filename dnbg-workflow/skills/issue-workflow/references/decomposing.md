@@ -84,6 +84,8 @@ Sub-issue of <parent URL> (the design). Section IDs below refer to that body.
   child, inline. The child is resolved cold from its own body.
 - **`## Operator steps`** goes in a child whose work needs something only the
   operator can do, per `creating.md`, "Declare operator steps".
+- **`## Overview`** follows the three fixed lines, then any operator section,
+  then the fold, per `creating.md`, "Open with an Overview".
 
 ## 3. Keep every child criterion runnable at its own merge
 
@@ -153,7 +155,9 @@ dispatched on it. Mint its label beside the project label:
 
 Its title is `[<slug>] Close out <the parent's description>`, and its body
 opens with the three fixed lines of step 2, `Covers` reading `none` and
-`Depends on` naming every other child. Then it lists:
+`Depends on` naming every other child. An `## Overview` of a sentence or two
+follows, saying what closing the project out will check and settle. Then, with
+no fold, it lists:
 
 - **The `A#` to run**: each `A<n>` step 3 gave the closeout issue as its
   recorder, with the paths invalidating its run and the behavior it proves.

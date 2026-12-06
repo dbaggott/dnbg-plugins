@@ -6,6 +6,27 @@ carries the host check and "Writing as the author".
 
 ## File it
 
+**Show the Overview first.** When the operator asks the main session for an
+issue, show its Overview in chat, then ask with `AskUserQuestion`: "File this
+issue?"
+
+1. **"File it (Recommended)"**: "I file the issue with this Overview and the
+   full spec beneath it."
+2. **"Change it"**: "Tell me what is wrong with the design. I correct it and
+   show you the Overview again."
+
+File only on approval. A correction changes the spec as well as the Overview.
+
+Don't ask when:
+
+- the operator has already approved the Overview or the full draft, as in
+  `findings-review` and `process-review`;
+- the operator said to file without asking, which "no review" alone does not:
+  it answers the spec review's question below;
+- the flow files without a question by its own rules, such as the children of
+  an accepted design;
+- `AskUserQuestion` is absent: file it, and put the Overview in your report.
+
 File it as the author (`SKILL.md`, "Writing as the author"), with the body
 drafted in your draft directory
 (`<skill-dir>/../git-workflow/references/draft-files.md`), and `<skill-dir>`
@@ -117,4 +138,4 @@ it is published under the user's identity to a project they don't control, so
 it is filed with their own `gh issue create`, not as the author role, and only if they ask for it and only after they have approved the exact
 text; and the body is written from the **generic** case, so the session that
 exposed the gap contributes the shape of the problem and none of its content.
-Everything `references/creating.md` says about being self-documenting still applies to what remains.
+Everything `references/creating.md` says about being self-documenting still applies to what remains, without the Overview and the fold.

@@ -41,8 +41,8 @@ host; with **several remotes**, `origin` decides, as the enforcement hooks do.
 Filing an issue, defending one under review, and resolving one are separate tasks
 with almost no overlap, so each lives in its own file. Read the one you are on:
 
-- **Creating or updating an issue** → `references/creating.md`. Self-documenting
-  bodies, verified anchors, and whether it is a project;
+- **Creating or updating an issue** → `references/creating.md`. The Overview,
+  self-documenting bodies, verified anchors, and whether it is a project;
   labels are `references/labeling.md`; the filing command and the spec review
   offered after it are `references/filing.md`. Keeping a body current as work ships is
   "Maintaining issues" below, since it fires on every path.
@@ -118,6 +118,7 @@ This sweep is maintenance, not context exploration, so the depth-1 reading cap i
 
 - **Status-mark shipped work.** If part of the issue has landed, mark that section shipped (with the PR URL) instead of leaving it presented as open work — otherwise a cold resolver re-implements it.
 - **Promote comment-borne facts into the body.** New evidence or decisions that arrived as comments get folded into the body. A fact that lives only in a comment is invisible to the handoff.
+- **Keep the Overview true.** An edit that changes the design updates `## Overview` too; any other edit leaves it alone.
 - **Sweep cross-references on state changes.** When a referenced PR or issue closes or is superseded, update the body text that depends on it — a "how to apply" that names a mechanism from a closed PR sends the resolver hunting for a file that doesn't exist.
 
 **A plain issue that has grown** until a test in `references/creating.md`, "Is this one issue or a project?", fires: read `references/tracking-issue.md`, "A plain issue that has grown", before moving on.

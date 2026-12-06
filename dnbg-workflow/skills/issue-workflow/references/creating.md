@@ -17,6 +17,61 @@ Issues must be **self-documenting** — a cold reader should understand the prob
 
 A **tracking issue** — a body that is a project's design, parent of the issues implementing it — has its own shape and IDs: `references/tracking-issue.md`. Turning an accepted one into its children is `references/decomposing.md`.
 
+### Open with an Overview
+
+Every body has two readers: the cold resolver, and the operator, who has to see
+the design without digging it out of the spec. `## Overview` is the operator's
+part, and every body has one, except an issue filed in someone else's project
+(`references/filing.md`, "Reporting a gap upstream"), which gets neither an
+Overview nor the fold below.
+
+- **Reader**: the operator, who knows the product but has read neither the code
+  nor the conversation.
+- **Content**: what is wrong today, the idea, what changes for the operator or
+  the user, and the main tradeoff or rejected alternative when there is one. Add
+  a small diagram when the change is a flow between several parts and the
+  diagram is clearer than a sentence.
+- **Left out**: file paths, flags, function names and edge cases, unless one is
+  itself what the operator will use, such as a new setting.
+- **Length**: about a screen at most, as a guide and not a limit. A small issue
+  needs two or three sentences.
+
+It goes first, except that a tracking issue's opening paragraph
+(`references/tracking-issue.md`, "Declare it") and a child's parent line,
+`Covers` and `Depends on` (`references/decomposing.md`, step 2) stay ahead of
+it.
+
+**Fold the spec beneath it.** In a plain issue or a child, everything after the
+Overview and any operator section goes in one `<details>` block. The blank line after `</summary>` is
+what makes the Markdown inside render, and headings inside keep their names and
+levels, since other skills find sections by heading:
+
+```markdown
+## Overview
+
+<the design, for the operator>
+
+<details>
+<summary><b>Implementation spec</b></summary>
+
+## Problem
+
+<the rest of the body>
+
+</details>
+```
+
+- The operator sections, `## Operator check before review` and `## Operator
+  steps`, go between the Overview and the fold, since they are addressed to the
+  operator.
+- A body that fits on about a screen in full needs no fold.
+- A tracking issue is not folded: its decisions and open questions are what the
+  operator reads to accept the design.
+
+An open issue written without an Overview gains one when its body is next
+rewritten or reviewed as a spec, not in a sweep of its own. A closed issue needs
+none.
+
 ### Capture the direction, not just the problem
 
 The single highest-value section. At creation time there is almost always a clear solution or direction in the surrounding context — a conversation, a review comment, code just explored. That context dies with the session; the issue body is the only carrier.

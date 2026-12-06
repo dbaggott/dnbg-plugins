@@ -1,5 +1,13 @@
 This is a **tracking issue** for a notes export: a script that writes the notes in this repo as JSON, a checker for that JSON, and an importer that reads it back.
 
+## Overview
+
+Today the notes can only be read by a person, and moving them to another tool means copying each one by hand.
+
+This adds three scripts: one exports every note to a single JSON file, one checks that file, and one turns it back into notes. Exporting, importing and exporting again gives exactly the same file, so nothing is lost on the way. The import runs the check first and refuses a bad file.
+
+The JSON file is the interface. Syncing with a particular tool is left out.
+
 ## Problem
 
 Notes are kept as Markdown files under `notes/`, one per note. Nothing can read them except a person, and moving them to another tool means copying each one by hand.

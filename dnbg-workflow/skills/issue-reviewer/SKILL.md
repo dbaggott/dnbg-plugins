@@ -145,6 +145,11 @@ from someone who will not — then asks what only the set can answer.
 
 Per issue:
 
+- **Does the Overview convey the design?** Read `## Overview` before the rest of
+  the body. From it alone, can the operator say what is wrong, what the idea is
+  and what changes? Then, with the spec read, do the two agree? What it holds and
+  where it goes is `issue-workflow`'s `references/creating.md`, "Open with an
+  Overview".
 - **Is the problem correctly diagnosed?** A real symptom with the wrong cause
   named, or a fix aimed at a downstream effect while the defect upstream survives
   to resurface.
@@ -214,7 +219,15 @@ resolved as it stands, it is an observation. A `READY` may carry observations; a
 blocking finding is what `CHANGES REQUESTED` means.
 
 **Every blocking finding names the cost to a cold resolver** — what they would
-build wrong, waste, or miss. A finding that cannot name one is an observation.
+build wrong, waste, or miss — **or to the operator reading the Overview**: what
+they could not tell about the design, or would believe wrongly. A finding that
+cannot name one is an observation.
+
+**An Overview that is missing, does not convey the design, or contradicts the
+spec is blocking**, except where `creating.md` exempts the issue, or
+`references/design-review.md`'s required-sections check makes a missing one an
+observation. A wording preference is an observation. Never ask for a detail in
+the Overview that belongs in the spec.
 
 **Findings carry IDs** — `<issue>-B<n>` blocking, `<issue>-O<n>` observations, so
 `155-B1` and `156-O1`. The author responds per ID, and the next round is read

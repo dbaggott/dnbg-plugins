@@ -167,6 +167,9 @@ what you claimed, and report a fix missing that is not. Both go up as the author
 A finding answered with neither is undispositioned, and a round of those is what
 halts the review.
 
+**A fix goes in the spec.** The Overview changes only when the design it
+describes does, or when the finding is about the Overview itself.
+
 Under the "You start the reviewer" hand-over, wait for the next round per
 `references/spec-review-wait.md` once the response is posted; a spawned
 reviewer's report ends on its own wait, so there is nothing to arm.
