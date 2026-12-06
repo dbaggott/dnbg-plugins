@@ -113,15 +113,15 @@ these defaults unless a `dnbg-workflow` note at session start names others:
 
 - the **main-session handoff size**, 200K tokens. It assumes a session with a
   1M-token context window;
-- the **dispatched handoff size**, 100K tokens, which the orchestrator applies
-  to an author it dispatched.
+- the **dispatched handoff size**, 100K tokens, which whoever dispatched an
+  implementer applies to it, as `orchestrate` does to its authors.
 
 Right after `gh pr ready`, before arming any watch:
 
 - **In a main session**, read `"<skill-dir>/../../scripts/context-size.sh"`.
   Below the main-session handoff size, or on `reason=no-session-id`, where no
-  claim can be handed over, carry on. At it or above, or on any other `result=UNKNOWN`, arm
-  no watch, and:
+  claim can be handed over, carry on. At it or above, or on any other
+  `result=UNKNOWN`, arm no watch, and:
   1. close out for claim to ready, per
      `<skill-dir>/../process-review/references/retrospective.md`, "When a
      retrospective is written", with `role: author`, reporting per

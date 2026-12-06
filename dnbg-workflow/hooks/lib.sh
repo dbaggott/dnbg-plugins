@@ -329,14 +329,15 @@ auto_run_spec_reviews_enabled() {
 
 # A handoff size from its option, or the default when the value is not a
 # positive whole number of tokens. Leading zeros are dropped, so the value
-# printed is the one compared against. More than nine digits is past any context
-# window and is refused rather than risk shell arithmetic overflow.
+# printed is the one compared against. More than nine significant digits is past
+# any context window and is refused rather than risk shell arithmetic overflow.
 resolve_handoff_size() {  # <value> <default>
-  case "$1" in
+  local v="$1"
+  case "$v" in
     ''|*[!0-9]*) printf '%s' "$2"; return ;;
   esac
-  [ "${#1}" -le 9 ] && [ "$((10#$1))" -gt 0 ] && { printf '%s' "$((10#$1))"; return; }
-  printf '%s' "$2"
+  while [ "${v#0}" != "$v" ]; do v=${v#0}; done
+  if [ -z "$v" ] || [ "${#v}" -gt 9 ]; then printf '%s' "$2"; else printf '%s' "$v"; fi
 }
 
 main_session_handoff_size() {

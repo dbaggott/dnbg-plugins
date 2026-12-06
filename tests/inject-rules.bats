@@ -542,11 +542,11 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
 @test "an unparseable handoff size falls back to its default" {
   stub_path jq git gh
   local v
-  for v in '' 200K abc 0 -5 1.5 1e5 0000000000123; do
+  for v in '' 200K abc 0 000 -5 1.5 1e5 1000000000; do
     run_hook_handoff "$v" "$v"
     [ "$output" = "$DEFAULT_PAYLOAD" ] || { echo "value '$v' changed the output"; false; }
   done
-  run_hook_handoff 0150000 junk
+  run_hook_handoff 0000000000150000 junk
   [[ "$output" == *"**main-session handoff size** is 150000 tokens"* ]]
   [[ "$output" == *"**dispatched handoff size** is 100000 tokens"* ]]
 }
