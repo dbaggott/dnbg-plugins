@@ -47,25 +47,13 @@ One run drives the set, with these changes to `SKILL.md`'s flow:
   different ones, or only a `mention`, go to the operator as
   `references/predecessor.md`, "What step 3 found", says.
 - **Operator steps** are listed once for every issue together, as under a
-  tracking issue (`references/operator-steps.md`). An operator check before review declared on any issue makes
-  the dispatch line's check phrase, carrying each issue's recipe.
-- **One author**, dispatched with the recipe's first line naming every issue:
-
-  > Resolve `<issue URL>`, `<issue URL>`, … together in one PR whose
-  > description closes each of them, send it to review when you're done, and
-  > auto-handle any reviewer feedback. The issues are already claimed under
-  > your session id. Post each question on the issue it concerns.
-
-  The recipe's bracketed lines follow as for one issue, each naming the issue
-  it came from.
-- **One reviewer**, dispatched with:
-
-  > Act as the reviewer on `<issue URL>`, `<issue URL>`, …, one set resolved
-  > by one PR, in `reviewer`'s issue mode. Post the assignment comment on each
-  > issue, discover PRs from every issue, grade the PR against every issue's
-  > acceptance criteria, keep at most one issue wait, over the issues still
-  > open, and end once every issue is closed and no PR on any of them is open.
-
+  tracking issue (`references/operator-steps.md`).
+- **One author**, from one `dispatch-prompt.sh author` call with an `--issue`
+  per issue, each followed by its own check, step and promote flags. A check
+  that has not cleared carries its recipe here: `--check='<recipe>'`, beside
+  any `--check-pending`.
+- **One reviewer**, from one `dispatch-prompt.sh reviewer` call with an
+  `--issue` per issue.
 - **Close-outs**, the agents' and yours, take the set as their issue, one
   `--issue` per issue
   (`<skill-dir>/../process-review/references/retrospective.md`, "The prompt").

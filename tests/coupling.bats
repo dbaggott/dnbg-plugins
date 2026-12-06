@@ -516,19 +516,19 @@ DISCOVERY="$ROOT/dnbg-workflow/scripts/pr-sources.sh"
     echo "multi-issue.md's On start no longer names handed_over=1"; false; }
 }
 
+# A prompt as orchestrate sends it, so a test reads what an agent receives.
+dispatch_prompt() { "$ROOT/dnbg-workflow/scripts/dispatch-prompt.sh" "$@" --draft-dir=/d; }
+
 # issue-workflow's pickup skips claiming.md on the dispatch prompt's claim
-# sentence, so a reworded sentence in either dispatch recipe silently sends
-# every orchestrated author back through the full claim read. The files wrap
-# and blockquote the sentences, so each is read as one line with `>` dropped.
+# sentence, so a reworded sentence in either form silently sends every
+# orchestrated author back through the full claim read.
 @test "the pickup's claimed-exception names both dispatch recipes' claim sentence" {
-  flat() { tr '\n' ' ' < "$1" | tr -d '>' | tr -s ' '; }
-  flat "$ROOT/dnbg-workflow/skills/orchestrate/SKILL.md" \
-    | grep -qF 'The issue is already claimed under your session id.' || {
-    echo "orchestrate's dispatch recipe no longer says the issue is already claimed under your session id"; false; }
-  flat "$ROOT/dnbg-workflow/skills/orchestrate/references/several-issues.md" \
-    | grep -qF 'The issues are already claimed under your session id.' || {
-    echo "several-issues.md's one-author recipe no longer says the issues are already claimed under your session id"; false; }
-  flat "$ROOT/dnbg-workflow/skills/issue-workflow/SKILL.md" \
+  local a=https://github.com/o/r/issues/1 b=https://github.com/o/r/issues/2
+  dispatch_prompt author --issue=$a | grep -qF 'The issue is already claimed under your session id.' || {
+    echo "the author prompt no longer says the issue is already claimed under your session id"; false; }
+  dispatch_prompt author --issue=$a --issue=$b | grep -qF 'The issues are already claimed under your session id.' || {
+    echo "the author prompt for a set no longer says the issues are already claimed under your session id"; false; }
+  tr '\n' ' ' < "$ROOT/dnbg-workflow/skills/issue-workflow/SKILL.md" | tr -s ' ' \
     | grep -qF 'the issue is, or the issues are, already claimed under your session id' || {
     echo "issue-workflow's pickup exception no longer names both claim sentences"; false; }
 }
@@ -2165,8 +2165,9 @@ MD
     echo "predecessor.md's 'What step 3 found' no longer reads the PR's branch"; false; }
   grep -q 'references/predecessor\.md`, "What step 3 found"' "$orch" || {
     echo "orchestrate step 3 no longer sends an open PR to predecessor.md's 'What step 3 found'"; false; }
-  prompt=$(sed -n '/^> Resolve `<issue URL>`/,/^$/p' "$orch")
-  grep -q 'on its branch' <<<"$prompt" && grep -q '`<path>`' <<<"$prompt" || {
+  prompt=$(dispatch_prompt author --issue=https://github.com/o/r/issues/1 \
+    --pr=https://github.com/o/r/pull/5 --branch=feat --worktree=/w/feat)
+  grep -q 'pull/5.* on its branch feat' <<<"$prompt" && grep -q 'worktree.* /w/feat' <<<"$prompt" || {
     echo "orchestrate's dispatch prompt no longer names the PR's branch and the predecessor's worktree"; false; }
 }
 
@@ -2204,8 +2205,9 @@ collector_prefixes() {  # <file> -> each prefix the file filters comments on, qu
     echo "orchestrate no longer points at its handling of an agent that died on an error"; false; }
   grep -q '^\*\*An agent died on an error\*\*' "$dead" && grep -q 'Resume it with `SendMessage`' "$dead" || {
     echo "predecessor.md no longer resumes an agent that died on an error"; false; }
-  prompt=$(sed -n '/^> Resolve `<issue URL>`/,/^$/p' "$orch")
-  grep -q 'unpushed commits' <<<"$prompt" && grep -q '`<review URL>`' <<<"$prompt" || {
+  prompt=$(dispatch_prompt author --issue=https://github.com/o/r/issues/1 --worktree=/w \
+    --unpushed=abc123 --answering=https://github.com/o/r/pull/5#pullrequestreview-9)
+  grep -q 'unpushed commits.*abc123' <<<"$prompt" && grep -q 'pullrequestreview-9' <<<"$prompt" || {
     echo "orchestrate's dispatch prompt no longer carries a dead author's unpushed commits and review round"; false; }
 }
 

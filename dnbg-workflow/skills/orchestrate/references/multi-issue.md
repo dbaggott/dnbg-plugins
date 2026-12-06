@@ -81,7 +81,7 @@ closing, first collect that child's rows (below).
    `--stamp` as any claim. The claim is what keeps the next ready set from
    offering the child again, so a child whose claim did not return `result=OK`
    is not dispatched. Then run `SKILL.md`'s steps 3 to 5 on it and dispatch its
-   author with `SKILL.md`'s recipe.
+   author, per `SKILL.md`'s "Dispatch the author, then the reviewer".
 6. **Nothing in flight, nothing ready, and no `decided` row still being
    applied** means the run cannot progress: a cycle, a blocker outside the
    project, or a child held for a verdict or by someone else. Report each open

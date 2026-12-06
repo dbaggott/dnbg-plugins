@@ -40,7 +40,7 @@ through "Other".
 
 ## At the author's stop
 
-The dispatch line names the steps the author stops at (`SKILL.md`, "Dispatch
+The dispatch prompt names the steps the author stops at (`SKILL.md`, "Dispatch
 the author, then the reviewer"). Its stop at one is a `Delegated question:`
 naming the step and what it is about to do that needs it, and it always
 escalates (`references/triage.md`), with its `proposed` row when you ask.
