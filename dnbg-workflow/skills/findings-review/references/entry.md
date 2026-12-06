@@ -35,12 +35,20 @@ way, is not a finding. It goes in a retrospective, when the run asks for one.
 Who writes an entry:
 
 - **Every role looks for an existing entry first.** Before writing one for an
-  item, list the PR's entries with the glob `<dir>/*Z-<n>-*.md`, where `<dir>`
-  is the directory "Where it goes" names and `<n>` the PR number, and confirm
-  the PR on each candidate's `source:` field, since in an entry from a report
-  with no single PR, `<n>` is an issue number. When one covers the same item,
-  name its path instead of writing another, whoever wrote it: an author before
-  ready, a reviewer, or the earlier session of a restarted run.
+  item, list the PR's entries, where `<dir>` is the directory "Where it goes"
+  names and `<n>` the PR number:
+
+  ```bash
+  find "<dir>" -name '*Z-<n>-*.md' 2>/dev/null
+  ```
+
+  No output means there is none. Confirm the PR on each candidate's `source:`
+  field, since in an entry from a report with no single PR, `<n>` is an issue
+  number. When one covers the same item, name its path instead of writing
+  another, whoever wrote it: an author before ready, a reviewer, or the earlier
+  session of a restarted run. The exception is a finding the author declined
+  and the reviewer still holds: each of the two writes its own, since each
+  carries its own side's reasoning.
 - **The reviewer** writes one for each item its report lists under Actionable
   (`<skill-dir>/../reviewer/references/watch.md`, "Report the review"), so a
   Fix before merge item gets one only at a close-out where it was still held.
@@ -49,10 +57,7 @@ Who writes an entry:
   `<skill-dir>/../git-workflow/references/merge.md`'s "The report that goes
   with the command" has it. For a Not this PR item the lookup usually finds the
   reviewer's entry, so name that. The reviewer may write its entries after
-  posting its approval, so the lookup can miss them; then write your own. A
-  finding you declined that the reviewer still holds gets your own entry even
-  when the reviewer's is there, since your reason for declining is what that
-  entry lacks.
+  posting its approval, so the lookup can miss them; then write your own.
 - **An Author's call item** gets an entry from neither role, and nor does a
   Not this PR item that names the open issue covering it: name the issue's URL
   in place of a path.
@@ -62,7 +67,8 @@ Who writes an entry:
 
 Two entries for one item, one from each role, are therefore expected in two
 cases: a finding the author declined and the reviewer still holds, and a Not
-this PR item whose reviewer entry the author's lookup ran too early to find.
+this PR item whose reviewer entry the author's lookup did not find, because the
+reviewer had not written it yet or wrote it on another machine.
 The sweep merges each pair as one item, as it does any other duplicate.
 
 ## Where it goes
