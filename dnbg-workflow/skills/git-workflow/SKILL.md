@@ -134,9 +134,10 @@ itself. Right after `gh pr ready`, before arming any watch:
      line".
 - **When dispatched**, arm no watch and write no retrospective: end your turn
   with a report naming the PR URL, its worktree path and its branch. For
-  sibling PRs (`references/multi-repo.md`), it names each sibling's, in merge
-  order: a PR that another sibling depends on comes first. Your dispatcher measures your context and replies either to close out for claim
-  to ready and end, or to carry on to the watch.
+  sibling PRs (`references/multi-repo.md`), name each sibling's PR URL,
+  worktree path and branch, in merge order: a PR that another sibling depends
+  on comes first. Your dispatcher measures your context and replies either to
+  close out for claim to ready and end, or to carry on to the watch.
 
 A shepherd started with `take <PR URL> to merge` reads `references/shepherd.md`
 and nothing of this flow before it.

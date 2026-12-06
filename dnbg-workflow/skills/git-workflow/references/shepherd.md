@@ -19,14 +19,24 @@ another sibling depends on before it. Take every PR through steps 0 to 4, with
 these differences:
 
 - **Claim once.** The siblings resolve one issue, so step 0 claims it for the
-  first PR and finds it already yours for the rest.
+  first PR and finds it already yours for the rest. `claim-issue.sh` takes the
+  owner and repo from the issue's URL, which may not be the PR's repo.
 - **One watch per PR**, each with your one draft directory as its
   `--round-dir`. `watch-pr.sh` names each round file after its PR and head and
   makes it unique with `mktemp`, so the watches never write over each other.
+- **One auto-handle choice for the set.** An operator who picks "Auto-handle
+  all rounds" (`references/review-findings.md`) for one sibling has picked it
+  for all of them.
 - **One merge handoff, once every sibling is clean.** A sibling that comes back
-  clean before the others gets its merge watch and waits for them. The handoff
-  (`references/merge.md`) names every sibling, with its command, in the order
-  you were given, and says to merge them in that order.
+  clean before the others gets its merge watch and waits for them. Compose the
+  handoff (`references/merge.md`) only when the last one is clean, reading each
+  sibling's state then. It names every sibling, with its command, in the order
+  you were given, and says to merge them in that order. A sibling that merges
+  before the handoff, or out of that order, goes in your next report, and the
+  others carry on.
+- **One close-out, after the last sibling.** Run `post-merge.sh` on each PR
+  as it merges or closes, but close out (`references/post-merge.md`, "Then
+  close out") only once none is open, covering the whole set.
 
 ## 0. Claim the issue, when the PR resolves one
 
