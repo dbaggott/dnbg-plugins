@@ -80,7 +80,7 @@ SIBLING_PLUGINS="dnbg-practices dnbg-work-summary dnbg-agent-summaries"
 CLAUDE_CODE_FLOOR=2.1.207
 COMFORTS_FLOOR=2.1.299
 
-OWNERS=""; RETROSPECTIVES=""; VERSION_STAMP=""; AUTO_RUN_SPEC_REVIEWS=""; SETUP_NOTICE=""
+OWNERS=""; RETROSPECTIVES=""; VERSION_STAMP=""; AUTO_RUN_SPEC_REVIEWS=""; AUTO_START_PR_REVIEWER=""; SETUP_NOTICE=""
 MAIN_SESSION_HANDOFF_SIZE=""; DISPATCHED_HANDOFF_SIZE=""
 for arg in "$@"; do
   case "$arg" in
@@ -88,6 +88,7 @@ for arg in "$@"; do
     --retrospectives=*) RETROSPECTIVES="${arg#*=}" ;;
     --version-stamp=*) VERSION_STAMP="${arg#*=}" ;;
     --auto-run-spec-reviews=*) AUTO_RUN_SPEC_REVIEWS="${arg#*=}" ;;
+    --auto-start-pr-reviewer=*) AUTO_START_PR_REVIEWER="${arg#*=}" ;;
     --setup-notice=*) SETUP_NOTICE="${arg#*=}" ;;
     --main-session-handoff-size=*) MAIN_SESSION_HANDOFF_SIZE="${arg#*=}" ;;
     --dispatched-handoff-size=*) DISPATCHED_HANDOFF_SIZE="${arg#*=}" ;;
@@ -200,6 +201,7 @@ fi
 echo "check=retrospectives state=$(on_or_off "$RETROSPECTIVES")"
 echo "check=version-stamp state=$(on_or_off "$VERSION_STAMP")"
 echo "check=auto-run-spec-reviews state=$(on_or_off "$AUTO_RUN_SPEC_REVIEWS")"
+echo "check=auto-start-pr-reviewer state=$(on_or_off "$AUTO_START_PR_REVIEWER")"
 echo "check=setup-notice state=$(on_unless_false "$SETUP_NOTICE")"
 echo "check=main-session-handoff-size value=$(resolve_handoff_size \
   "$(unset_if_placeholder "$MAIN_SESSION_HANDOFF_SIZE")" "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE")"

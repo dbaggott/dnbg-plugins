@@ -281,6 +281,22 @@ resolve_findings_dir() {
   resolve_outside_repo_dir "${CLAUDE_PLUGIN_OPTION_FINDINGS_DIR:-}" "$(resolve_data_dir)/findings"
 }
 
+# Whether a `boolean` option that defaults to off is on.
+#
+# Only the one word matches: a `boolean` option reaches a hook as `true` or
+# `false`, since Claude Code stringifies the JSON value. Casing is not pinned by
+# anything that would fail visibly, hence the glob.
+#
+# `case` rather than `tr`, because this runs on the session-start path — `tr` is
+# not among the binaries the hooks may assume, and one that went missing here
+# would take the always-on rules down along with the option.
+option_on() {  # <value>
+  case "$1" in
+    [Tt][Rr][Uu][Ee]) return 0 ;;
+  esac
+  return 1
+}
+
 # Has the operator asked for the version stamp?
 #
 # Unlike the knobs above this is a gate rather than a value, so it matches
@@ -289,20 +305,7 @@ resolve_findings_dir() {
 # comments that other people read, so a value this hook cannot make sense of has
 # to fail toward publishing nothing rather than toward publishing under
 # someone's name unasked.
-#
-# Only the one word matches: a `boolean` option reaches a hook as `true` or
-# `false`, since Claude Code stringifies the JSON value. Casing is not pinned by
-# anything that would fail visibly, hence the glob.
-#
-# `case` rather than `tr`, because this runs on the session-start path — `tr` is
-# not among the binaries the hooks may assume, and one that went missing here
-# would take the always-on rules down along with the stamp.
-version_stamp_enabled() {
-  case "${CLAUDE_PLUGIN_OPTION_VERSION_STAMP:-}" in
-    [Tt][Rr][Uu][Ee]) return 0 ;;
-  esac
-  return 1
-}
+version_stamp_enabled() { option_on "${CLAUDE_PLUGIN_OPTION_VERSION_STAMP:-}"; }
 
 # Has the operator asked for retrospective files?
 #
@@ -311,21 +314,15 @@ version_stamp_enabled() {
 # of these prompts has a use for. A value this hook cannot read fails toward
 # writing nothing, and the skills, which state `off` literally, then surface the
 # friction in the report instead.
-retrospectives_enabled() {
-  case "${CLAUDE_PLUGIN_OPTION_RETROSPECTIVES:-}" in
-    [Tt][Rr][Uu][Ee]) return 0 ;;
-  esac
-  return 1
-}
+retrospectives_enabled() { option_on "${CLAUDE_PLUGIN_OPTION_RETROSPECTIVES:-}"; }
 
 # Has the operator asked for spec reviews to run without the offer? Off unless
 # the value reads true, so an unreadable one leaves the offer asked.
-auto_run_spec_reviews_enabled() {
-  case "${CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS:-}" in
-    [Tt][Rr][Uu][Ee]) return 0 ;;
-  esac
-  return 1
-}
+auto_run_spec_reviews_enabled() { option_on "${CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS:-}"; }
+
+# Has the operator asked for "Send to review" to start the PR's reviewer? An
+# unreadable value leaves the choice in the picker.
+auto_start_pr_reviewer_enabled() { option_on "${CLAUDE_PLUGIN_OPTION_AUTO_START_PR_REVIEWER:-}"; }
 
 # A handoff size from its option, or the default when the value is not a
 # positive whole number of tokens. Leading zeros are dropped, so the value
