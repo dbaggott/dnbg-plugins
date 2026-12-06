@@ -250,7 +250,9 @@ with the agent id its dispatch returned:
 With no live author to measure, as for an out-of-draft PR that step 3 found or
 that a dead agent left, dispatch the shepherd at once with the prompt above
 that fits, the sibling one for a set of siblings. With no author report to
-give their merge order, ask the operator for it first.
+give their merge order, the sibling that carries the closing keyword merges
+last, which settles a pair; for three or more, ask the operator for the order
+of the rest first.
 
 Whichever agent arms the first watch takes its `since` by its own rule, so no
 prompt carries one: an author told to carry on by `git-workflow`'s
