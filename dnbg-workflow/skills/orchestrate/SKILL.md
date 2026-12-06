@@ -315,6 +315,25 @@ own Summary.
 - the author's report that its PR closed unmerged — ask the operator whether
   to dispatch a new author or stop, naming each child whose PR is based on its
   branch, which is left without a base and which the answer covers too;
+- a report from any agent you dispatched carrying lines that read
+  `Filed, spec review not run: <URL>` — the agent filed those issues and,
+  having no `AskUserQuestion`, left their review to you. Besides whatever else
+  the report asks for, make `issue-workflow`'s `references/filing.md` offer
+  for them, "Offer the spec review" for one and its batch form for several,
+  `auto_run_spec_reviews` deciding it as it does there. On "Spec-review it
+  now", spawn the reviewer as that file says and answer its rounds as the
+  bodies' writer, per `issue-workflow`'s `references/spec-review-rounds.md`,
+  making its body edits and response comments under "Write as the
+  orchestrator", except its "Where it ends": your close-out is the one at
+  Stop, and the next-stage prompt it gives goes under Actionable there. This
+  side review runs alongside the run's work, which waits on none of it. On
+  "Not now", the prompts go under Actionable at Stop;
+- the reports of each `issue-reviewer` you dispatch, a side review above or a
+  re-review in `references/design-change.md` — a round, which ends on its own
+  wait for your answer, so answer it and arm no watch; its close-out, once the
+  review converged or halted, which you hold for "Stop"; or anything else,
+  such as a `Delegated question:` it posted, which goes to the operator, its
+  answer going back to it with `SendMessage`;
 - a bookkeeping subagent's reply, under a tracking issue — act on it per
   `references/multi-issue.md`, "The bookkeeping steps";
 - a wait on its own background work — an armed watch, or a background review
@@ -435,10 +454,12 @@ Once a restart is due, dispatch no new author, and read
 ## Stop
 
 Stop once the author's final report, which follows the merge and its
-post-merge cleanup, and the reviewer's end, the report opening `**Reviewer
-close-out: assignment ended**`, are both in. The reviewer reaches its end once
-no PR on the issue is open and the issue is closed, or when you tell it the
-issue stays open.
+post-merge cleanup, the reviewer's end, the report opening `**Reviewer
+close-out: assignment ended**`, and the close-out of each side review you
+started are all in. The reviewer reaches its end once no PR on the issue is
+open and the issue is closed, or when you tell it the issue stays open. A side
+review still running then is answered round by round until it ends, since
+nothing else is left to hold up.
 
 An issue can stay open after its last merge, as when a PR only references it or
 a closing keyword did not fire, and the reviewer then waits on it. So once
@@ -451,7 +472,7 @@ In each sibling the author's final report names, mark shipped the items it
 lists, with the PR's URL, as `issue-workflow`'s "Maintaining issues" does,
 which comments them instead on a sibling someone else has claimed. The edit or the comment is yours, so it runs under "Write as
 the orchestrator". Under a tracking issue, `references/multi-issue.md` says how.
-Collect both agents' close-outs per
+Collect every agent's close-out, each side reviewer's included, per
 `<skill-dir>/../process-review/references/retrospective.md`'s "When a
 retrospective is written" and "Asking the agents for one", give your own the
 same way, and, once the entries the report below needs are written, fold the
@@ -461,7 +482,8 @@ run's findings entries into the parent, all per
 close-out into it as `retrospective.md`'s "When a retrospective is written"
 says:
 
-- **Summary** — the PR, what shipped, and every escalation with its outcome.
+- **Summary** — the PR, what shipped, every escalation with its outcome, and
+  each side review with its final verdict.
 - **Observations** — what the log shows: questions answered without the
   operator, and anything that recurred.
 - **Actionable** — what the operator may want to do, including any item in the

@@ -98,10 +98,9 @@ child that closes without a merged PR: tell the operator.
 
 ## Waiting
 
-`SKILL.md`'s "Wait on subagent reports", across every agent in flight, plus
-the reports of the `issue-reviewer` agents you dispatch
-(`references/design-change.md`, section 4) and the replies of the bookkeeping
-subagents (below). A spec or set review verdict on a
+`SKILL.md`'s "Wait on subagent reports", across every agent in flight, the
+`issue-reviewer` agents and bookkeeping subagents (below) you dispatch
+included. A spec or set review verdict on a
 child is that agent's report: run the loop, and handle a `CHANGES REQUESTED`
 from a re-review in `references/design-change.md`. The project review's
 rounds arrive on the closeout issue, per `references/closeout.md`.
@@ -339,8 +338,9 @@ rows`, and leave one row in its place pointing at that comment. Both writes are
 
 ## Stop
 
-Stop when the closeout issue and the parent are closed, or when the operator
-says to stop. Never judge the end-to-end criteria yourself: the reviewer grades
+Stop when the closeout issue and the parent are closed and every side review
+you started has ended, as `SKILL.md`'s "Stop" waits for one, or when the
+operator says to stop. Never judge the end-to-end criteria yourself: the reviewer grades
 them on the closeout issue. Report under `SKILL.md`'s three headings, covering
 every child, with its PR, the closeout issue with its last verdict, and every
 escalation with its outcome.
