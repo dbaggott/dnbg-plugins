@@ -518,182 +518,151 @@ MSG'
 
 # --- check-picker-notify -----------------------------------------------------
 #
-# The entries below keep only the fields the hook reads, in the shapes a real
-# Claude Code transcript writes: a prompt is a user entry whose content is a
-# string, a tool call an assistant entry holding a `tool_use` block, and its
-# answer a user entry holding a `tool_result` block. A skill's loaded text is a
-# user entry marked `isMeta`.
+# Each call below is one hook run, so a test reads as the sequence of tool calls
+# a session makes. `SESSION`, `PROMPT` and `AGENT` set the payload's ids.
 
-t_prompt() {  # <text>
-  jq -cn --arg t "$1" '{type:"user", message:{role:"user", content:$t}}'
-}
-
-t_meta() {
-  jq -cn '{type:"user", isMeta:true, message:{role:"user", content:[{type:"text", text:"Base directory for this skill: /p"}]}}'
-}
-
-t_use() {  # <tool-name> <id>
-  jq -cn --arg n "$1" --arg i "$2" \
-    '{type:"assistant", message:{role:"assistant", content:[{type:"tool_use", id:$i, name:$n, input:{}}]}}'
-}
-
-t_result() {  # <id> [content]
-  jq -cn --arg i "$1" --arg c "${2-ok}" \
-    '{type:"user", message:{role:"user", content:[{type:"tool_result", tool_use_id:$i, content:$c}]}}'
-}
-
-# A blocked call's result, in the shape Claude Code 2.1.311 wrote for an exit-2
-# PreToolUse block of check-worktree.sh, with this hook's name and stderr in
-# place of that one's: the hook's stderr after a `PreToolUse:<tool> hook error`
-# prefix, as a string content with `is_error`. 2.1.332 writes the same prefix.
-t_blocked() {  # <id>
-  jq -cn --arg i "$1" '{type:"user", message:{role:"user", content:[{type:"tool_result",
-    content:"PreToolUse:AskUserQuestion hook error: [\"/p/dnbg-workflow\"/hooks/check-picker-notify.sh]: BLOCKED by dnbg-workflow:check-picker-notify — no `PushNotification` call since the operator'\''s last prompt or\nyour last picker.",
-    is_error:true, tool_use_id:$i}]}}'
-}
-
-t_error() {  # <id>
-  jq -cn --arg i "$1" '{type:"user", message:{role:"user", content:[{type:"tool_result",
-    content:"InputValidationError: questions is required", is_error:true, tool_use_id:$i}]}}'
-}
-
-picker_payload() {  # [transcript] [agent-id]
-  jq -cn --arg t "${1-$TRANSCRIPT}" --arg a "${2-}" \
-    '{tool_name:"AskUserQuestion", tool_input:{questions:[]}, tool_use_id:"cur", transcript_path:$t}
+picker_payload() {  # <event> <tool>
+  jq -cn --arg e "$1" --arg n "$2" --arg s "${SESSION-s1}" --arg p "${PROMPT-p1}" --arg a "${AGENT-}" \
+    '{hook_event_name:$e, tool_name:$n, tool_input:{questions:[]}}
+     + (if $s == "" then {} else {session_id:$s} end)
+     + (if $p == "" then {} else {prompt_id:$p} end)
      + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
 }
 
-run_picker_hook() {  # [agent-id]
-  run_hook check-picker-notify.sh "$(picker_payload "$TRANSCRIPT" "${1-}")"
+picker_hook() {  # <event> <tool>
+  local CLAUDE_PLUGIN_DATA="${PLUGIN_DATA-$TMP/data}"
+  export CLAUDE_PLUGIN_DATA
+  run_hook check-picker-notify.sh "$(picker_payload "$1" "$2")"
 }
 
-@test "picker: blocks with no PushNotification since the operator's last prompt" {
-  { t_use PushNotification n1; t_result n1; t_prompt "go on"; t_use Bash b1; t_result b1; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"BLOCKED by dnbg-workflow:check-picker-notify"* ]]
+notify() { picker_hook PreToolUse PushNotification; [ "$status" -eq 0 ] && [ -z "$output" ]; }
+ask() { picker_hook PreToolUse AskUserQuestion; }
+answered() { picker_hook PostToolUse AskUserQuestion; [ "$status" -eq 0 ] && [ -z "$output" ]; }
+allowed() { [ "$status" -eq 0 ] && [ -z "$output" ]; }
+blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:check-picker-notify"* ]]; }
+
+@test "picker: blocks with no PushNotification call" {
+  ask
+  blocked
   [[ "$output" == *'"Notify when the operator owes an action"'* ]]
 }
 
 @test "picker: allows, silently, a picker a PushNotification precedes" {
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
+  notify
+  ask
+  allowed
+}
+
+@test "picker: a notification from before the operator's last prompt does not count" {
+  PROMPT=p1 notify
+  PROMPT=p2 ask
+  blocked
 }
 
 @test "picker: one notification covers one picker" {
-  # The answer to the first picker is a tool result, not a prompt, so without
-  # the picker as a window start the first notification would pass the second.
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1
-    t_use AskUserQuestion q1; t_result q1 'User has answered your questions'
-    t_use Bash b1; t_result b1; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 2 ]
+  notify
+  ask
+  allowed
+  answered
+  ask
+  blocked
 }
 
-@test "picker: a tool result is not an operator prompt" {
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1; t_use Bash b1; t_result b1; } > "$TRANSCRIPT"
-  run_picker_hook
+@test "picker: allows the picker re-issued after a block, once" {
+  ask
+  blocked
+  ask
+  allowed
+  answered
+  ask
+  blocked
+}
+
+@test "picker: a block does not excuse a picker under a later prompt" {
+  PROMPT=p1 ask
+  blocked
+  PROMPT=p2 ask
+  blocked
+}
+
+@test "picker: a notification landing after a block changes nothing" {
+  # The lost race, when both calls are in one message.
+  ask
+  blocked
+  notify
+  ask
+  allowed
+  answered
+  ask
+  blocked
+}
+
+@test "picker: one that never reached the operator leaves the notification standing" {
+  notify
+  ask
+  allowed
+  ask
+  allowed
+}
+
+@test "picker: a subagent's calls are allowed and leave the marker untouched" {
+  AGENT=a1 ask
+  allowed
+  AGENT=a1 notify
+  ask
+  blocked
+  AGENT=a1 answered
+  AGENT=a1 PROMPT=p2 notify
+  ask
+  allowed
+}
+
+@test "picker: two sessions do not share a marker" {
+  SESSION=s1 notify
+  SESSION=s2 ask
+  blocked
+  SESSION=s2 answered
+  SESSION=s1 ask
+  allowed
+}
+
+@test "picker: without a prompt_id, a notification still covers one picker" {
+  PROMPT='' ask
+  blocked
+  PROMPT='' answered
+  PROMPT='' notify
+  PROMPT='' ask
+  allowed
+}
+
+@test "picker: allows when the marker cannot be written" {
+  # A file where the data directory should be fails for root too.
+  echo > "$TMP/not-a-dir"
+  PLUGIN_DATA="$TMP/not-a-dir" picker_hook PreToolUse PushNotification
+  [ "$status" -eq 0 ]
+  PLUGIN_DATA="$TMP/not-a-dir" ask
   [ "$status" -eq 0 ]
 }
 
-@test "picker: a skill's loaded text is not an operator prompt" {
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1
-    t_use Skill s1; t_result s1 'Launching skill'; t_meta; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
+@test "picker: allows with no session_id or no plugin data directory" {
+  SESSION='' ask
+  allowed
+  PLUGIN_DATA='' ask
+  allowed
 }
 
-@test "picker: a task notification counts as a prompt — the stricter reading" {
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1
-    t_prompt '<task-notification><task-id>a1</task-id></task-notification>'; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 2 ]
-}
-
-@test "picker: allows the picker re-issued right after a block" {
-  # The escape for a harness with no PushNotification: blocked at most once.
-  { t_prompt "go on"; t_use AskUserQuestion q1; t_blocked q1; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "picker: the escape holds across calls made after the block" {
-  # A harness without the tool looks for it before asking again.
-  { t_prompt "go on"; t_use AskUserQuestion q1; t_blocked q1; t_use ToolSearch t1; t_result t1 'No matching deferred tools found'; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
-}
-
-@test "picker: the escape does not carry past an allowed picker" {
-  { t_prompt "go on"; t_use AskUserQuestion q1; t_blocked q1
-    t_use AskUserQuestion q2; t_result q2 'User has answered your questions'; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 2 ]
-}
-
-@test "picker: a picker that failed without reaching the operator does not move the window" {
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1
-    t_use AskUserQuestion q1; t_error q1; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
-}
-
-@test "picker: the escape does not carry past a new prompt" {
-  { t_use AskUserQuestion q1; t_blocked q1; t_prompt "go on"; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 2 ]
-}
-
-@test "picker: a notification after a block lets the next picker through" {
-  { t_prompt "go on"; t_use AskUserQuestion q1; t_blocked q1
-    t_use PushNotification n1; t_result n1; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
-}
-
-@test "picker: the call being checked does not count as an earlier picker" {
-  # The transcript may already hold this call's own entry when the hook runs.
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1; t_use AskUserQuestion cur; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
-}
-
-@test "picker: finds a window start older than the tail it reads first" {
-  { t_prompt "go on"; t_use PushNotification n1; t_result n1
-    for i in $(seq 1 1100); do t_use Bash "b$i"; t_result "b$i"; done; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 0 ]
-  { t_use PushNotification n1; t_result n1; t_prompt "go on"
-    for i in $(seq 1 1100); do t_use Bash "b$i"; t_result "b$i"; done; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 2 ]
-}
-
-@test "picker: blocks a transcript with no prompt and no notification" {
-  { t_use Bash b1; t_result b1; } > "$TRANSCRIPT"
-  run_picker_hook
-  [ "$status" -eq 2 ]
-}
-
-@test "picker: allows any call from a subagent, which reports to its dispatcher" {
-  { t_prompt "go on"; t_use Bash b1; t_result b1; } > "$TRANSCRIPT"
-  run_picker_hook a1
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "picker: allows when there is no transcript to check" {
-  run_hook check-picker-notify.sh "$(picker_payload '')"
-  [ "$status" -eq 0 ]
+@test "picker: writing a marker sweeps stale ones" {
+  SESSION=old notify
+  SESSION=recent notify
+  touch -t 202001010000 "$TMP/data/picker-notify/old"
+  notify
+  [ "$(ls "$TMP/data/picker-notify")" = "$(printf 'recent\ns1')" ]
 }
 
 @test "check-picker-notify ignores other tools" {
-  { t_prompt "go on"; } > "$TRANSCRIPT"
-  run_hook check-picker-notify.sh "$(bash_payload 'ls')"
-  [ "$status" -eq 0 ]
+  picker_hook PreToolUse Bash
+  allowed
+  [ ! -e "$TMP/data" ]
 }
 
 # --- missing dependencies: the gates must fail open --------------------------
@@ -758,6 +727,6 @@ run_hook_without_jq() {  # <hook-script> <payload>
 }
 
 @test "with jq missing, a picker is not blocked" {
-  run_hook_without_jq check-picker-notify.sh "$(picker_payload)"
+  run_hook_without_jq check-picker-notify.sh "$(picker_payload PreToolUse AskUserQuestion)"
   [ "$status" -ne 2 ]
 }
