@@ -1,3 +1,4 @@
-`orchestrate` now tells the shepherd it hands a ready PR to that it handles
-reviewer feedback on its own, as the author was told. A shepherd no longer
-stops to ask whether to address a changes-requested round.
+`orchestrate` now tells the shepherd that takes over a ready PR to handle
+reviewer feedback on its own, as the author was already told. A shepherd now
+works through every review round with findings without stopping to ask,
+including findings attached to an approval.
