@@ -10,6 +10,11 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.20 — 2026-12-06
+
+Agents now look for a findings entry already written on the PR before writing one, and name its path instead. A shepherd no longer duplicates the author's entries, and an author no longer writes its own entry for a Not this PR item the reviewer already recorded. A finding the author declined and the reviewer still holds keeps an entry from each, as before.
+
+
 ## dnbg-workflow 2026.12.19 — 2026-12-06
 
 `orchestrate` now tells the shepherd that takes over a ready PR to handle

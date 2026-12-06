@@ -1,1 +1,0 @@
-Agents now look for a findings entry already written on the PR before writing one, and name its path instead. A shepherd no longer duplicates the author's entries, and an author no longer writes its own entry for a Not this PR item the reviewer already recorded. A finding the author declined and the reviewer still holds keeps an entry from each, as before.
