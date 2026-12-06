@@ -84,11 +84,10 @@ more change, where the same item read after the merge costs a second PR.
 
 Write each item's findings entry now, at this handoff, per
 `<skill-dir>/../findings-review/references/entry.md`, and name its path on the
-item's line. Look first for an entry already on the PR, as that file's "Who
-writes an entry" says: a Not this PR item usually has the reviewer's, and you
-name that path instead of writing one. A finding you declined that the reviewer
-still holds gets your own entry either way. The operator-ordered decline gets
-none. Process friction that did
+item's line. Look first for an entry already on the PR, such as the reviewer's
+for a Not this PR item, and name it instead, as that file's "Who writes an
+entry" says; a finding you declined that the reviewer still holds gets your own
+either way. The operator-ordered decline gets none. Process friction that did
 not stop the task, such as a skill step that did not fit, goes under none of
 these headings, Actionable included, and is not offered for filing here: it
 waits for your close-out, per `report.md`'s "At a close-out".

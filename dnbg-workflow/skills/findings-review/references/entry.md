@@ -37,8 +37,8 @@ Who writes an entry:
 - **Every role looks for an existing entry first.** Before writing one for an
   item, list the PR's entries with the glob `<dir>/*Z-<n>-*.md`, where `<dir>`
   is the directory "Where it goes" names and `<n>` the PR number, and confirm
-  the PR on each candidate's `source:` field, since an entry from a report with
-  no single PR carries an issue number there. When one covers the same item,
+  the PR on each candidate's `source:` field, since in an entry from a report
+  with no single PR, `<n>` is an issue number. When one covers the same item,
   name its path instead of writing another, whoever wrote it: an author before
   ready, a reviewer, or the earlier session of a restarted run.
 - **The reviewer** writes one for each item its report lists under Actionable
