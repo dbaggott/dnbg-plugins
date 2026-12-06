@@ -37,7 +37,7 @@
 # installed for the user or for this project, which is `CLAUDE_PROJECT_DIR` or
 # else the working directory.
 #
-# The seven options are the plugin's own, which reach a hook as
+# The options are the plugin's own, which reach a hook as
 # CLAUDE_PLUGIN_OPTION_* and reach no script an agent runs, so the skill passes
 # each from `${user_config.<key>}` in its own text. An option nobody has set
 # substitutes nothing there, so a value that is still that placeholder is read
