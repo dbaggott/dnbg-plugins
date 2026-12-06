@@ -21,7 +21,8 @@ Don't ask when:
 
 - the operator has already approved the Overview or the full draft, as in
   `findings-review` and `process-review`;
-- the operator said to file without asking;
+- the operator said to file without asking, which "no review" alone does not:
+  it answers the spec review's question below;
 - the flow files without a question by its own rules, such as the children of
   an accepted design;
 - `AskUserQuestion` is absent: file it, and put the Overview in your report.

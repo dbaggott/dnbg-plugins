@@ -42,7 +42,7 @@ It goes first, except that a tracking issue's opening paragraph
 it.
 
 **Fold the spec beneath it.** In a plain issue or a child, everything after the
-Overview goes in one `<details>` block. The blank line after `</summary>` is
+Overview and any operator section goes in one `<details>` block. The blank line after `</summary>` is
 what makes the Markdown inside render, and headings inside keep their names and
 levels, since other skills find sections by heading:
 
@@ -61,14 +61,16 @@ levels, since other skills find sections by heading:
 </details>
 ```
 
-- `## Operator check before review` and `## Operator steps` go between the
-  Overview and the fold, since they are addressed to the operator.
+- The operator sections, `## Operator check before review` and `## Operator
+  steps`, go between the Overview and the fold, since they are addressed to the
+  operator.
 - A body that fits on about a screen in full needs no fold.
 - A tracking issue is not folded: its decisions and open questions are what the
   operator reads to accept the design.
 
 An open issue written without an Overview gains one when its body is next
-rewritten or reviewed as a spec, not in a sweep of its own.
+rewritten or reviewed as a spec, not in a sweep of its own. A closed issue needs
+none.
 
 ### Capture the direction, not just the problem
 

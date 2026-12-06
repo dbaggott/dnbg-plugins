@@ -84,8 +84,8 @@ Sub-issue of <parent URL> (the design). Section IDs below refer to that body.
   child, inline. The child is resolved cold from its own body.
 - **`## Operator steps`** goes in a child whose work needs something only the
   operator can do, per `creating.md`, "Declare operator steps".
-- **`## Overview`** follows the three fixed lines, and the rest of the body is
-  folded beneath it, per `creating.md`, "Open with an Overview".
+- **`## Overview`** follows the three fixed lines, then any operator section,
+  then the fold, per `creating.md`, "Open with an Overview".
 
 ## 3. Keep every child criterion runnable at its own merge
 

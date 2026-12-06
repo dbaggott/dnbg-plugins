@@ -8,5 +8,5 @@ design before anything is filed. Say to file without asking to skip the question
 
 A spec review now sends an issue back when its Overview is missing, doesn't
 explain the design, or contradicts the spec. Existing issues gain an Overview
-when they are next reviewed as a spec or rewritten, and a design you have
-already accepted is not held up for lacking one.
+when they are next reviewed as a spec or rewritten. A tracking issue you have
+already accepted is not sent back for lacking one.

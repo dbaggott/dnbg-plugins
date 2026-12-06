@@ -29,7 +29,9 @@ Edit the entries the decision changes: a decision, a requirement, an open
 question settled by it (`Decided <date> (<D#>)` in place of its default), an
 acceptance criterion. Follow `issue-workflow`'s `references/tracking-issue.md`:
 never renumber or delete, and mark a superseded entry retired. Link the row from
-each changed entry. Skip what already reads as the decision.
+each changed entry. When the decision changes the design the parent's
+`## Overview` describes, update the Overview too. Skip what already reads as the
+decision.
 
 ## 2. Find the children it reaches
 
