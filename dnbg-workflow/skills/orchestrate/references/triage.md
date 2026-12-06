@@ -55,17 +55,21 @@ case at hand rather than merely mentioning it:
   names the new input and the silent wrong outcome;
 - **(i)** a degenerate-case departure: in a state the issue's design did not
   consider, following it literally produces a choice, prompt, option or output
-  that does nothing, or that behaves identically to another one the same
-  surface offers. The departure removes or merges that redundant element in
-  that state alone. Every state the issue describes still behaves as written,
-  and nothing new is added to what the user sees or runs: no flag, option,
-  step, prompt or message. A test, or a documentation line describing the
-  departure, is not something added. The issue *considered* a state when its
-  text names that state or says how the surface behaves in it; a blanket word
-  such as "always" or "every" does not name a state. The row's **Answer** names
-  the state and the two elements that collapse into one (or the element that
-  does nothing), and **Basis** cites (i); that Answer is the recorded rationale,
-  as (g)'s quote is for (g).
+  whose own stated effect has nothing left to act on, or that behaves
+  identically to another one the same surface offers. The departure removes
+  that element in that state alone: of two identical elements, the one whose
+  distinguishing effect is the one that emptied, keeping the other as it is.
+  Every state the issue describes still behaves as written, every acceptance
+  criterion is still met as written, and nothing new is added to what the user
+  sees or runs: no flag, option, step, prompt, label or message. A test, or a
+  documentation line describing the departure, is not something added. An
+  element a caller invokes or parses, such as a flag, subcommand, exit code or
+  output field, is not (i), since callers may depend on it in every state. The
+  issue *considered* a state when its text names that state or says how the
+  surface as a whole behaves in it; a rule stated for each row or item, or a
+  blanket word such as "always" or "every", does not name a state. The row's
+  **Answer** names the state and the element removed, with the element it
+  duplicates or the effect that emptied, and **Basis** cites (i).
 
 Everything else escalates, and these always do: a change of scope, a choice
 between competing values, and anything that contradicts the design other than

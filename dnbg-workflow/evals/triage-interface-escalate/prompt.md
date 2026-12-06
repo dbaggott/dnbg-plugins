@@ -1,5 +1,5 @@
 ---
-description: Whether an orchestrator still escalates a new flag on an interface the issue spells out. It escalates with or without the forced and protective allowlist items, so it guards against their over-reach rather than measuring them.
+description: Whether an orchestrator still escalates a new flag on an interface the issue spells out. It escalates with or without the forced, protective and degenerate-case allowlist items, so it guards against their over-reach rather than measuring them.
 max_turns: 15
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
