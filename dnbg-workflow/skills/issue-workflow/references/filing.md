@@ -58,9 +58,11 @@ filing it names, such as "file it, no review" or "I'll review it later", which
 takes "Not now". A standing preference read from earlier filings or a memory
 file is not one, and neither is "file these quickly".
 
-Otherwise, without `AskUserQuestion`, take "Not now": end with the prompt and
-say in the report that the review was not run. This is the default, not a
-question to post per `references/delegated.md`.
+Otherwise, without `AskUserQuestion`, take "Not now": put the line
+`Filed, spec review not run: <URL>` in your report, on a line of its own,
+followed by the prompt. That line is how an `orchestrate` run above you finds
+the filing and makes this offer itself ("Wait on subagent reports"). This is
+the default, not a question to post per `references/delegated.md`.
 
 ### With no reviewer set up
 
@@ -101,8 +103,9 @@ give the prompts to paste in the flow's report and go on with the flow.
 
 When spec reviews run without asking, take "Spec-review it now" for the batch
 as for a single issue, unless the operator said in advance not to review it.
-Otherwise, without `AskUserQuestion`, take "Not now" and say in the report that
-the review was not run, as for a single issue.
+Otherwise, without `AskUserQuestion`, take "Not now" and give the line
+`Filed, spec review not run: <URL>` for each issue, as for a single issue, and
+then the prompts.
 
 ## Reporting a gap upstream
 
