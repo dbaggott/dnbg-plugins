@@ -142,7 +142,7 @@ one state a restart cannot recover.
    both are the author's at pickup, under `issue-workflow`, and what the author
    finds reaches you as a question. A `## Operator check before review`
    section, or the `decided` row recording the operator's request for one at
-   dispatch time (below), composes the dispatch line's check phrase.
+   dispatch time (below), means the dispatch takes a check flag.
 
 Then answer anything step 4 found open, under "Answer or escalate", before or
 alongside the dispatch.
@@ -153,10 +153,19 @@ Each goes through the Agent tool, in the background, as this plugin's agent for
 its role: the author as `dnbg-workflow:author-orchestrated`, the reviewer as
 `dnbg-workflow:reviewer-orchestrated`. A background subagent that ends its turn
 with a watch still running is woken when that watch returns, so each keeps its
-own watch across its turns. Give each its own draft directory and end its prompt
-with the line naming it, per
-`<skill-dir>/../git-workflow/references/draft-files.md`, for every dispatch
-below.
+own watch across its turns. `dispatch-prompt.sh` prints each prompt. Run it in
+the same Bash command that creates the agent's draft directory
+(`<skill-dir>/../git-workflow/references/draft-files.md`):
+
+```bash
+D=$(mktemp -d <scratchpad>/<role>-<n>.XXXXXX) &&
+  "<skill-dir>/../../scripts/dispatch-prompt.sh" <author|shepherd|reviewer> \
+    --issue='<issue URL>' <flags> --draft-dir="$D"
+```
+
+Send everything after its `result=OK` line verbatim as the prompt. On
+`result=ERROR`, fix the flag its message names. Single-quote each value, with a
+`'` inside one as `'\''`.
 
 **Operator steps first.** Before dispatching an author on an issue whose body
 has an `## Operator steps` section (`issue-workflow`'s
@@ -164,95 +173,59 @@ has an `## Operator steps` section (`issue-workflow`'s
 dispatch when any open child's body has one, list them for the operator per
 `references/operator-steps.md`, which says the one case asked before dispatch.
 
-**The author**, at once, prompted with the recipe below. The claim you made is
+**The author**, at once, with `dispatch-prompt.sh author`. The claim you made is
 already the author's: a subagent shares your session id, so its pickup reads
 `OWN`. When the operator asks at the start of the run for an operator check
 before review that the body does not declare, record it first per
-`references/triage.md`, "The operator check before review".
+`references/triage.md`, "The operator check before review". Add each flag whose
+fact applies:
 
-> Resolve `<issue URL>`, send it to review when you're done [once the
-> operator's check before review clears], and auto-handle any reviewer
-> feedback. The issue is already claimed under your session id. [The check
-> cleared at `<row URL>`; do not stop for it.] [The check is pending: rework to
-> these feedback rows in order, then stop for it again: `<row URLs>`.]
-> [Stop at each of its operator steps when the work reaches it: commit what
-> you have, and push it unless the push is what needs the step, then post a
-> `Delegated question:` that names the step and what you are about to do that
-> needs it, with the options Done and Not yet: `<steps>`.]
-> [Stack your branch on `<branch>` of `<PR URL>`, which resolves your blocker
-> and is approved but not merged: open your PR against that branch.]
-> [Continue `<PR URL>`, which is already open for it, on its branch
-> `<branch>`.] [Its worktree from a predecessor is at `<path>`; continue
-> there.] [The author before you died mid-task. It left unpushed commits
-> there: `<commits>`. It was answering `<review URL>`. It created `<scratch
-> issues and labels>`, which are yours to clean up.] [Promote these decided
-> rows into the issue body, linking each: `<row URLs>`.]
-> Your draft directory: `<path>`
+- `--check` when the check is declared (step 5). When step 4 read it as
+  cleared, `--check-cleared='<row URL>'` instead; when pending,
+  `--check-pending='<row URL>'` per feedback row, in order.
+- `--step='<step>'` per step of the issue's `## Operator steps` section not
+  confirmed done (`references/operator-steps.md`).
+- `--promote='<row URL>'` per `decided` row the body does not yet carry.
+- `--base='<branch>' --base-pr='<PR URL>'` for a child the ready set gave a
+  `base` and `base_pr` (`references/stacked.md`).
+- A predecessor's flags, per `references/predecessor.md`, "Which predecessor
+  flags go in": read it whenever step 3 found a PR or a worktree, the operator
+  handed one over, or you are replacing a dead author.
 
-The bracketed phrase replaces "when you're done" whenever the check is declared
-(step 5); of the two bracketed lines after it, the first goes in for a check
-step 4 read as cleared and the second, with its rows, for one read as pending.
-The operator-steps line goes in for an issue whose `## Operator steps` section
-has a step not confirmed done (`references/operator-steps.md`), naming those
-steps.
-The stack line goes in for a child the ready set gave a `base`, with that
-branch and its `base_pr` (`references/stacked.md`).
-The `Continue`, worktree and died-mid-task lines are a predecessor's, and
-`references/predecessor.md` says when each goes in: read it whenever step 3
-found a PR or a worktree, the operator handed one over, or you are replacing a
-dead author. The last line goes in only for `decided` rows the body does not
-yet carry.
-
-**The reviewer**, when the author's turn ends with its report at ready, or
-at once when step 3 found the PR already out of draft. Skip
-it when the operator said they will review the PR themselves.
-
-> Act as the reviewer on `<issue URL>`, in `reviewer`'s issue mode.
-> Your draft directory: `<path>`
+**The reviewer**, with `dispatch-prompt.sh reviewer`, when the author's turn
+ends with its report at ready, or at once when step 3 found the PR already out
+of draft. Skip it when the operator said they will review the PR themselves.
 
 ## Hand a ready PR to a shepherd
 
 The author marks its PR ready and ends its turn without arming a watch, with a
 report naming the PR, its worktree and its branch (`git-workflow`'s "Handing
-off at ready"). Dispatch the reviewer as above, then read the author's context
-with the agent id its dispatch returned:
+off at ready"). Dispatch the reviewer as above, then run this with the agent id
+the author's dispatch returned, adding `--size=<tokens>` when a `dnbg-workflow`
+note at session start names a dispatched handoff size:
 
 ```bash
-"<skill-dir>/../../scripts/context-size.sh" --agent=<author's id>
+"<skill-dir>/../../scripts/ready-handoff.sh" --agent=<author's id>
 ```
 
-- **At `git-workflow`'s dispatched handoff size or more, or
-  `result=UNKNOWN`**: tell the author with `SendMessage` to write its
+- **`next=SHEPHERD`**: tell the author with `SendMessage` to write its
   retrospective, covering claim to ready, and end, then dispatch the shepherd as
-  `dnbg-workflow:author-orchestrated`, with its own draft directory:
-
-  > Take `<PR URL>` to merge, as its shepherd, and auto-handle any reviewer
-  > feedback. [It resolves `<issue URL>`, which is already claimed under your
-  > session id.] Its branch is `<branch>`, and its worktree is at `<path>`;
-  > continue there.
-  > Your draft directory: `<path>`
-
-  For sibling PRs (`git-workflow`'s `references/multi-repo.md`), dispatch one
-  shepherd for the set, since the siblings share a claim and a merge order,
-  listing them in the order the author's report gave:
-
-  > Take these sibling PRs to merge, in this order, as their shepherd, and
-  > auto-handle any reviewer feedback. [They resolve `<issue URL>`, which is
-  > already claimed under your session id.] Continue each in its worktree:
-  > - `<PR URL>`: branch `<branch>`, worktree `<path>`
-  > - `<PR URL>`: branch `<branch>`, worktree `<path>`
-  > Your draft directory: `<path>`
-
-- **Below it**: tell the author with `SendMessage` to carry on to its watch.
-- **`result=ERROR`**: the id is wrong. Read again with the id the author's
-  dispatch returned, without the transcript's `agent-` prefix.
+  `dnbg-workflow:author-orchestrated`, with its own draft directory and the
+  prompt from `dispatch-prompt.sh shepherd --pr='<PR URL>' --branch='<branch>'
+  --worktree='<path>'`, plus `--issue` per issue the PR resolves. Sibling PRs
+  (`git-workflow`'s `references/multi-repo.md`) share a claim and a merge order,
+  so they get one shepherd: repeat `--pr` and its two flags per sibling, in the
+  order the author's report gave.
+- **`next=CARRY_ON`**: tell the author with `SendMessage` to carry on to its
+  watch.
+- **`result=ERROR`**: the id or the size is wrong. Run it again with the id the
+  author's dispatch returned, without the transcript's `agent-` prefix.
 
 With no live author to measure, as for an out-of-draft PR that step 3 found or
-that a dead agent left, dispatch the shepherd at once with the prompt above
-that fits, the sibling one for a set of siblings. With no author report to
-give their merge order, the sibling that carries the closing keyword merges
-last, which settles a pair; for three or more, ask the operator for the order
-of the rest first.
+that a dead agent left, dispatch the shepherd at once, one for a set of
+siblings. With no author report to give their merge order, the sibling that
+carries the closing keyword merges last, which settles a pair; for three or
+more, ask the operator for the order of the rest first.
 
 Whichever agent arms the first watch takes its `since` by its own rule, so no
 prompt carries one: an author told to carry on by `git-workflow`'s
@@ -397,28 +370,35 @@ per `references/operator-steps.md`, "At the author's stop".
 
 ## Relay the merge handoff
 
-The author ends a turn with its handoff once the review is clean. Read
-`pr-verdict.sh <owner>/<repo> <pr>`. At `verdict=APPROVED at_head=1
-reviewed_after_head=1`, forward the handoff: the verdict and its
-`verdict_sha`, the merge command exactly as the author composed it, on its own
-line in a fenced block, the author's report beneath, and beneath that each
-reviewer handoff on that PR, oldest first, or a line saying none at the
-`verdict_sha` has arrived. Above the forwarded reports, list each `decided` row
-on each issue the PR resolves whose **Basis** is allowlist (g), (h) or (i) (`references/triage.md`),
-one line each with its row URL, so the operator sees the departures you
-settled alone while deciding the merge. Change nothing in any report. End the
-relay on your closing line, per `<skill-dir>/../findings-review/references/report.md`,
-"The closing line", after the last report passed on: **Your move:** merge,
-with the merge command repeated in its fenced block, while the author watches
-for the merge. The line is yours, not part of any report. Forward a reviewer
-handoff that arrives after the relay when it comes, ending on the same line.
-A shepherd for sibling PRs gives one handoff naming them all: read
-`pr-verdict.sh` and forward the reviewer handoffs for each sibling, and relay
-it only when every one reads as above.
-Any other reading, continue the author with it. So does a PR description that still records a run as
-`pending (deferred until after the first clean round)`: that approval is
-conditional, so continue the author to make the run or ask you for it, and
-relay the handoff once the reviewer has re-verdicted on its record.
+The author ends a turn with its handoff once the review is clean. Run this with
+its PR, or every sibling when it covers a set, and every issue they resolve:
+
+```bash
+"<skill-dir>/../../scripts/merge-relay.sh" --pr=<PR URL>… --issue=<issue URL>…
+```
+
+- **`next=RELAY`**: forward the handoff, unless in stacked mode
+  `references/stacked.md` holds it: each PR's verdict and `verdict_sha`, the
+  merge command exactly as the author composed it, on its own line in a
+  fenced block, the author's report beneath, and beneath that each reviewer
+  handoff on those PRs, oldest first, or a line saying none at the
+  `verdict_sha` has arrived. Above the forwarded reports, list each `row` line
+  with its URL, keeping an `unclassified` mark, so the operator sees the
+  departures you settled alone while deciding the merge. Change nothing in any
+  report. End the relay on your closing line, per
+  `<skill-dir>/../findings-review/references/report.md`, "The closing line",
+  after the last report passed on: **Your move:** merge, with the merge command
+  repeated in its fenced block, while the author watches for the merge. The
+  line is yours, not part of any report. Forward a reviewer handoff that
+  arrives after the relay when it comes, ending on the same line.
+- **`next=SEND_BACK`**: continue the author with each `pr` line at `ok=0` and
+  each `deferred` line. A `deferred` line is a run the approval is conditional
+  on: the author makes it or asks you for it, and you run the script again on
+  the handoff that follows the reviewer's re-verdict on its record. When every
+  PR is at `ok=1` and each `deferred` line only quotes the phrase rather than
+  recording a run, relay instead.
+- **`result=ERROR`**: continue the author with the reason; on `bad-args`, fix
+  the call.
 
 Never recompose the command and never hold it for checks: `git-workflow`'s
 `references/merge.md` chose the form for the state the author read, including

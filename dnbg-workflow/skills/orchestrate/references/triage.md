@@ -69,7 +69,7 @@ case at hand rather than merely mentioning it:
   surface as a whole behaves in it; a rule stated for each row or item, or a
   blanket word such as "always" or "every", does not name a state. The row's
   **Answer** names the state and the element removed, with the element it
-  duplicates or the effect that emptied, and **Basis** cites (i).
+  duplicates or the effect that emptied.
 
 Everything else escalates, and these always do: a change of scope, a choice
 between competing values, and anything that contradicts the design other than a
@@ -119,10 +119,13 @@ Below the first line, in this order:
   comment's URL when the decision came from one. A departure reported without
   one is posted as one first (`SKILL.md`, "Wait on subagent reports").
 - **Answer** — the answer, in a sentence or two.
-- **Basis** — the allowlist item it was decided under and the rationale it rests
-  on, quoted or linked; or `operator`, with how they answered (in session, or
-  the comment's URL); or `operator, delegated at <row URL>`, for an answer
-  within a class of question the operator delegated to you.
+- **Basis** — how it opens is fixed, since `merge-relay.sh` reads only that. A
+  row decided under the allowlist opens with `allowlist (<letter>)`, then the
+  rationale it rests on, quoted or linked; when it cites several items and one
+  is (g), (h) or (i), that one comes first. A row recording something the
+  operator decided or volunteered opens with `operator`, then how they answered
+  (in session, or the comment's URL), or `operator, delegated at <row URL>` for
+  an answer within a class of question the operator delegated to you.
 
 A row under (a) names the decision it applies:
 
@@ -168,8 +171,8 @@ call names the parent as both the issue and `--parent`, with
 When the operator says in session something that changes what is to be built,
 without having been asked, post a `decided` row on the issue it changes before
 your turn ends, with **Question** `none, volunteered in session` and **Basis**
-the operator's words, quoted. A later session reads only GitHub, so a change
-kept in the conversation is lost at the next restart.
+`operator`, then their words, quoted. A later session reads only GitHub, so a
+change kept in the conversation is lost at the next restart.
 
 An escalation gets two rows: `proposed` when you ask, and `decided` with the
 operator's answer when it arrives. A restart reads a `proposed` row with nothing
@@ -188,8 +191,7 @@ and its **Basis** is `operator`, in session.
 When the operator asks at the start of the run for an operator check before
 review that the body does not declare, post it as a `decided` row before the
 dispatch, with the recipe as its **Answer** (above), so a restart sees it; the
-dispatch prompt's promote line, its last bracketed one, then has the author
-promote it into the body as its `## Operator check before review` section.
+dispatch's `--promote` flag then has the author promote it into the body as its `## Operator check before review` section.
 
 The author's stop at the check always escalates. Ask with the author's two
 options, proceed or changes needed, and the URL it announced. Each outcome is a
@@ -212,7 +214,7 @@ decision without the log: the section the decision affects, such as the
 
 On the issue whose question the row answers, the author makes that edit, never
 you: the message carrying the answer tells it to, and a row decided before
-dispatch goes in the dispatch prompt instead.
+dispatch goes in as `--promote` instead.
 An `applied`
 row changes nothing in the body, since the decision it applies is already there.
 A round of the operator check before review changes only what its feedback
