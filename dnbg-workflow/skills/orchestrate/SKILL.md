@@ -331,9 +331,8 @@ own Summary.
 - the reports of each `issue-reviewer` you dispatch, a side review above or a
   re-review in `references/design-change.md` — a round, which ends on its own
   wait for your answer, so answer it and arm no watch; its close-out, once the
-  review converged or halted, which you hold for "Stop"; or anything else,
-  such as a `Delegated question:` it posted, which goes to the operator, its
-  answer going back to it with `SendMessage`;
+  review converged or halted, which you hold for "Stop"; or a failure to
+  start, such as no `reviewer-setup`, which goes to the operator;
 - a bookkeeping subagent's reply, under a tracking issue — act on it per
   `references/multi-issue.md`, "The bookkeeping steps";
 - a wait on its own background work — an armed watch, or a background review

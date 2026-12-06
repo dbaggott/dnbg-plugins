@@ -1407,12 +1407,11 @@ tree_agents() {  # -> each agent definition's path
 @test "the line a dispatched filer reports is the line orchestrate acts on" {
   local filing="$ROOT/dnbg-workflow/skills/issue-workflow/references/filing.md"
   local orch="$ROOT/dnbg-workflow/skills/orchestrate/SKILL.md" given matched
-  filed_lines() {  # <file> -> each distinct backticked `Filed, …` line it names
-    joined "$1" | grep -oE '`Filed, [^`]*`' | sort -u
+  filed_lines() {  # stdin -> each distinct backticked `Filed, …` line it names
+    tr '\n' ' ' | tr -s ' ' | grep -oE '`Filed, [^`]*`' | sort -u
   }
-  given=$(filed_lines "$filing")
-  matched=$(sed -n '/^## Wait on subagent reports$/,/^## /p' "$orch" > "$BATS_TEST_TMPDIR/wait.md"
-            filed_lines "$BATS_TEST_TMPDIR/wait.md")
+  given=$(filed_lines < "$filing")
+  matched=$(sed -n '/^## Wait on subagent reports$/,/^## /p' "$orch" | filed_lines)
   [ -n "$given" ] || { echo "filing.md names no 'Filed, …' report line — the extractor broke"; false; }
   [ "$(wc -l <<<"$given")" -eq 1 ] || { echo "filing.md names more than one report line:"; echo "$given"; false; }
   [ "$given" = "$matched" ] || {
