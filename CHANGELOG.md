@@ -10,6 +10,11 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.17 — 2026-12-06
+
+The notification that the next step is yours now comes at the end of the turn, after the session has written its report, instead of before it. Arriving on the notification no longer means waiting while the report is still being written.
+
+
 ## dnbg-workflow 2026.12.16 — 2026-12-06
 
 A session now sends its notification when the next step is yours even when you seem to be at the terminal: the rule says it wins over the notification tool's own advice to hold back. The tool still drops a notification on its own when you're at the terminal, so this adds no noise there.
