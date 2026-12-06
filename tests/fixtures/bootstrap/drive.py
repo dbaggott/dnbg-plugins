@@ -80,7 +80,10 @@ def connect(url, page):
 
 def poll(url):
     for _ in range(100):
-        status = urllib.request.urlopen(f"{url}status", timeout=10).read().decode()
+        try:
+            status = urllib.request.urlopen(f"{url}status", timeout=10).read().decode()
+        except OSError:  # the run timed out and closed its server
+            return
         if json.loads(status)["done"]:
             return
         Path(LOG + ".status").write_text(status)
