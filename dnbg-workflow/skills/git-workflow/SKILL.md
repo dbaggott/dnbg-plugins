@@ -232,10 +232,10 @@ Announce the draft PR with its full URL and the self-review's outcome — what i
 
 Without `AskUserQuestion`, ask per `<skill-dir>/../issue-workflow/references/delegated.md`. A dispatched agent asks only "Send to review" or "Not yet", and skips the rest of this section: its dispatcher starts the reviewer.
 
-In a main session, read two things first, and again when the operator says "ready" later. Pass one `--pr` per sibling PR, in merge order (`references/multi-repo.md`):
+In a main session, read two things first, and again when the operator says "ready" later. Pass one `--pr` per sibling PR, in merge order (`references/multi-repo.md`), and one `--issue` per issue the work resolves:
 
 ```bash
-"<skill-dir>/../../scripts/reviewer-start.sh" --pr=<PR URL>
+"<skill-dir>/../../scripts/reviewer-start.sh" --pr=<PR URL> [--issue=<issue URL>]
 "<skill-dir>/../../scripts/context-size.sh"
 ```
 

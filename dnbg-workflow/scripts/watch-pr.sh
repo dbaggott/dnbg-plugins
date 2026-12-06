@@ -72,7 +72,8 @@
 # does, or IDLE with `act=rearm`, and its re-arm line never carries --now. A run
 # that delivers no round (IDLE, or a red build alone) hands back the head,
 # `since` and verdict it was given, so a post GitHub does not show yet is left
-# for the next watch. A failed or degraded read is retried, READ_TRIES reads in
+# for the next watch. For the same reason a round it does deliver re-arms with
+# `since` at the newest activity it saw, not at `now=`. A failed or degraded read is retried, READ_TRIES reads in
 # all, then ends as that IDLE. It never stops on DIRTY or BLOCKED: those are the
 # next watch's to report, except as the `merge=DIRTY` a burst carries.
 #
@@ -343,10 +344,9 @@ act_for() {  # <result> [window_left]
     CLOSED:author) echo cleanup ;;
     BLOCKED:author) echo report ;;
     # A --now run had no window to run out. A run cut short at the ceiling goes
-    # on, and so does a merge-stage window
-    # whose `merge=` names a cause with a remedy. Any other author IDLE is news:
-    # at the review stage a reviewer that never answered, at the merge stage a
-    # merge that never came.
+    # on, and so does a merge-stage window whose `merge=` names a cause with a
+    # remedy. Any other author IDLE is news: at the review stage a reviewer that
+    # never answered, at the merge stage a merge that never came.
     IDLE:author)
       if [ "$ONCE" = 1 ] || [ -n "${2:-}" ] || { [ "$MERGE_STAGE" = 1 ] && [ -n "$idle_merge" ]; }; then
         echo rearm
@@ -364,7 +364,12 @@ act_for() {  # <result> [window_left]
 report_idle() {
   local held=""
   NOW=$(poll_now_iso)
-  [ "$ONCE" = 1 ] || split_left=$(poll_split_left)
+  if [ "$ONCE" = 0 ]; then
+    split_left=$(poll_split_left)
+  elif [ "$MERGE_STAGE" = 0 ]; then
+    # `merge=` explains a window that ran out, and a block is normal in review.
+    idle_merge=""
+  fi
   report_start
   if [ "$ONCE" = 1 ] || have_burst; then
     watch_rearm "$(rearm_cmd "$ORIG_HEAD" "$ORIG_SINCE" "$ORIG_VERDICT")"
@@ -447,6 +452,13 @@ read_failures() {
     END { printf "%s", out }')
 }
 
+# The time of the latest post this run counted as new, or the `since` it was given.
+newest_activity() {
+  printf '%s' "$J" | jq -r --arg s "$SINCE" --arg slug "$SLUG" '
+    [ $s, ((.reviews[]?, .comments[]?, .inline[]?)
+        | select(.author != $slug and .author != ($slug + "[bot]")) | .at) ] | max'
+}
+
 report_burst() {
   local checks_only=0
   if [ -n "$saw_checks" ] && [ "$saw_ready" = 0 ] && [ "$saw_commits" = 0 ] \
@@ -472,6 +484,8 @@ report_burst() {
   [ -n "$saw_checks" ] && checks_baseline="$saw_checks"
   if [ "$ONCE" = 1 ] && [ "$checks_only" = 1 ]; then
     watch_rearm "$(rearm_cmd "$ORIG_HEAD" "$ORIG_SINCE" "$ORIG_VERDICT")"
+  elif [ "$ONCE" = 1 ]; then
+    watch_rearm "$(rearm_cmd "" "$(newest_activity)")"
   else
     watch_rearm "$(rearm_cmd)"
   fi

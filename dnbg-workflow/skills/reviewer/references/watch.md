@@ -142,8 +142,8 @@ closed, before your watch reports it. If you have already handled that, ignore
 the message. If the watch has already returned, use its result. Otherwise stop
 the watch with the harness's task-stop tool, by its task id, and run the command
 it was armed with again, in the foreground, with the same arguments and `--now`
-added: it reads once, without settling. Branch on its result as above, and spawn
-the `── re-arm ──` line it prints in the background, as any re-arm. An `IDLE`
+added: it reads once, without settling. Handle its result, and its
+`── re-arm ──` line, as if the background watch had returned them. An `IDLE`
 here means GitHub does not show the round yet, and that watch will catch it.
 
 ## End state

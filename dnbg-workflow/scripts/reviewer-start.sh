@@ -3,10 +3,11 @@
 # session: what the "Send to review?" picker needs to know before it is asked,
 # then whether to spawn one and the closing line the turn ends on.
 #
-#   reviewer-start.sh --pr=<PR URL>…
+#   reviewer-start.sh --pr=<PR URL>… [--issue=<URL>]…
 #   reviewer-start.sh --pr=<PR URL>… --starts=agent|operator [--handoff]
 #
-# Several `--pr` are sibling PRs, in merge order. `--starts` is who the operator
+# Several `--pr` are sibling PRs, in merge order. `--issue` is each issue they
+# resolve, whether or not a PR carries its closing keyword. `--starts` is who the operator
 # chose to start the reviewer, and `--handoff` says the PR goes to a fresh
 # session, the shepherd.
 #
@@ -16,8 +17,7 @@
 #   result=ERROR reason=bad-args          # what is wrong is on stderr
 #
 # Without `--starts`, `assigned` is the latest comment by which the reviewer bot
-# took on an issue one of the PRs closes (`reviewer`'s issue mode), so a
-# reviewer may already be waiting for the PR. `unknown` means a read failed. It
+# took on one of the issues (`reviewer`'s issue mode), so a reviewer may already be waiting for the PR. `unknown` means a read failed. It
 # is `none` when the reviewer is not `ready`, since no bot can have posted.
 #
 # With `--starts`, every line after the first is the closing line, to print as
@@ -30,13 +30,17 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 bad_args() { echo "result=ERROR reason=bad-args"; echo "reviewer-start.sh: $1" >&2; exit 0; }
 
-PRS=(); STARTS=""; HANDOFF=0
+PRS=(); ISSUES=(); STARTS=""; HANDOFF=0
 for arg in "$@"; do
   case "$arg" in
     --pr=*)
       [[ "${arg#*=}" =~ ^https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[1-9][0-9]*$ ]] \
         || bad_args "--pr needs a GitHub PR URL: $arg"
       PRS+=("${arg#*=}") ;;
+    --issue=*)
+      [[ "${arg#*=}" =~ ^https://github\.com/[^/[:space:]]+/[^/[:space:]]+/issues/[1-9][0-9]*$ ]] \
+        || bad_args "--issue needs a GitHub issue URL: $arg"
+      ISSUES+=("${arg#*=}") ;;
     --starts=agent|--starts=operator) STARTS="${arg#*=}" ;;
     --handoff) HANDOFF=1 ;;
     *) bad_args "unknown argument: $arg" ;;
@@ -60,22 +64,17 @@ esac
 
 # Prints the comment's URL, or nothing; fails when a read does.
 assignment() {
-  local slug="${LINE#result=OK login=}" pr issues="" issue found latest=""
+  local slug="${LINE#result=OK login=}" issue found all=""
   slug="${slug%% *}"
-  for pr in "${PRS[@]}"; do
-    issues="$issues$(gh pr view "$pr" --json closingIssuesReferences \
-      --jq '.closingIssuesReferences[].url' 2>/dev/null)"$'\n' || return 1
-  done
-  while IFS= read -r issue; do
-    [ -n "$issue" ] || continue
+  for issue in ${ISSUES[@]+"${ISSUES[@]}"}; do
     found=$(gh api --paginate "repos/$(repo_of "$issue")/issues/${issue##*/}/comments?per_page=100" 2>/dev/null \
-      | jq -rs --arg bot "${slug}[bot]" '[ .[][]
+      | jq -r --arg bot "${slug}[bot]" '.[]
           | select(.user.login == $bot)
-          | select(.body | startswith("Claude Code is acting as reviewer on this issue.")) ]
-        | last | .html_url // empty') || return 1
-    latest="${found:-$latest}"
-  done < <(sort -u <<<"$issues")
-  printf '%s' "$latest"
+          | select(.body | startswith("Claude Code is acting as reviewer on this issue."))
+          | "\(.created_at) \(.html_url)"') || return 1
+    all="$all$found"$'\n'
+  done
+  printf '%s' "$all" | sort | tail -1 | cut -d' ' -f2
 }
 
 if [ -z "$STARTS" ]; then

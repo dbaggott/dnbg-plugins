@@ -73,8 +73,8 @@ to 3, on a PR that is already out of draft: `since` is its last commit's
 Read `references/watch-results.md` on the watch's
 first return, as that file says.
 
-**Your prompt alone decides whether you start a reviewer**, never
-`auto_start_pr_reviewer`:
+**Your prompt alone decides whether you start a reviewer now**, never
+`auto_start_pr_reviewer`. The operator can still ask you for one later.
 
 - **With "and start its reviewer"**, first look for a reviewer of that PR still
   running in your session, where the harness lists agents, and stop it: one

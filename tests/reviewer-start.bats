@@ -12,14 +12,13 @@ ASSIGNED="Claude Code is acting as reviewer on this issue."
 setup() {
   local v; for v in $(compgen -v DNBG_); do unset "$v"; done
   export XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/xdg"
-  export COMMENTS="$BATS_TEST_TMPDIR/comments" CLOSES="$BATS_TEST_TMPDIR/closes"
-  echo '[]' > "$COMMENTS"; echo https://github.com/acme/a/issues/7 > "$CLOSES"
+  export COMMENTS="$BATS_TEST_TMPDIR/comments"
+  echo '[]' > "$COMMENTS"
   STUB="$BATS_TEST_TMPDIR/bin"; mkdir -p "$STUB"
   cat > "$STUB/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
-  "pr view https://github.com/acme/a/pull/1 "*) cat "$CLOSES" ;;
-  "pr view "*) ;;
+  *"repos/acme/a/issues/10/comments"*) cat "$COMMENTS.10" ;;
   *"repos/acme/a/issues/7/comments"*) cat "$COMMENTS" ;;
   *) exit 1 ;;
 esac
@@ -36,9 +35,10 @@ state() {  # <ready|not-configured|error>
 }
 comment() {  # <id> <login> <body>
   jq -nc --arg i "$1" --arg l "$2" --arg b "$3" \
-    '{user: {login: $l}, body: $b, html_url: "https://github.com/acme/a/issues/7#issuecomment-\($i)"}'
+    '{user: {login: $l}, body: $b, created_at: "2026-01-0\($i)T00:00:00Z", html_url: "https://github.com/acme/a/issues/7#issuecomment-\($i)"}'
 }
-assigned_is() { run "$START" --pr=$B --pr=$A; [ "$output" = "result=OK reviewer=ready assigned=$1" ] || { echo "$output"; false; }; }
+I=https://github.com/acme/a/issues
+assigned_is() { run "$START" --pr=$B --pr=$A --issue=$I/7 $TEN; [ "$output" = "result=OK reviewer=ready assigned=$1" ] || { echo "$output"; false; }; }
 
 @test "the read before the picker says each reviewer state" {
   local s
@@ -49,25 +49,28 @@ assigned_is() { run "$START" --pr=$B --pr=$A; [ "$output" = "result=OK reviewer=
   done
 }
 
-@test "the latest assignment comment the reviewer bot posted on the closed issue is named" {
+@test "the latest assignment comment the reviewer bot posted on any of the issues is named" {
   state ready
   # Two pages, as --paginate prints them.
   { jq -sc . <(comment 1 'rev-bot[bot]' "$ASSIGNED"); jq -sc . <(comment 2 'rev-bot[bot]' "$ASSIGNED"; comment 3 'rev-bot[bot]' "Other."); } > "$COMMENTS"
   assigned_is 'https://github.com/acme/a/issues/7#issuecomment-2'
+  jq -sc . <(comment 1 'rev-bot[bot]' "$ASSIGNED") > "$COMMENTS.10"
+  TEN="--issue=$I/10" assigned_is 'https://github.com/acme/a/issues/7#issuecomment-2'
+  jq -sc . <(comment 4 'rev-bot[bot]' "$ASSIGNED") > "$COMMENTS.10"
+  TEN="--issue=$I/10" assigned_is 'https://github.com/acme/a/issues/7#issuecomment-4'
 }
 
-@test "someone else's copy of the assignment comment, or a PR closing no issue, is none" {
+@test "someone else's copy of the assignment comment, or no issue given, is none" {
   state ready
   jq -sc . <(comment 1 someone "$ASSIGNED"; comment 2 'rev-bot[bot]' "Quoting: $ASSIGNED") > "$COMMENTS"
   assigned_is none
-  jq -sc . <(comment 1 'rev-bot[bot]' "$ASSIGNED") > "$COMMENTS"; : > "$CLOSES"
-  assigned_is none
+  jq -sc . <(comment 1 'rev-bot[bot]' "$ASSIGNED") > "$COMMENTS"
+  run "$START" --pr=$A
+  [ "$output" = "result=OK reviewer=ready assigned=none" ]
 }
 
 @test "an assignment read that fails is unknown" {
   state ready; rm "$COMMENTS"
-  assigned_is unknown
-  echo '[]' > "$COMMENTS"; rm "$CLOSES"
   assigned_is unknown
 }
 
@@ -117,7 +120,7 @@ assigned_is() { run "$START" --pr=$B --pr=$A; [ "$output" = "result=OK reviewer=
 
 @test "a missing PR, a URL that is no PR, a bad --starts and a lone --handoff are refused" {
   local args
-  for args in "" "--pr=https://github.com/acme/a/issues/1" "--pr=$A --starts=me" "--pr=$A --handoff" "--pr=$A x"; do
+  for args in "" "--pr=https://github.com/acme/a/issues/1" "--pr=$A --starts=me" "--pr=$A --handoff" "--pr=$A --issue=$A" "--pr=$A x"; do
     # shellcheck disable=SC2086  # Each case is a list of arguments.
     run "$START" $args
     [ "$status" -eq 0 ]

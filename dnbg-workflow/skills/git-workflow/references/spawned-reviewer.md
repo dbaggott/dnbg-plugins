@@ -51,9 +51,11 @@ returned, use its result. Otherwise:
 1. Stop the watch with the harness's task-stop tool, by its task id.
 2. Run the command that watch was armed with again, in the foreground, with the
    same arguments and `--now` added. It reads once, without settling.
-3. Branch on its result per `references/watch-results.md`, and spawn the
-   `── re-arm ──` line it prints in the background, as any re-arm. An `IDLE`
-   here means GitHub does not show the review yet, and that watch will catch it.
+3. Handle its result per `references/watch-results.md`, as if the background
+   watch had returned it: that path says when its `── re-arm ──` line is
+   spawned, and a clean review edits the line for the merge wait. An `IDLE` here
+   means GitHub does not show the review yet, and the re-armed watch will catch
+   it.
 
 ## When the round is ready for it
 
@@ -78,7 +80,8 @@ finding goes in its thread.
 - **Its close-out**: your final report waits for it, and the post-merge cleanup
   does not. After the cleanup, or on a close without a merge, if it has not
   arrived, send `<PR URL> is closed.`, and end the turn saying you are waiting
-  for it.
+  for it. When it can't be reached, or ends that turn without a close-out, start
+  no replacement: give the final report without it, and say so.
 - **Anything else**: one short line, and no tool call.
 
 ## Your review watch came back `IDLE`

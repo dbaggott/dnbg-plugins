@@ -2078,7 +2078,9 @@ new_comment() { echo '[{"createdAt":"2026-02-01T00:00:00Z","author":{"login":"ot
     # that nothing settled.
     [ "$(cat "$CLOCK")" -lt 500 ]
     rearm_is_plain
-    [[ "$REARM" != *"$NOW_SINCE"* ]]
+    # The newest post it saw, not the clock: an older read may not show the
+    # post the caller was told of.
+    [[ "$REARM" == *" o/r 1 $(sha40 0) 2026-02-01T00:00:00Z bot "* ]] || { echo "$REARM"; false; }
   done
 }
 
@@ -2086,7 +2088,7 @@ new_comment() { echo '[{"createdAt":"2026-02-01T00:00:00Z","author":{"login":"ot
   echo 1 > "$HEADCOUNT"
   now_run reviewer
   [[ "${lines[-1]}" == "result=COMMITS new_head=$(sha40 1) "* ]]
-  [[ "$REARM" == *" o/r 1 $(sha40 1) "* ]]
+  [[ "$REARM" == *" o/r 1 $(sha40 1) $NOW_SINCE bot "* ]] || { echo "$REARM"; false; }
   echo 0 > "$HEADCOUNT"; reviews APPROVED "$(sha40 0)" other > "$REVIEWS"
   now_run author
   [[ "${lines[-1]}" == *"verdict_sha=$(sha40 0) verdict=APPROVED"* ]]
@@ -2133,6 +2135,16 @@ new_comment() { echo '[{"createdAt":"2026-02-01T00:00:00Z","author":{"login":"ot
   new_comment
   now_run author
   [[ "${lines[-1]}" == result=ACTIVITY*merge=DIRTY* ]]
+}
+
+@test "--now names a block on its IDLE only at the merge stage" {
+  echo -n BLOCKED > "$MERGESTATE"
+  echo APPROVED > "$REVIEWDECISION"
+  echo '[{"name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]' > "$ROLLUP"
+  now_run author
+  [[ "${lines[-1]}" == "result=IDLE since="* ]]
+  now_run author --merge-stage
+  [[ "${lines[-1]}" == "result=IDLE merge=blocked since="* ]]
 }
 
 @test "--now on a merged PR reports CLOSED" {
