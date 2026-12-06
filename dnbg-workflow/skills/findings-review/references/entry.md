@@ -34,15 +34,30 @@ way, is not a finding. It goes in a retrospective, when the run asks for one.
 
 Who writes an entry:
 
-- **An item you already wrote an entry for**, in an earlier report on the same
-  PR, is not written again. Name the existing path.
+- **Every role looks for an existing entry first.** Before writing one for an
+  item, list the PR's entries, where `<dir>` is the directory "Where it goes"
+  names and `<n>` the PR number:
+
+  ```bash
+  find "<dir>" -name '*Z-<n>-*.md' 2>/dev/null
+  ```
+
+  No output means there is none. Confirm the PR on each candidate's `source:`
+  field, since in an entry from a report with no single PR, `<n>` is an issue
+  number. When one covers the same item, name its path instead of writing
+  another, whoever wrote it: an author before ready, a reviewer, or the earlier
+  session of a restarted run. The exception is a finding the author declined
+  and the reviewer still holds: each of the two writes its own, since each
+  carries its own side's reasoning.
 - **The reviewer** writes one for each item its report lists under Actionable
   (`<skill-dir>/../reviewer/references/watch.md`, "Report the review"), so a
   Fix before merge item gets one only at a close-out where it was still held.
 - **The author** writes one at its merge handoff for each item the reviewer
   labelled Not this PR, and for every finding it declined, as
   `<skill-dir>/../git-workflow/references/merge.md`'s "The report that goes
-  with the command" has it.
+  with the command" has it. For a Not this PR item the lookup usually finds the
+  reviewer's entry, so name that. The reviewer may write its entries after
+  posting its approval, so the lookup can miss them; then write your own.
 - **An Author's call item** gets an entry from neither role, and nor does a
   Not this PR item that names the open issue covering it: name the issue's URL
   in place of a path.
@@ -50,10 +65,11 @@ Who writes an entry:
   item the reviewer lists without a path is usually one the author's handoff
   lists with one: use that path.
 
-Apart from the operator-ordered decline above and an issue-covered Not this PR
-item, which get none, a Not this PR item, or a finding the author declined and
-the reviewer still holds, therefore gets an entry from each: that is the expected pair, which the sweep merges as
-one item, as it does any other duplicate.
+Two entries for one item, one from each role, are therefore expected in two
+cases: a finding the author declined and the reviewer still holds, and a Not
+this PR item whose reviewer entry the author's lookup did not find, because the
+reviewer had not written it yet or wrote it on another machine.
+The sweep merges each pair as one item, as it does any other duplicate.
 
 ## Where it goes
 
