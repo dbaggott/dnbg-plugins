@@ -10,6 +10,17 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.18 — 2026-12-06
+
+`orchestrate` no longer stops to ask you about a degenerate case the issue never
+considered: when following the issue literally would leave an option, prompt or
+output that does nothing or duplicates another one, in a state the issue does
+not name, the orchestrator lets the author drop it and records the decision on
+the issue. The merge handoff lists it with the other departures
+settled without you. Anything that removes a choice that still does something
+still comes to you.
+
+
 ## dnbg-workflow 2026.12.17 — 2026-12-06
 
 The notification that the next step is yours now comes at the end of the turn, after the session has written its report, instead of before it. Arriving on the notification no longer means waiting while the report is still being written.
