@@ -10,6 +10,14 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.19 — 2026-12-06
+
+`orchestrate` now tells the shepherd that takes over a ready PR to handle
+reviewer feedback on its own, as the author was already told. A shepherd now
+works through every review round with findings without stopping to ask,
+including findings attached to an approval.
+
+
 ## dnbg-workflow 2026.12.18 — 2026-12-06
 
 `orchestrate` no longer stops to ask you about a degenerate case the issue never
