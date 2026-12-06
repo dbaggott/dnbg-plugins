@@ -129,7 +129,7 @@ Hooks, all in `dnbg-workflow`:
 | `check-retrospectives.sh` | blocks `write-retrospective.sh` while the `retrospectives` option is off |
 | `check-picker-notify.sh` | blocks a picker that no `PushNotification` call precedes, once per picker |
 
-These hooks make no network calls, write no files and hold no credentials. They fail open: if a tool they need is missing, they stop protecting rather than stop you.
+These hooks make no network calls and hold no credentials. `check-picker-notify.sh` keeps one small marker file per session; the others write no files. They fail open: if a tool they need is missing, they stop protecting rather than stop you.
 
 ## Documentation
 

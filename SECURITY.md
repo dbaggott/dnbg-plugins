@@ -47,17 +47,18 @@ once the marketplace is trusted:
 | `check-worktree.sh` | before every `Edit`/`Write`/`NotebookEdit` | Reads the target path and the repo's `origin`; **blocks** edits to tracked files in the main checkout of a covered repo. |
 | `check-issue-create.sh` | before every `Bash` | Reads the command string; **blocks** `gh issue create` against a covered repo unless the `issue-workflow` skill is loaded. |
 | `check-retrospectives.sh` | before every `Bash` | Reads the command string; **blocks** `write-retrospective.sh` while the `retrospectives` option is off. |
-| `check-picker-notify.sh` | before every `AskUserQuestion` | Reads the session transcript; **blocks** a main session's picker that no `PushNotification` call precedes. |
+| `check-picker-notify.sh` | before every `PushNotification`, before and after every `AskUserQuestion` | Keeps a marker file saying whether a notification was called; **blocks** a main session's picker that no `PushNotification` call precedes. |
 
-The `PreToolUse` hooks see the tool payload for **every** call of those
+The `PreToolUse` and `PostToolUse` hooks see the tool payload for **every** call of those
 types, including in repos this project has nothing to do with.
 `check-worktree.sh` takes a file path out of it; `check-issue-create.sh` and
 `check-retrospectives.sh` take the command string; `check-picker-notify.sh`
-takes only the tool name, `agent_id` and `transcript_path`. None logs, stores, or
-forwards what it sees.
+takes only the event name, the tool name, `agent_id`, `session_id` and
+`prompt_id`. The payload it gets after a picker also carries your answers, which
+it does not read. None logs or forwards what it sees, and the only thing any of
+them stores is the marker file described below.
 
-**`check-issue-create.sh` and `check-picker-notify.sh` also read your session
-transcript**, which is the most sensitive thing any of these hooks touches and so
+**`check-issue-create.sh` also reads your session transcript**, which is the most sensitive thing any of these hooks touches and so
 the one most worth stating outright. It happens only *after* a command has already matched `gh issue
 create` against a covered repo: the hook takes `transcript_path` from the
 payload and greps that file for a single pattern, to find out whether the
@@ -67,18 +68,17 @@ the payload's `agent_id` (still a single `grep -qE` for the
 skill's name, and nothing else reads the file). What it learns is one yes/no. The transcript
 is not parsed further, and nothing from it is kept, written, or sent.
 
-`check-picker-notify.sh` reads the transcript on every `AskUserQuestion` call
-in a main session, never a subagent's. It parses the last entries with `jq`,
-reading further back, as far as the whole file, until it finds the operator's
-last prompt or a picker. Of each entry it reads the kind, whether it is marked
-`isMeta`, whether it holds text, the names and ids of tool calls, and whether a
-tool result is an error or carries this hook's own block message. What it learns
-is whether a `PushNotification` call came since that prompt or the last picker.
-Nothing from the file is kept, written, or sent.
+**`check-picker-notify.sh` writes a marker file**, one per main session, at
+`picker-notify/<session_id>` in the plugin's data directory
+(`CLAUDE_PLUGIN_DATA`). It holds one line, the `prompt_id` of the turn in which a
+`PushNotification` call was made or a picker was blocked, and is deleted when a
+picker is answered. Writing a marker also deletes any more than about three days
+old.
 
-**The hooks make no network calls, write no files, and hold no credentials.**
-Every binary they invoke is local text-processing or `git` — `jq`, `grep`,
-`sed`, `tr` and `awk` among them — and none of it reaches the network.
+**The hooks make no network calls, hold no credentials, and write no files but
+that marker.**
+Every binary they invoke is local text-processing, a basic file command or
+`git` — `jq`, `grep`, `sed`, `tr`, `awk` and `find` among them — and none of it reaches the network.
 Nothing in this project updates itself — what you installed is what runs until
 you update deliberately, so reviewing
 [`dnbg-workflow/hooks/`](dnbg-workflow/hooks/), with the

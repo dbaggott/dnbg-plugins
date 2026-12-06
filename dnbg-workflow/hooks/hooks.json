@@ -64,6 +64,18 @@
         ]
       },
       {
+        "matcher": "PushNotification|AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/check-picker-notify.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
         "matcher": "AskUserQuestion",
         "hooks": [
           {
