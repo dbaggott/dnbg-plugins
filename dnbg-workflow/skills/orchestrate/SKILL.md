@@ -232,12 +232,27 @@ with the agent id its dispatch returned:
   > continue there.
   > Your draft directory: `<path>`
 
+  For sibling PRs (`git-workflow`'s `references/multi-repo.md`), dispatch one
+  shepherd for the set, since the siblings share a claim and a merge order,
+  listing them in the order the author's report gave:
+
+  > Take these sibling PRs to merge, in this order, as their shepherd, and
+  > auto-handle any reviewer feedback. [They resolve `<issue URL>`, which is
+  > already claimed under your session id.] Continue each in its worktree:
+  > - `<PR URL>`: branch `<branch>`, worktree `<path>`
+  > - `<PR URL>`: branch `<branch>`, worktree `<path>`
+  > Your draft directory: `<path>`
+
 - **Below it**: tell the author with `SendMessage` to carry on to its watch.
 - **`result=ERROR`**: the id is wrong. Read again with the id the author's
   dispatch returned, without the transcript's `agent-` prefix.
 
 With no live author to measure, as for an out-of-draft PR that step 3 found or
-that a dead agent left, dispatch the shepherd at once with the prompt above.
+that a dead agent left, dispatch the shepherd at once with the prompt above
+that fits, the sibling one for a set of siblings. With no author report to
+give their merge order, the sibling that carries the closing keyword merges
+last, which settles a pair; for three or more, ask the operator for the order
+of the rest first.
 
 Whichever agent arms the first watch takes its `since` by its own rule, so no
 prompt carries one: an author told to carry on by `git-workflow`'s
@@ -379,6 +394,9 @@ relay on your closing line, per `<skill-dir>/../findings-review/references/repor
 with the merge command repeated in its fenced block, while the author watches
 for the merge. The line is yours, not part of any report. Forward a reviewer
 handoff that arrives after the relay when it comes, ending on the same line.
+A shepherd for sibling PRs gives one handoff naming them all: read
+`pr-verdict.sh` and forward the reviewer handoffs for each sibling, and relay
+it only when every one reads as above.
 Any other reading, continue the author with it. So does a PR description that still records a run as
 `pending (deferred until after the first clean round)`: that approval is
 conditional, so continue the author to make the run or ask you for it, and

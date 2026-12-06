@@ -64,6 +64,12 @@ HEAD=$(gh pr view <num> --repo <repo> --json headRefOid --jq .headRefOid)
    first review.", with "Then run `/clear` here, and paste the prompt below.",
    followed by `take <PR URL> to merge` in a fenced block.
 
+   **For sibling PRs** (`references/multi-repo.md`), the line gives one
+   `review <PR URL>` per sibling, and the handoff form's fenced block holds one
+   `take <PR URL> to merge` line per sibling, in merge order: a PR that another
+   sibling depends on comes first. You know the dependencies and the shepherd
+   does not, so it merges in the order you give.
+
 **Re-arm from the line the watch prints, not from the clock.** Every result you
 re-arm from is preceded by a `── re-arm ──` line carrying the next invocation
 with `since` set to that run's own `now`. Reading the clock instead skips
