@@ -324,8 +324,8 @@ own Summary.
   now", spawn the reviewer as that file says and answer its rounds as the
   bodies' writer, per `issue-workflow`'s `references/spec-review-rounds.md`,
   making its body edits and response comments under "Write as the
-  orchestrator", except its "Where it ends": your close-out is the one at
-  Stop, and the next-stage prompt it gives goes under Actionable there. This
+  orchestrator", except two parts of its "Where it ends": your close-out is
+  the one at Stop, and the next-stage prompt goes under Actionable there. This
   side review runs alongside the run's work, which waits on none of it. On
   "Not now", the prompts go under Actionable at Stop;
 - the reports of each `issue-reviewer` you dispatch, a side review above or a

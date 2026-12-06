@@ -99,8 +99,8 @@ child that closes without a merged PR: tell the operator.
 ## Waiting
 
 `SKILL.md`'s "Wait on subagent reports", across every agent in flight, the
-`issue-reviewer` agents and bookkeeping subagents (below) you dispatch
-included. A spec or set review verdict on a
+`issue-reviewer` agents of `references/design-change.md` section 4 and the
+bookkeeping subagents (below) included. A spec or set review verdict on a
 child is that agent's report: run the loop, and handle a `CHANGES REQUESTED`
 from a re-review in `references/design-change.md`. The project review's
 rounds arrive on the closeout issue, per `references/closeout.md`.
