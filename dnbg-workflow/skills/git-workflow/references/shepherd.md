@@ -130,6 +130,9 @@ it there with `git merge --ff-only origin/<branch>`; when that refuses, the
 branch holds commits the PR lacks, which are not yours to drop, so ask the
 operator, or post a `Delegated question:` when you were dispatched.
 
+Before every push you make, a stacked PR's rebase included, run the fast checks
+per `references/local-checks.md`. Start no background suite.
+
 ## 4. After the merge
 
 `references/post-merge.md`. Your close-out's retrospective covers ready to
