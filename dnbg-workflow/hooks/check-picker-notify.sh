@@ -7,8 +7,8 @@
 # written under. A notification's PreToolUse writes it, a picker's PreToolUse
 # allows only when it holds the current `prompt_id`, and an answered picker's
 # PostToolUse deletes it, so one notification covers one picker. PostToolUse
-# fires only on success, so a picker that never reached the operator leaves the
-# notification standing.
+# fires only on success, so a picker that failed, or that the operator declined,
+# leaves the notification standing.
 #
 # A block writes the marker too, so the re-issued picker passes: a harness
 # without `PushNotification` is blocked once per picker.
@@ -27,7 +27,7 @@ set -e
 
 # `hook_event_name` is last because `$(…)` drops trailing empty lines, and it is
 # the one field always present. `prompt_id` may be absent, which then compares
-# as an empty string on both sides.
+# as an empty string on both sides, so a notification counts across prompts.
 FIELDS=$(jq -r '.agent_id // "", .session_id // "", .prompt_id // "", .tool_name // "", .hook_event_name // ""')
 { read -r AGENT_ID; read -r SESSION_ID; read -r PROMPT_ID; read -r TOOL; read -r EVENT; } <<<"$FIELDS"
 

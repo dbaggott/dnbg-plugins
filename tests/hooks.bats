@@ -597,7 +597,7 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
   blocked
 }
 
-@test "picker: one that never reached the operator leaves the notification standing" {
+@test "picker: one with no PostToolUse leaves the notification standing" {
   notify
   ask
   allowed
