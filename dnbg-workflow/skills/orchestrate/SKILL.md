@@ -226,9 +226,10 @@ with the agent id its dispatch returned:
   ready, and end, then dispatch the shepherd as
   `dnbg-workflow:author-orchestrated`, with its own draft directory:
 
-  > Take `<PR URL>` to merge, as its shepherd. [It resolves `<issue URL>`,
-  > which is already claimed under your session id.] Its branch is
-  > `<branch>`, and its worktree is at `<path>`; continue there.
+  > Take `<PR URL>` to merge, as its shepherd, and auto-handle any reviewer
+  > feedback. [It resolves `<issue URL>`, which is already claimed under your
+  > session id.] Its branch is `<branch>`, and its worktree is at `<path>`;
+  > continue there.
   > Your draft directory: `<path>`
 
 - **Below it**: tell the author with `SendMessage` to carry on to its watch.
@@ -238,13 +239,17 @@ with the agent id its dispatch returned:
 With no live author to measure, as for an out-of-draft PR that step 3 found or
 that a dead agent left, dispatch the shepherd at once with the prompt above.
 
-Whichever agent arms the first watch takes its `since` from before the pause,
-so nothing the reviewer posts meanwhile is lost. From the shepherd's dispatch on, every event below
-and in this skill's references that is the author's after ready (its merge
-handoff, its reminder that the PR is still open, its final report, its PR
-closing unmerged, its questions, the safety net, a `SendMessage` about the
-PR's base) is the shepherd's, and its close-out is collected beside the
-author's.
+Whichever agent arms the first watch takes its `since` by its own rule, so no
+prompt carries one: an author told to carry on keeps the time it noted before
+`gh pr ready` (`git-workflow`'s `references/review-rounds.md`, "Watching for
+the first review", step 1), and a shepherd takes the PR's last commit
+(`git-workflow`'s `references/shepherd.md`, step 1). Both precede the pause, so
+nothing the reviewer posts meanwhile is lost. From the shepherd's dispatch on,
+every event below and in this skill's references that is the author's after
+ready (its merge handoff, its reminder that the PR is still open, its final
+report, its PR closing unmerged, its questions, the safety net, a `SendMessage`
+about the PR's base) is the shepherd's, and its close-out is collected beside
+the author's.
 
 ## Wait on subagent reports
 
