@@ -10,6 +10,15 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.21 — 2026-12-06
+
+A shepherd can now take a set of sibling multi-repo PRs to merge together. It
+claims the shared issue once, runs one watch per PR in one draft directory, and
+gives a single merge handoff listing the siblings in the merge order the
+implementer gave. The handoff at ready, the dispatched author's report and
+`orchestrate`'s shepherd prompt now name every sibling in that order.
+
+
 ## dnbg-workflow 2026.12.20 — 2026-12-06
 
 Agents now look for a findings entry already written on the PR before writing one, and name its path instead. A shepherd no longer duplicates the author's entries, and an author no longer writes its own entry for a Not this PR item the reviewer already recorded. A finding the author declined and the reviewer still holds keeps an entry from each, as before.
