@@ -19,12 +19,17 @@ install it. Sort the checks by cost:
 
 Run them once the self-review's fixes are committed, and before every push
 after that. The push waits for them, or the "Send to review?" question does when
-there is nothing left to push. Fix what they find first, except a failure the
-base branch has too, which goes under Actionable in your next report.
+there is nothing left to push. Fix what they find first. If the slower suite is
+still going and shares a port, database or build directory with them, stop it.
 
 A push made before the self-review publishes unfinished work and needs none:
 an orchestrated author's push after each commit, or the push for an operator
-check.
+check. From the commit of the self-review's fixes on, an orchestrated author's
+pushes wait for the fast checks too.
+
+A failure the base branch has too, in these or in the slower suite, is not
+yours to fix in this PR and holds nothing up: name it under Actionable in your
+next report.
 
 ## The slower suite
 
@@ -40,6 +45,9 @@ nothing it covers. The push, the draft PR, the "Send to review?" question and
   under Actionable in your next report.
 - **It passes**: do nothing. CI is still the merge gate, so don't report a local
   pass as CI being green.
+- **It ends while a `Delegated question:` of yours is unanswered**: deal with
+  the result as above, then end your turn on the same question and its comment
+  URL again, so your dispatcher reads the turn as still waiting on it.
 - **It is still going when you need to edit the worktree**: stop it, since its
   result would no longer belong to a commit, and don't start it again. The fast
   checks and CI cover the fixes.

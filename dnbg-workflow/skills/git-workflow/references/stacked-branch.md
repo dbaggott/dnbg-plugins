@@ -74,10 +74,13 @@ the ordinary case: surface and ask.
      approval with HEAD unmoved, comment on the PR asking the reviewer to
      re-verdict the unchanged head, and arm the review watch.
    - Anything else is the ordinary case above: surface and ask.
-3. Rebase and push:
+3. Rebase, run the fast checks (`references/local-checks.md`), then push:
 
    ```bash
    git -C <worktree-path> rebase --onto origin/<base> <recorded base head>
+   ```
+
+   ```bash
    git -C <worktree-path> push --force-with-lease
    ```
 
