@@ -36,7 +36,7 @@ and nothing else; none runs any shell, which is why the first and last of them
 describe themselves as "No hooks, no forge."
 
 Installing `dnbg-workflow` means **it runs shell on your machine without asking
-each time** — that is what a Claude Code hook is. Five hooks fire automatically
+each time** — that is what a Claude Code hook is. These hooks fire automatically
 once the marketplace is trusted:
 
 | Hook | Fires | What it does |
@@ -47,16 +47,18 @@ once the marketplace is trusted:
 | `check-worktree.sh` | before every `Edit`/`Write`/`NotebookEdit` | Reads the target path and the repo's `origin`; **blocks** edits to tracked files in the main checkout of a covered repo. |
 | `check-issue-create.sh` | before every `Bash` | Reads the command string; **blocks** `gh issue create` against a covered repo unless the `issue-workflow` skill is loaded. |
 | `check-retrospectives.sh` | before every `Bash` | Reads the command string; **blocks** `write-retrospective.sh` while the `retrospectives` option is off. |
+| `check-picker-notify.sh` | before every `AskUserQuestion` | Reads the session transcript; **blocks** a main session's picker that no `PushNotification` call precedes. |
 
 The `PreToolUse` hooks see the tool payload for **every** call of those
 types, including in repos this project has nothing to do with.
 `check-worktree.sh` takes a file path out of it; `check-issue-create.sh` and
-`check-retrospectives.sh` take the command string. None logs, stores, or
+`check-retrospectives.sh` take the command string; `check-picker-notify.sh`
+takes only the tool name, `agent_id` and `transcript_path`. None logs, stores, or
 forwards what it sees.
 
-**`check-issue-create.sh` also reads your session transcript**, which is the
-most sensitive thing any of these hooks touches and so the one most worth stating
-outright. It happens only *after* a command has already matched `gh issue
+**`check-issue-create.sh` and `check-picker-notify.sh` also read your session
+transcript**, which is the most sensitive thing any of these hooks touches and so
+the one most worth stating outright. It happens only *after* a command has already matched `gh issue
 create` against a covered repo: the hook takes `transcript_path` from the
 payload and greps that file for a single pattern, to find out whether the
 `issue-workflow` skill was loaded this session. When a subagent runs the command,
@@ -64,6 +66,15 @@ the hook reads that subagent's own transcript instead, which it locates from
 the payload's `agent_id` (still a single `grep -qE` for the
 skill's name, and nothing else reads the file). What it learns is one yes/no. The transcript
 is not parsed further, and nothing from it is kept, written, or sent.
+
+`check-picker-notify.sh` reads the transcript on every `AskUserQuestion` call
+in a main session, never a subagent's. It parses the last entries with `jq`,
+reading further back, as far as the whole file, until it finds the operator's
+last prompt or a picker. Of each entry it reads the kind, whether it is marked
+`isMeta`, whether it holds text, the names and ids of tool calls, and whether a
+tool result is an error or carries this hook's own block message. What it learns
+is whether a `PushNotification` call came since that prompt or the last picker.
+Nothing from the file is kept, written, or sent.
 
 **The hooks make no network calls, write no files, and hold no credentials.**
 Every binary they invoke is local text-processing or `git` — `jq`, `grep`,
@@ -113,11 +124,11 @@ and environment only, never the working directory.
 
 ### The enforcement hooks are not a security boundary
 
-`check-worktree.sh`, `check-issue-create.sh` and `check-retrospectives.sh`
-block things, so it is easy to read them as a control. They are not, and
+`check-worktree.sh`, `check-issue-create.sh`, `check-retrospectives.sh` and
+`check-picker-notify.sh` block things, so it is easy to read them as a control. They are not, and
 treating them as one is the mistake this section exists to prevent:
 
-- **They fail open.** Without `jq` (all three) or `git` (`check-worktree.sh`) they
+- **They fail open.** Without `jq` (all four) or `git` (`check-worktree.sh`) they
   cannot parse or resolve, and the action proceeds either way — by two different
   routes. A missing `jq` kills the hook under `set -e`, and Claude Code classes a
   hook exiting non-zero and non-2 as a non-blocking error. A missing `git` is an
