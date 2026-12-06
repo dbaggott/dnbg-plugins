@@ -10,6 +10,16 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.23 — 2026-12-06
+
+An issue filed by an agent that `orchestrate` dispatched now gets the spec-review
+offer you get for an issue filed in your own session ("Spec-review it now?", or
+straight to the review with `auto_run_spec_reviews` on). Before, its review was
+skipped and the `review <URL> as a spec` prompt sat unseen in the agent's report.
+The orchestrator answers the review's rounds alongside the run and collects its
+result at the end.
+
+
 ## dnbg-workflow 2026.12.22 — 2026-12-06
 
 The context size at which a ready PR is handed to a fresh shepherd is now two
