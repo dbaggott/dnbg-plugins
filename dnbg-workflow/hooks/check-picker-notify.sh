@@ -78,7 +78,6 @@ verdict() {  # <whole-file: true|false>
 
 # Read from the end: an orchestrator's transcript grows large, and the window
 # start is almost always near it.
-RESULT=more
 for LINES in 200 2000; do
   RESULT=$(tail -n "$LINES" "$TRANSCRIPT" | verdict false)
   [ "$RESULT" = more ] || break
@@ -88,8 +87,9 @@ done
 
 cat >&2 <<EOF
 $TAG — no \`PushNotification\` call since the operator's last prompt or
-your last picker, which the always-on rule "Notify when the operator owes an
-action" asks for. Load \`PushNotification\` if it is deferred and call it, then
-ask again; if this harness has no such tool, ask again and say so.
+your last picker, which the always-on rule
+"Notify when the operator owes an action" asks for.
+Load \`PushNotification\` if it is deferred and call it, then ask again; if
+this harness has no such tool, ask again and say so.
 EOF
 exit 2

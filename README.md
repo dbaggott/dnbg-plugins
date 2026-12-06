@@ -127,6 +127,7 @@ Hooks, all in `dnbg-workflow`:
 | `check-worktree.sh` | blocks edits to tracked files in a configured repo’s main checkout |
 | `check-issue-create.sh` | blocks `gh issue create` in a configured repo until `issue-workflow` is loaded |
 | `check-retrospectives.sh` | blocks `write-retrospective.sh` while the `retrospectives` option is off |
+| `check-picker-notify.sh` | blocks a picker that no `PushNotification` call precedes, once per picker |
 
 These hooks make no network calls, write no files and hold no credentials. They fail open: if a tool they need is missing, they stop protecting rather than stop you.
 
