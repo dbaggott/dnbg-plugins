@@ -221,9 +221,9 @@ with the agent id its dispatch returned:
 "<skill-dir>/../../scripts/context-size.sh" --agent=<author's id>
 ```
 
-- **At `git-workflow`'s handoff size or more, or `result=UNKNOWN`**: tell the
-  author with `SendMessage` to write its retrospective, covering claim to
-  ready, and end, then dispatch the shepherd as
+- **At `git-workflow`'s dispatched handoff size or more, or
+  `result=UNKNOWN`**: tell the author with `SendMessage` to write its
+  retrospective, covering claim to ready, and end, then dispatch the shepherd as
   `dnbg-workflow:author-orchestrated`, with its own draft directory:
 
   > Take `<PR URL>` to merge, as its shepherd, and auto-handle any reviewer

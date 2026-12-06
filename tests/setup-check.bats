@@ -62,7 +62,9 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 @test "a fresh install reads every check, and is open on owners and roles" {
   check --owners='${user_config.owners}' --retrospectives='${user_config.retrospectives}' \
     --version-stamp='${user_config.version_stamp}' --setup-notice='${user_config.setup_notice}' \
-    --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}'
+    --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}' \
+    --main-session-handoff-size='${user_config.main_session_handoff_size}' \
+    --dispatched-handoff-size='${user_config.dispatched_handoff_size}'
   has_line "check=tools state=ok missing=none"
   has_line "check=gh-auth state=ok"
   has_line "check=claude-code state=ok version=2.1.311 floor=2.1.207"
@@ -72,11 +74,13 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   has_line "check=version-stamp state=off"
   has_line "check=auto-run-spec-reviews state=off"
   has_line "check=setup-notice state=on"
+  has_line "check=main-session-handoff-size value=200000"
+  has_line "check=dispatched-handoff-size value=100000"
   has_line "check=plugins state=unknown self=none installed=none"
   has_line "check=auto-update state=unknown"
   has_line "check=summary-dir state=unknown"
   has_line "result=OK setup=incomplete open=owners,roles"
-  [ "${#lines[@]}" -eq 13 ]
+  [ "${#lines[@]}" -eq 15 ]
 }
 
 @test "owners set, the reviewer configured and the tools present is complete, whatever the optional settings" {
@@ -108,6 +112,18 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
     has_line "check=retrospectives state=off"
     has_line "check=version-stamp state=off"
     has_line "check=auto-run-spec-reviews state=off"
+  done
+}
+
+@test "a handoff size reports the value in force, the default for anything unparseable" {
+  check --main-session-handoff-size=100000 --dispatched-handoff-size=0140000
+  has_line "check=main-session-handoff-size value=100000"
+  has_line "check=dispatched-handoff-size value=140000"
+  local v
+  for v in '' 200K 0 -1 1.5; do
+    check --main-session-handoff-size="$v" --dispatched-handoff-size="$v"
+    has_line "check=main-session-handoff-size value=200000"
+    has_line "check=dispatched-handoff-size value=100000"
   done
 }
 

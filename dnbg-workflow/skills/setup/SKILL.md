@@ -16,7 +16,9 @@ reads as unset:
 ```bash
 "<skill-dir>/../../scripts/setup-check.sh" --owners='${user_config.owners}' \
   --retrospectives='${user_config.retrospectives}' --version-stamp='${user_config.version_stamp}' \
-  --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}' --setup-notice='${user_config.setup_notice}'
+  --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}' --setup-notice='${user_config.setup_notice}' \
+  --main-session-handoff-size='${user_config.main_session_handoff_size}' \
+  --dispatched-handoff-size='${user_config.dispatched_handoff_size}'
 ```
 
 It prints one `check=<name> state=<state> …` line per check, then
@@ -81,6 +83,9 @@ it before or between:
 >   `/plugin configure dnbg-workflow`. *(or: ➖ off. On, an issue an agent
 >   files is spec-reviewed without asking you first. Change with
 >   `/plugin configure dnbg-workflow`.)*
+> - ✅ **Handoff sizes:** `<tokens>` in your own session, `<tokens>` for
+>   orchestrated authors. A ready PR goes to a fresh session at that size.
+>   Change with `/plugin configure dnbg-workflow`.
 > - ✅ **Summary files:** `<path>`. Change with
 >   `/plugin configure dnbg-agent-summaries`.
 > - ✅ **Auto-update:** on. *(or: ➖ recommended. Turn it on with `/plugin`,
@@ -108,6 +113,8 @@ lines there are, and what each says:
   of its `reason=`.
 - **Retrospectives**, **Version stamp** and **Spec reviews without asking**
   take their state from their checks.
+- **Handoff sizes** takes its two values from the `value=` on the
+  `check=main-session-handoff-size` and `check=dispatched-handoff-size` lines.
 - **Auto-update** takes its state from the `check=auto-update` line: ✅ at
   `on`, and the ➖ wording at `off` and `unknown`, where `<marketplace>` is the
   line's `marketplace=`, else `dnbg`.

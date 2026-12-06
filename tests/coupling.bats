@@ -195,6 +195,18 @@ EOF
     false
   }
 
+  from_manifest=$(jq -r '.userConfig.main_session_handoff_size.default' "$manifest")
+  [ "$from_manifest" = "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE" ] || {
+    echo "main_session_handoff_size default disagrees: manifest '$from_manifest', lib.sh '$DEFAULT_MAIN_SESSION_HANDOFF_SIZE'"
+    false
+  }
+
+  from_manifest=$(jq -r '.userConfig.dispatched_handoff_size.default' "$manifest")
+  [ "$from_manifest" = "$DEFAULT_DISPATCHED_HANDOFF_SIZE" ] || {
+    echo "dispatched_handoff_size default disagrees: manifest '$from_manifest', lib.sh '$DEFAULT_DISPATCHED_HANDOFF_SIZE'"
+    false
+  }
+
   # Empty, so a field cleared in the dialog follows the data directory rather
   # than pinning the path under the default one.
   local key
@@ -299,7 +311,7 @@ EOF
 @test "the plugin exposes exactly the intended configuration keys" {
   local keys
   keys=$(jq -r '.userConfig | keys_unsorted[]' "$ROOT/dnbg-workflow/.claude-plugin/plugin.json" | sort | tr '\n' ' ')
-  [ "$keys" = "auto_run_spec_reviews claim_label data_dir findings_dir owners retrospective_dir retrospectives setup_notice version_stamp worktree_path " ] || {
+  [ "$keys" = "auto_run_spec_reviews claim_label data_dir dispatched_handoff_size findings_dir main_session_handoff_size owners retrospective_dir retrospectives setup_notice version_stamp worktree_path " ] || {
     echo "userConfig keys are: $keys"
     echo "adding one is a deliberate decision, and it gets a row in docs/configuration.md"
     false

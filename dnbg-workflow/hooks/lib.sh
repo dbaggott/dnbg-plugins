@@ -129,6 +129,11 @@ DEFAULT_DATA_DIR='~/.claude/dnbg'
 DEFAULT_RETROSPECTIVE_DIR="$DEFAULT_DATA_DIR/retrospectives"
 # shellcheck disable=SC2034
 DEFAULT_FINDINGS_DIR="$DEFAULT_DATA_DIR/findings"
+# The handoff sizes, in tokens, at which `git-workflow`'s "Handing off at ready"
+# hands a ready PR to a fresh shepherd context: one for an implementer in a main
+# session, one the orchestrator applies to a dispatched author.
+DEFAULT_MAIN_SESSION_HANDOFF_SIZE=200000
+DEFAULT_DISPATCHED_HANDOFF_SIZE=100000
 
 # The namespace every claim label has to sit in. `issue-workflow`'s in-progress
 # check matches this prefix rather than an enumerated list, deliberately, so that
@@ -320,6 +325,27 @@ auto_run_spec_reviews_enabled() {
     [Tt][Rr][Uu][Ee]) return 0 ;;
   esac
   return 1
+}
+
+# A handoff size from its option, or the default when the value is not a
+# positive whole number of tokens. Leading zeros are dropped, so the value
+# printed is the one compared against. More than nine significant digits is past
+# any context window and is refused rather than risk shell arithmetic overflow.
+resolve_handoff_size() {  # <value> <default>
+  local v="$1"
+  case "$v" in
+    ''|*[!0-9]*) printf '%s' "$2"; return ;;
+  esac
+  while [ "${v#0}" != "$v" ]; do v=${v#0}; done
+  if [ -z "$v" ] || [ "${#v}" -gt 9 ]; then printf '%s' "$2"; else printf '%s' "$v"; fi
+}
+
+main_session_handoff_size() {
+  resolve_handoff_size "${CLAUDE_PLUGIN_OPTION_MAIN_SESSION_HANDOFF_SIZE:-}" "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE"
+}
+
+dispatched_handoff_size() {
+  resolve_handoff_size "${CLAUDE_PLUGIN_OPTION_DISPATCHED_HANDOFF_SIZE:-}" "$DEFAULT_DISPATCHED_HANDOFF_SIZE"
 }
 
 # --- matching a command, not a mention of one --------------------------------

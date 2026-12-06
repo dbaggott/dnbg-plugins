@@ -36,6 +36,28 @@ from it, a fork included, keeps the skills' default. `issue-workflow`'s
 questions that answers.
 EOF
 
+# --- handoff sizes -------------------------------------------------------------
+#
+# Here and not in rules-payload.sh, for a narrower reason than the note above:
+# both readers run in the main session, a main-session implementer and the
+# orchestrator measuring a dispatched author, so a subagent has no use for
+# either value. Silent while both are at their defaults, which the skill text
+# states.
+MAIN_HANDOFF=$(main_session_handoff_size)
+DISPATCHED_HANDOFF=$(dispatched_handoff_size)
+if { [ "$MAIN_HANDOFF" != "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE" ] ||
+     [ "$DISPATCHED_HANDOFF" != "$DEFAULT_DISPATCHED_HANDOFF_SIZE" ]; } &&
+   [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ]; then
+  cat <<EOF
+
+## dnbg-workflow: handoff sizes
+
+These win over the ones \`git-workflow\`'s "Handing off at ready" spells out:
+the **main-session handoff size** is $MAIN_HANDOFF tokens, and the
+**dispatched handoff size** is $DISPATCHED_HANDOFF tokens.
+EOF
+fi
+
 # --- dependency preflight ----------------------------------------------------
 #
 # The blocking hooks need binaries this session may not have, and when one is
