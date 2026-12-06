@@ -7,8 +7,8 @@ the context has been compacted since. `SKILL.md` says when one arrives.
 ## What you may decide alone
 
 Escalate by default. Answer a question yourself only when the answer is one of
-these, and, except under (h), the issue's recorded rationale covers the case at
-hand rather than merely mentioning it:
+these, and, except under (h) and (i), the issue's recorded rationale covers the
+case at hand rather than merely mentioning it:
 
 - **(a)** applying a decision whose recorded rationale names the case at hand,
   whether it is in the issue body, in its parent's body, or in an earlier
@@ -52,26 +52,44 @@ hand rather than merely mentioning it:
   option, step or other output, on this path or any other. A check that refuses
   input an interface accepted before the issue is not (h), even one that
   catches a typo, since callers may depend on what it accepted. The row's **Answer**
-  names the new input and the silent wrong outcome.
+  names the new input and the silent wrong outcome;
+- **(i)** a degenerate-case departure: in a state the issue's design did not
+  consider, following it literally produces a choice, prompt, option or output
+  whose own stated effect has nothing left to act on, or that behaves
+  identically to another one the same surface offers. The departure removes
+  that element in that state alone: of two identical elements, the one whose
+  distinguishing effect is the one that emptied, keeping the other as it is.
+  Every state the issue describes still behaves as written, every acceptance
+  criterion is still met as written, and nothing new is added to what the user
+  sees or runs: no flag, option, step, prompt, label or message. A test, or a
+  documentation line describing the departure, is not something added. An
+  element a caller invokes or parses, such as a flag, subcommand, exit code or
+  output field, is not (i), since callers may depend on it in every state. The
+  issue *considered* a state when its text names that state or says how the
+  surface as a whole behaves in it; a rule stated for each row or item, or a
+  blanket word such as "always" or "every", does not name a state. The row's
+  **Answer** names the state and the element removed, with the element it
+  duplicates or the effect that emptied, and **Basis** cites (i).
 
 Everything else escalates, and these always do: a change of scope, a choice
-between competing values, and anything that contradicts the design. Unless (g)
-or (h) covers it, so do a change to an external contract, a change to
-user-visible behavior, and a discovery the issue's author could not have known
-about, because answering it is a new decision rather than a lookup. The author's stop at an operator check before
+between competing values, and anything that contradicts the design other than a
+departure (i) covers. Unless (g), (h) or (i) covers it, so do a change to an
+external contract, a change to user-visible behavior, and a discovery the
+issue's author could not have known about, because answering it is a new
+decision rather than a lookup. The author's stop at an operator check before
 review or at an operator step always escalates too: the issue reserves each for
 the operator, and no design answers it.
 
 A departure the author reports as already built goes through this same list as
 if it had asked first: being built makes nothing answerable. A question that
-bundles several departures is split: decide the ones (g) or (h) covers,
+bundles several departures is split: decide the ones (g), (h) or (i) covers,
 escalate the rest in one question, and answer the author once both parts are
 settled.
 
 When the issue is a child of a tracking issue whose decisions state an
 escalation allowlist of their own, that decision is the authority instead, and
-(g) and (h) apply under it only where it names them. A difference between the
-two is itself an escalation.
+(g), (h) and (i) apply under it only where it names them. A difference between
+the two is itself an escalation.
 
 ## The row
 
