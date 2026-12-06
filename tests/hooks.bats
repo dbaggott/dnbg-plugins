@@ -552,6 +552,11 @@ t_blocked() {  # <id>
     is_error:true, tool_use_id:$i}]}}'
 }
 
+t_error() {  # <id>
+  jq -cn --arg i "$1" '{type:"user", message:{role:"user", content:[{type:"tool_result",
+    content:"InputValidationError: questions is required", is_error:true, tool_use_id:$i}]}}'
+}
+
 picker_payload() {  # [transcript] [agent-id]
   jq -cn --arg t "${1-$TRANSCRIPT}" --arg a "${2-}" \
     '{tool_name:"AskUserQuestion", tool_input:{questions:[]}, tool_use_id:"cur", transcript_path:$t}
@@ -615,10 +620,25 @@ run_picker_hook() {  # [agent-id]
   [ -z "$output" ]
 }
 
-@test "picker: the escape needs the block to be the previous call" {
-  { t_prompt "go on"; t_use AskUserQuestion q1; t_blocked q1; t_use Bash b1; t_result b1; } > "$TRANSCRIPT"
+@test "picker: the escape holds across calls made after the block" {
+  # A harness without the tool looks for it before asking again.
+  { t_prompt "go on"; t_use AskUserQuestion q1; t_blocked q1; t_use ToolSearch t1; t_result t1 'No matching deferred tools found'; } > "$TRANSCRIPT"
+  run_picker_hook
+  [ "$status" -eq 0 ]
+}
+
+@test "picker: the escape does not carry past an allowed picker" {
+  { t_prompt "go on"; t_use AskUserQuestion q1; t_blocked q1
+    t_use AskUserQuestion q2; t_result q2 'User has answered your questions'; } > "$TRANSCRIPT"
   run_picker_hook
   [ "$status" -eq 2 ]
+}
+
+@test "picker: a picker that failed without reaching the operator does not move the window" {
+  { t_prompt "go on"; t_use PushNotification n1; t_result n1
+    t_use AskUserQuestion q1; t_error q1; } > "$TRANSCRIPT"
+  run_picker_hook
+  [ "$status" -eq 0 ]
 }
 
 @test "picker: the escape does not carry past a new prompt" {

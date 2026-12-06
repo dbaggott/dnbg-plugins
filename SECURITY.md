@@ -53,7 +53,7 @@ The `PreToolUse` hooks see the tool payload for **every** call of those
 types, including in repos this project has nothing to do with.
 `check-worktree.sh` takes a file path out of it; `check-issue-create.sh` and
 `check-retrospectives.sh` take the command string; `check-picker-notify.sh`
-takes only the tool name, `agent_id`, `tool_use_id` and `transcript_path`. None logs, stores, or
+takes only the tool name, `agent_id` and `transcript_path`. None logs, stores, or
 forwards what it sees.
 
 **`check-issue-create.sh` and `check-picker-notify.sh` also read your session
@@ -69,10 +69,11 @@ is not parsed further, and nothing from it is kept, written, or sent.
 
 `check-picker-notify.sh` reads the transcript on every `AskUserQuestion` call
 in a main session, never a subagent's. It parses the last entries with `jq`,
-reading further back only until it finds the operator's last prompt, and looks
-at no more of each entry than its kind, the names and ids of tool calls, and
-whether a tool result carries this hook's own block message. What it learns is
-whether a `PushNotification` call came since that prompt or the last picker.
+reading further back, as far as the whole file, until it finds the operator's
+last prompt or a picker. Of each entry it reads the kind, whether it is marked
+`isMeta`, whether it holds text, the names and ids of tool calls, and whether a
+tool result is an error or carries this hook's own block message. What it learns
+is whether a `PushNotification` call came since that prompt or the last picker.
 Nothing from the file is kept, written, or sent.
 
 **The hooks make no network calls, write no files, and hold no credentials.**
