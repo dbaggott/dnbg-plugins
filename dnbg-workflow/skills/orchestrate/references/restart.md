@@ -6,6 +6,9 @@ schedule" finds a restart due. Dispatch no new author from then on.
 Wait until every author and shepherd in flight has a PR open or is waiting on
 the operator, so a fresh agent can continue the pushed work. Then check every decision is on
 the issue, and in the parent under a tracking issue, and stop your subagents.
+A side review still running stops with them: give its prompt,
+`review <URL> as a spec`, in your restart message, with each prompt you held
+for Stop under "Not now", since the successor finds neither on GitHub.
 Hand over every issue you hold a claim on, the parent and each child included:
 `claim-issue.sh <owner>/<repo> <n> --handover --as=orchestrator`, which leaves
 the claim standing and tells your successor it may take it without asking. One
