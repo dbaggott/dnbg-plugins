@@ -5,8 +5,9 @@ Part of the `reviewer` skill. `references/watch.md` and
 `SKILL.md` carries the first pass.
 
 When asked to re-review a PR your bot already reviewed — new commits were pushed,
-the author asks for another look, or the last blocker under your
-`--request-changes` was answered without a commit — post a fresh review. The
+the author asks for another look, the last blocker under your
+`--request-changes` was answered without a commit, or the record of a run your
+verdict waits on landed — post a fresh review. The
 verdict is keyed to the current HEAD, whether or not it moved.
 
 **Take the round in one call** — the delta diff, whatever landed in

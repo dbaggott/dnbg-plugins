@@ -100,9 +100,10 @@ re-arm from the printed `── re-arm ──` line unless it says not to:
    and carry on with the fix.
 4. **The PR is waiting on it**, with no review posted yet or your last push or
    reply unanswered:
-   - **The first `IDLE` like this**: continue it with `SendMessage`: "Your watch
-     on <PR URL> is gone. Re-arm from `watch-arm.sh`, or review the PR if that
-     answers `result=NONE`."
+   - **The first `IDLE` like this**: continue it with `SendMessage`: "If no
+     watch of yours is running on <PR URL>, re-arm from `watch-arm.sh`, or
+     review the PR if that answers `result=NONE`. If you are waiting on someone,
+     say on whom."
    - **It can't be reached, or this is the next `IDLE` and nothing was posted
      since you continued it**: stop it, dispatch a replacement, and tell the
      operator.
