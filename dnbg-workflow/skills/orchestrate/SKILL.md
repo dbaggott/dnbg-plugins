@@ -232,6 +232,17 @@ with the agent id its dispatch returned:
   > continue there.
   > Your draft directory: `<path>`
 
+  For sibling PRs (`git-workflow`'s `references/multi-repo.md`), dispatch one
+  shepherd for the set, since the siblings share a claim and a merge order,
+  listing them in the order the author's report gave:
+
+  > Take these sibling PRs to merge, in this order, as their shepherd, and
+  > auto-handle any reviewer feedback. [They resolve `<issue URL>`, which is
+  > already claimed under your session id.] Continue each in its worktree:
+  > - `<PR URL>`: branch `<branch>`, worktree `<path>`
+  > - `<PR URL>`: branch `<branch>`, worktree `<path>`
+  > Your draft directory: `<path>`
+
 - **Below it**: tell the author with `SendMessage` to carry on to its watch.
 - **`result=ERROR`**: the id is wrong. Read again with the id the author's
   dispatch returned, without the transcript's `agent-` prefix.

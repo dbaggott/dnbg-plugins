@@ -10,6 +10,24 @@ which every write below goes through, and the repo's merge settings.
 You know the PR only from GitHub and git. Never read the implementer's
 transcript. Read each thing below only when the step that names it needs it.
 
+## Taking sibling PRs to merge
+
+A change that spans repos is a set of sibling PRs (`references/multi-repo.md`),
+and its implementer hands you the whole set: several `take <PR URL> to merge`
+lines, or a dispatch naming several PRs. They come in merge order, a PR that
+another sibling depends on before it. Take every PR through steps 0 to 4, with
+these differences:
+
+- **Claim once.** The siblings resolve one issue, so step 0 claims it for the
+  first PR and finds it already yours for the rest.
+- **One watch per PR**, each with your one draft directory as its
+  `--round-dir`. `watch-pr.sh` names each round file after its PR and head and
+  makes it unique with `mktemp`, so the watches never write over each other.
+- **One merge handoff, once every sibling is clean.** A sibling that comes back
+  clean before the others gets its merge watch and waits for them. The handoff
+  (`references/merge.md`) names every sibling, with its command, in the order
+  you were given, and says to merge them in that order.
+
 ## 0. Claim the issue, when the PR resolves one
 
 ```bash
