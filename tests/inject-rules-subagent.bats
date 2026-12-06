@@ -142,6 +142,17 @@ context_of() {  # <hook stdout>
   done
 }
 
+@test "auto_start_pr_reviewer never reaches a subagent, whatever its value" {
+  stub_path jq
+  local v
+  for v in true TRUE false yes; do
+    run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+      CLAUDE_PLUGIN_OPTION_AUTO_START_PR_REVIEWER="$v" "$HOOK"
+    [ "$status" -eq 0 ]
+    [ "$(context_of "$output")" = "$DEFAULT_PAYLOAD" ]
+  done
+}
+
 @test "no handoff size reaches a subagent, whatever its value" {
   # Both readers run in the main session; a dispatched author pauses at ready
   # whatever its size, so its payload is the same either way.

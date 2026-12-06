@@ -2052,3 +2052,91 @@ STUB
   [[ "${lines[-1]}" == result=* ]]
   [[ "${lines[-1]}" != result=ERROR* ]]
 }
+
+# --- --now: one read for a caller told that something landed ------------------
+
+NOW_SINCE=2026-01-01T00:00:00Z
+now_run() {  # <role> [arg…]
+  local role=$1; shift
+  # A settle or a window this long would show as ticks if either were waited on.
+  WINDOW=777 SETTLE=500 run "$WATCH" o/r 1 "$(sha40 0)" "$NOW_SINCE" bot --role="$role" --now "$@"
+  [ "$status" -eq 0 ]
+  REARM=$(grep -A1 '^── re-arm ──$' <<<"$output" | tail -1)
+}
+ticks() { cat "$TICKS"; }
+rearm_is_plain() { [[ "$REARM" == "WINDOW=777 \""* && "$REARM" != *--now* ]] || { echo "$REARM"; false; }; }
+handed_back() { rearm_is_plain; [[ "$REARM" == *" o/r 1 $(sha40 0) $NOW_SINCE bot "*"--last-verdict= "* ]] || { echo "$REARM"; false; }; }
+new_comment() { echo '[{"createdAt":"2026-02-01T00:00:00Z","author":{"login":"other"},"body":"x","url":"u"}]' > "$COMMENTS"; }
+
+@test "--now reports new activity on its one read, for both roles" {
+  local role
+  new_comment
+  for role in author reviewer; do
+    rm -f "$TICKS"; now_run $role
+    [[ "${lines[-1]}" == "result=ACTIVITY activity=1 "*"act=round"* ]]
+    # The round fetch makes a `pr view` of its own, so the clock is what shows
+    # that nothing settled.
+    [ "$(cat "$CLOCK")" -lt 500 ]
+    rearm_is_plain
+    [[ "$REARM" != *"$NOW_SINCE"* ]]
+  done
+}
+
+@test "--now reports a push to the reviewer, and a standing verdict to the author" {
+  echo 1 > "$HEADCOUNT"
+  now_run reviewer
+  [[ "${lines[-1]}" == "result=COMMITS new_head=$(sha40 1) "* ]]
+  [[ "$REARM" == *" o/r 1 $(sha40 1) "* ]]
+  echo 0 > "$HEADCOUNT"; reviews APPROVED "$(sha40 0)" other > "$REVIEWS"
+  now_run author
+  [[ "${lines[-1]}" == *"verdict_sha=$(sha40 0) verdict=APPROVED"* ]]
+}
+
+@test "--now with nothing new is an IDLE to re-arm from, handing back what it was given" {
+  local role
+  for role in author reviewer; do
+    rm -f "$TICKS"; now_run $role
+    [[ "${lines[-1]}" == "result=IDLE since=$NOW_SINCE act=rearm "* ]] || { echo "$output"; false; }
+    [ "$(ticks)" -eq 1 ]
+    handed_back
+  done
+}
+
+@test "--now hands back its since on a red build alone, which only the author is told of" {
+  echo '[{"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"FAILURE"}]' > "$ROLLUP"
+  now_run author
+  [[ "${lines[-1]}" == "result=CHECKS checks='build'"* ]]
+  handed_back
+  [[ "$REARM" == *"--last-checks='build'"* ]]
+  now_run reviewer
+  [[ "${lines[-1]}" == result=IDLE* ]]
+  handed_back
+  [[ "$REARM" == *"--last-checks=''"* ]]
+}
+
+@test "--now retries a failed or half-failed read, then hands back its since" {
+  local role f
+  new_comment
+  for role in author reviewer; do for f in "$FAIL_PRVIEW" "$FAIL_COMMENTS"; do
+    rm -f "$TICKS"; touch "$f"; now_run $role; rm "$f"
+    [[ "${lines[-1]}" == "result=IDLE since=$NOW_SINCE act=rearm "* ]] || { echo "$output"; false; }
+    [ "$(ticks)" -eq 3 ]
+    handed_back
+  done; done
+}
+
+@test "--now leaves a conflict to the next watch, naming it only on a burst" {
+  echo -n DIRTY > "$MERGESTATE"
+  now_run author
+  [[ "${lines[-1]}" == result=IDLE* ]]
+  handed_back
+  new_comment
+  now_run author
+  [[ "${lines[-1]}" == result=ACTIVITY*merge=DIRTY* ]]
+}
+
+@test "--now on a merged PR reports CLOSED" {
+  echo -n MERGED > "$PRSTATE"
+  now_run reviewer
+  [[ "${lines[-1]}" == "result=CLOSED state=MERGED"* ]]
+}

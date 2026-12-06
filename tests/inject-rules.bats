@@ -505,6 +505,21 @@ run_hook_auto_spec() {  # [option-value]
   [ -z "$output" ]
 }
 
+@test "announces the PR reviewer's start only when its option is on" {
+  stub_path jq git gh
+  local v
+  for v in true false '' yes; do
+    run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+      CLAUDE_PLUGIN_OPTION_AUTO_START_PR_REVIEWER="$v" "$HOOK"
+    [ "$status" -eq 0 ]
+    if [ "$v" = true ]; then
+      [[ "$output" == "$DEFAULT_PAYLOAD"*'`auto_start_pr_reviewer` is on'* ]]
+    else
+      [ "$output" = "$DEFAULT_PAYLOAD" ]
+    fi
+  done
+}
+
 # Both readers of the handoff sizes run in the main session, so they are
 # announced here only; inject-rules-subagent.bats pins the other side.
 run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset

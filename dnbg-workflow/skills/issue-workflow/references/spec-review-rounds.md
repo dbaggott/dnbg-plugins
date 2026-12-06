@@ -23,7 +23,7 @@ Read whether a reviewer is set up first, per "Is a reviewer set up?" below. On
    You can't talk to the reviewer directly. To always spawn the reviewer
    without this question, turn on `auto_run_spec_reviews` with
    `/plugin configure dnbg-workflow`."
-2. **"My own session"**: "You start the reviewer in a new session with one
+2. **"You start the reviewer"**: "You start it in a new session with one
    prompt, and can talk to it there. This session watches for its rounds and
    answers them."
 
@@ -31,8 +31,8 @@ Read whether a reviewer is set up first, per "Is a reviewer set up?" below. On
 (`auto_run_spec_reviews`), don't ask, with `AskUserQuestion` or without: take
 "Spawn the reviewer", saying in one line that the option is why. The review
 itself is never skipped here; the one exception is an instruction the operator
-gave in this session to run the reviewer in their own session, which takes "My
-own session".
+gave in this session to run the reviewer in their own session, which takes "You
+start the reviewer".
 
 Otherwise, without `AskUserQuestion`, ask per `references/delegated.md`,
 leaving out the option's sentence.
@@ -83,22 +83,16 @@ fix in place of `reviewer-setup`.
 
 ### Spawn the reviewer
 
-On **"Spawn the reviewer"**, dispatch `issue-reviewer` as
-`dnbg-workflow:reviewer-orchestrated`, in the background, with the prompt
-`Review <URL> as a spec.` and nothing else but its draft directory line
-(`<skill-dir>/../git-workflow/references/draft-files.md`): the reviewer judges
-the body alone, not this session's view of it. Each round reaches you as its
-report, which ends on its own wait for your answer, so answer it per "Answering"
-and arm no watch. A report that is not a round — a `Delegated question:` it
-posted, or a failure to start, such as no `reviewer-setup` — goes to the
-operator, and an answer goes back to the reviewer with `SendMessage`. When it
-ends, collect its close-out for your own close-out's report, per
-`<skill-dir>/../process-review/references/retrospective.md`'s "When a
-retrospective is written" and "Asking the agents for one".
+On **"Spawn the reviewer"**, dispatch `issue-reviewer` with the prompt
+`Review <URL> as a spec.`, per
+`<skill-dir>/../git-workflow/references/spawned-reviewer.md`, "On a PR or an
+issue body", which also covers its questions, its failures and its close-out.
+Each round reaches you as its report, which ends on its own wait for your
+answer, so answer it per "Answering" and arm no watch.
 
-### My own session
+### You start the reviewer
 
-On **"My own session"**, in one turn, in this order:
+On **"You start the reviewer"**, in one turn, in this order:
 
 1. Read each issue's `updated_at` (`gh api repos/<owner>/<repo>/issues/<n> --jq
    .updated_at`), for the issue or the parent and every child of a set, and keep
@@ -173,7 +167,7 @@ what you claimed, and report a fix missing that is not. Both go up as the author
 A finding answered with neither is undispositioned, and a round of those is what
 halts the review.
 
-Under the "My own session" hand-over, wait for the next round per
+Under the "You start the reviewer" hand-over, wait for the next round per
 `references/spec-review-wait.md` once the response is posted; a spawned
 reviewer's report ends on its own wait, so there is nothing to arm.
 

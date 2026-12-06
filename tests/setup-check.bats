@@ -63,6 +63,7 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   check --owners='${user_config.owners}' --retrospectives='${user_config.retrospectives}' \
     --version-stamp='${user_config.version_stamp}' --setup-notice='${user_config.setup_notice}' \
     --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}' \
+    --auto-start-pr-reviewer='${user_config.auto_start_pr_reviewer}' \
     --main-session-handoff-size='${user_config.main_session_handoff_size}' \
     --dispatched-handoff-size='${user_config.dispatched_handoff_size}'
   has_line "check=tools state=ok missing=none"
@@ -80,7 +81,8 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   has_line "check=auto-update state=unknown"
   has_line "check=summary-dir state=unknown"
   has_line "result=OK setup=incomplete open=owners,roles"
-  [ "${#lines[@]}" -eq 15 ]
+  has_line "check=auto-start-pr-reviewer state=off"
+  [ "${#lines[@]}" -eq 16 ]
 }
 
 @test "owners set, the reviewer configured and the tools present is complete, whatever the optional settings" {
@@ -102,13 +104,15 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 }
 
 @test "an optional setting is on for the affirmative alone" {
-  check --retrospectives=true --version-stamp=TRUE --auto-run-spec-reviews=True
+  check --retrospectives=true --version-stamp=TRUE --auto-run-spec-reviews=True --auto-start-pr-reviewer=true
+  has_line "check=auto-start-pr-reviewer state=on"
   has_line "check=retrospectives state=on"
   has_line "check=version-stamp state=on"
   has_line "check=auto-run-spec-reviews state=on"
   local v
   for v in false yes '${user_config.retrospectives}'; do
-    check --retrospectives="$v" --version-stamp="$v" --auto-run-spec-reviews="$v"
+    check --retrospectives="$v" --version-stamp="$v" --auto-run-spec-reviews="$v" --auto-start-pr-reviewer="$v"
+    has_line "check=auto-start-pr-reviewer state=off"
     has_line "check=retrospectives state=off"
     has_line "check=version-stamp state=off"
     has_line "check=auto-run-spec-reviews state=off"

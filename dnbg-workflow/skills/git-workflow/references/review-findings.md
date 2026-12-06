@@ -25,7 +25,7 @@ Keep the option order **stable across every firing of this picker** so the opera
 2. **"Address this round only"** — "Address these findings and push, but ask again before acting on the next review."
 3. **Defer option** — label depends on review state, but always lives in slot 3:
    - APPROVED + findings → "Merge as-is" — "Take the approval and move on; leave findings unaddressed."
-   - CHANGES_REQUESTED or COMMENTED + findings → "Leave PR sitting" — "Don't address; leave the PR open and I'll drive from here." (Merge isn't on the table when changes are formally requested.)
+   - CHANGES_REQUESTED or COMMENTED + findings → "Leave PR sitting" — "Don't address; leave the PR open and you drive from here." (Merge isn't on the table when changes are formally requested.)
 
 Tag the contextually-best default with **"(Recommended)"**. When a second option is in the same family as the recommended one — i.e. both pick the same overall direction (fix-now vs defer), trading off only in degree (auto-handle vs address-once trades picker-overhead for incremental control) — also tag the second one with **"(Recommended alternative)"**. The alternative tag is not "this is also fine"; it's "this is a sibling pick that some operators prefer, choose between them on personal preference." When the second option actively disagrees with the recommendation's direction, leave it untagged.
 
@@ -73,5 +73,7 @@ Resolve only what you actually addressed. A thread you are declining to act on s
 **A fix made only in the PR description still gets a reply.** Editing the description, such as steps it gives for checking the change by hand, pushes nothing and posts nothing, and the reviewer's watch wakes on commits and comments, not on description edits. Reply in the finding's thread, or with a PR comment @-mentioning the reviewer when it has none, saying the description now carries the fix: that reply is what wakes the reviewer. Leave the thread open for the reviewer to resolve, since no diff shows the fix, and re-arm your watch from its printed line as it stands, since the head has not moved.
 
 **A code comment is the last resort, and only when it would have earned its place anyway.** A reviewer's question is not a licence to add prose that fails the bar every comment has to clear: *will this still be true after the next change, and does it change what someone does?* An answer that exists only because someone asked once is transient state — if the only action a changing world requires is deleting the line, it was never a comment — and it will read as inexplicable defensiveness to the next person. If the answer is a *current, non-obvious constraint a future editor needs*, it was already worth a comment before the review; if it isn't, the PR body is where it goes.
+
+**With a reviewer you spawned, tell it the round is ready** once the push and every reply are up, per `references/spawned-reviewer.md`, "When the round is ready for it".
 
 When a finding you have already answered is re-raised, say so once and point at where the answer lives. Don't re-litigate it, and don't read the repetition as the answer having been rejected.

@@ -151,6 +151,12 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
   [[ "${lines[1]}" == "Act as the reviewer on $A, $B, one set resolved by one PR, in \`reviewer\`'s issue mode. Post the assignment comment on each issue,"* ]]
 }
 
+@test "reviewer: one PR" {
+  prompt reviewer --pr=$P
+  [ "${#lines[@]}" -eq 3 ]
+  has "Review $P, in \`reviewer\`'s PR mode."
+}
+
 @test "a call missing a part, or giving one its role or place does not take, is refused" {
   refused "first argument" --issue=$A
   refused "--draft-dir is required" author --issue=$A
@@ -163,7 +169,10 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
   refused "go together" author --issue=$A --base=b --draft-dir=/d
   refused "--unpushed needs" shepherd --pr=$P --branch=b --unpushed=abc --draft-dir=/d
   refused "--unpushed needs" shepherd --pr=$P --branch=b --pr=$Q --branch=c --unpushed=abc --draft-dir=/d
-  refused "reviewer takes no --pr" reviewer --issue=$A --pr=$P --draft-dir=/d
+  refused "--issue or --pr, not both" reviewer --issue=$A --pr=$P --draft-dir=/d
+  refused "--issue or --pr, not both" reviewer --pr=$P --issue=$A --draft-dir=/d
+  refused "one reviewer per PR" reviewer --pr=$P --pr=$Q --draft-dir=/d
+  refused "reviewer takes no --branch" reviewer --pr=$P --branch=b --draft-dir=/d
   refused "shepherd takes no --step" shepherd --pr=$P --branch=b --issue=$A --step=x --draft-dir=/d
   refused "URL of its kind" author --issue=$P --draft-dir=/d
   refused "given twice" author --issue=$A --worktree=/a --worktree=/b --draft-dir=/d
