@@ -17,7 +17,7 @@
 # `next=RELAY` needs every PR at `ok=1`, the one combination of fields that
 # `pr-verdict.sh` says means HEAD is approved, and no `deferred` line. One is
 # printed per place a description records a run as `pending (deferred until
-# after the first clean round)`, wherever the description wraps it, so a caller
+# after the first clean round)`, wrapped or not, in a blockquote too, so a caller
 # can tell a record from a description that only quotes the phrase. A failed
 # read prints its ERROR line alone.
 #
@@ -75,8 +75,10 @@ for url in "${PRS[@]}"; do
   BODY=$(gh pr view "$N" --repo "$REPO" --json body 2>/dev/null) || fail description "$url"
   DEFERRED=$(printf '%s' "$BODY" | jq -rn --arg url "$url" '
     input | if (.body | type) == "string" then .body else error("no body") end
-    | scan("[^\n]*pending\\s+\\(deferred\\s+until\\s+after\\s+the\\s+first\\s+clean\\s+round\\)[^\n]*"; "i")
-    | "deferred \($url) \(gsub("\\s+"; " "))"' 2>/dev/null) || fail description "$url"
+    | ("pending (deferred until after the first clean round)"
+       | gsub("(?<p>[()])"; "\\\(.p)") | gsub(" "; "[\\s>]+")) as $phrase
+    | scan("(?i)[^\n]*\($phrase)[^\n]*")
+    | "deferred \($url) \(gsub("\\s*\n[\\s>]*"; " "))"' 2>/dev/null) || fail description "$url"
   [ -z "$DEFERRED" ] || { NEXT=SEND_BACK; OUT+="$DEFERRED$NL"; }
 done
 

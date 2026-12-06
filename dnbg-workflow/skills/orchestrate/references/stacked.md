@@ -31,7 +31,7 @@ whose PR resolves a blocker of a `waiting` child: "Merge now, or stack
   approved at head and not merged.
 - **Step 5** does not skip a child carrying `base` because its blocker is in
   flight: that blocker's merge sweep reaches the child's author when it merges.
-  Dispatch it with `SKILL.md`'s recipe and its stack line.
+  Dispatch it with `dispatch-prompt.sh author`'s `--base` and `--base-pr`.
 - **In flight**: a child whose author's latest report is a merge handoff does
   not count toward the cap while `pr-verdict.sh` still reads its PR approved at
   head, so approved PRs waiting on the operator never hold a dispatch.

@@ -4,15 +4,17 @@
 # each other are here.
 #
 #   dispatch-prompt.sh author --issue=<URL> [<issue part>…] [--issue=<URL> …]…
-#     [--base=<branch> --base-pr=<PR URL>] [--pr=<PR URL> --branch=<branch>]
-#     [--worktree=<path>] [<died part>…] --draft-dir=<path>
+#     [--base=<branch> --base-pr=<PR URL>] [--worktree=<path>]
+#     [--pr=<PR URL> --branch=<branch> [--worktree=<path>]]…
+#     [<died part>…] --draft-dir=<path>
 #   dispatch-prompt.sh shepherd --pr=<PR URL> --branch=<branch> [--worktree=<path>]
 #     [--pr=<PR URL> …]… [--issue=<URL>]… [<died part>…] --draft-dir=<path>
 #   dispatch-prompt.sh reviewer --issue=<URL>… --draft-dir=<path>
 #
 # Several `--issue` on an author or a reviewer are one set resolved by one PR.
-# Several `--pr` on a shepherd are sibling PRs, in merge order. An author's
-# `--pr` is the open PR it continues, and its `--worktree` may come without one.
+# Several `--pr` are sibling PRs, for a shepherd in merge order. An author's
+# `--pr` is an open PR it continues. A `--worktree` belongs to the `--pr` before
+# it; an author's may come before any, for work with no PR yet.
 # `--base` is the branch to stack on, and `--base-pr` the PR it belongs to.
 #
 # An issue part applies to the `--issue` before it, and with several issues the
@@ -30,7 +32,8 @@
 # A died part is for replacing an agent that died mid-task. Each of the last
 # three implies `--died`:
 #   --died                    nothing more to say about it
-#   --unpushed=<commits>      commits it left unpushed; needs a `--worktree`
+#   --unpushed=<commits>      commits it left unpushed; needs a `--worktree`,
+#                             and with several says which each is in
 #   --answering=<review URL>  the review it was answering
 #   --created=<text>          scratch issues and labels it created
 #
@@ -54,7 +57,7 @@ esac
 ISSUES=(); CHECK=(); RECIPE=(); CLEARED=(); PENDING=(); PROMOTE=()
 PRS=(); BRANCHES=(); WORKTREES=()
 STEPS=(); STEP_ISSUE=()
-BASE=""; BASE_PR=""; AUTHOR_WORKTREE=""; DRAFT_DIR=""
+BASE=""; BASE_PR=""; LONE_WORKTREE=""; TREES=0; DRAFT_DIR=""
 DIED=0; UNPUSHED=""; ANSWERING=""; CREATED=""
 I=-1; P=-1
 
@@ -96,18 +99,17 @@ for arg in "$@"; do
     --step) STEPS+=("$VAL"); STEP_ISSUE+=("${ISSUES[I]}") ;;
     --promote) url any; PROMOTE[I]="${PROMOTE[I]:+${PROMOTE[I]}, }$VAL" ;;
     --pr)
-      url pull
-      [ "$ROLE" = shepherd ] || [ "$P" -lt 0 ] || fail "an author continues one PR"
-      P=$((P + 1)); PRS[P]="$VAL"; BRANCHES[P]=""; WORKTREES[P]="" ;;
+      url pull; P=$((P + 1)); PRS[P]="$VAL"; BRANCHES[P]=""; WORKTREES[P]="" ;;
     --branch)
       [ "$P" -ge 0 ] || fail "--branch comes after the --pr it belongs to"
       once "${BRANCHES[P]}"; BRANCHES[P]="$VAL" ;;
     --worktree)
-      if [ "$ROLE" = author ]; then
-        once "$AUTHOR_WORKTREE"; AUTHOR_WORKTREE="$VAL"
-      else
-        [ "$P" -ge 0 ] || fail "--worktree comes after the --pr it belongs to"
+      TREES=$((TREES + 1))
+      if [ "$P" -ge 0 ]; then
         once "${WORKTREES[P]}"; WORKTREES[P]="$VAL"
+      else
+        [ "$ROLE" = author ] || fail "--worktree comes after the --pr it belongs to"
+        once "$LONE_WORKTREE"; LONE_WORKTREE="$VAL"
       fi ;;
     --base) once "$BASE"; BASE="$VAL" ;;
     --base-pr) url pull; once "$BASE_PR"; BASE_PR="$VAL" ;;
@@ -132,9 +134,7 @@ for (( i = 0; i <= P; i++ )); do
 done
 [ -z "$BASE$BASE_PR" ] || { [ -n "$BASE" ] && [ -n "$BASE_PR" ]; } \
   || fail "--base and --base-pr go together"
-if [ -n "$UNPUSHED" ] && [ -z "$AUTHOR_WORKTREE${WORKTREES[*]-}" ]; then
-  fail "--unpushed needs the --worktree the commits are in"
-fi
+[ -z "$UNPUSHED" ] || [ "$TREES" -gt 0 ] || fail "--unpushed needs the --worktree the commits are in"
 ANY_CHECK=0
 for (( i = 0; i < N; i++ )); do
   [ -z "${CLEARED[i]}" ] || [ -z "${PENDING[i]}" ] \
@@ -149,7 +149,7 @@ ISSUE_LIST=""
 for (( i = 0; i < N; i++ )); do ISSUE_LIST="${ISSUE_LIST:+$ISSUE_LIST, }${ISSUES[i]}"; done
 
 author() {
-  local when="when you're done" i on body
+  local when="when you're done" i on body tree
   [ "$ANY_CHECK" = 0 ] || when="once the operator's check before review clears"
   if [ "$N" -eq 1 ]; then
     echo "Resolve $ISSUE_LIST, send it to review $when, and auto-handle any reviewer feedback. The issue is already claimed under your session id."
@@ -175,8 +175,11 @@ author() {
   fi
   [ -z "$BASE" ] \
     || echo "Stack your branch on $BASE of $BASE_PR, which resolves your blocker and is approved but not merged: open your PR against that branch."
-  [ "$P" -lt 0 ] || echo "Continue ${PRS[0]}, which is already open for this work, on its branch ${BRANCHES[0]}."
-  [ -z "$AUTHOR_WORKTREE" ] || echo "The worktree from a predecessor is at $AUTHOR_WORKTREE; continue there."
+  [ -z "$LONE_WORKTREE" ] || echo "The worktree from a predecessor is at $LONE_WORKTREE; continue there."
+  for (( i = 0; i <= P; i++ )); do
+    tree=""; [ -z "${WORKTREES[i]}" ] || tree=" Its worktree from a predecessor is at ${WORKTREES[i]}; continue there."
+    echo "Continue ${PRS[i]}, which is already open for this work, on its branch ${BRANCHES[i]}.$tree"
+  done
   died
   for (( i = 0; i < N; i++ )); do
     body="the issue body"; [ "$N" -eq 1 ] || body="the body of ${ISSUES[i]}"
@@ -208,8 +211,9 @@ shepherd() {
 
 died() {
   [ "$DIED" = 1 ] || return 0
+  local where="its worktree"; [ "$TREES" -le 1 ] || where="its worktrees"
   printf '%s' "The author before you died mid-task."
-  [ -z "$UNPUSHED" ] || printf ' %s' "It left unpushed commits in its worktree: $UNPUSHED."
+  [ -z "$UNPUSHED" ] || printf ' %s' "It left unpushed commits in $where: $UNPUSHED."
   [ -z "$ANSWERING" ] || printf ' %s' "It was answering $ANSWERING."
   [ -z "$CREATED" ] || printf ' %s' "It created $CREATED, which are yours to clean up."
   echo

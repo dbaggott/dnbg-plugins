@@ -218,8 +218,9 @@ note at session start names a dispatched handoff size:
   order the author's report gave.
 - **`next=CARRY_ON`**: tell the author with `SendMessage` to carry on to its
   watch.
-- **`result=ERROR`**: the id or the size is wrong. Run it again with the id the
-  author's dispatch returned, without the transcript's `agent-` prefix.
+- **`reason=bad-args`**: the id or the size is wrong. Run it again with the id
+  the author's dispatch returned, without the transcript's `agent-` prefix.
+- **Any other `result=ERROR`**: as `next=SHEPHERD`.
 
 With no live author to measure, as for an out-of-draft PR that step 3 found or
 that a dead agent left, dispatch the shepherd at once, one for a set of

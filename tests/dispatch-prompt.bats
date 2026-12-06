@@ -94,8 +94,13 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
 @test "author: the stack base, the PR to continue and its worktree" {
   prompt author --issue=$A --base=feat --base-pr=$Q --pr=$P --branch=mine --worktree=/w/mine
   has "Stack your branch on feat of $Q, which resolves your blocker and is approved but not merged: open your PR against that branch."
-  has "Continue $P, which is already open for this work, on its branch mine."
-  has "The worktree from a predecessor is at /w/mine; continue there."
+  has "Continue $P, which is already open for this work, on its branch mine. Its worktree from a predecessor is at /w/mine; continue there."
+}
+
+@test "author: sibling drafts to continue, each with its own branch and worktree" {
+  prompt author --issue=$A --pr=$P --branch=b --pr=$Q --branch=c --worktree=/w
+  has "Continue $P, which is already open for this work, on its branch b."
+  has "Continue $Q, which is already open for this work, on its branch c. Its worktree from a predecessor is at /w; continue there."
 }
 
 @test "author: a dead author's parts, each alone and together, with no PR yet" {
@@ -104,6 +109,7 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
   prompt author --issue=$A "--answering=$P#pullrequestreview-1"
   has "The author before you died mid-task. It was answering $P#pullrequestreview-1."
   prompt author --issue=$A --worktree=/w "--unpushed=abc fix" "--answering=$P#pullrequestreview-1" "--created=issue 9"
+  has "The worktree from a predecessor is at /w; continue there."
   has "The author before you died mid-task. It left unpushed commits in its worktree: abc fix. It was answering $P#pullrequestreview-1. It created issue 9, which are yours to clean up."
 }
 
@@ -132,6 +138,8 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
 @test "shepherd: replacing a dead agent takes the died-mid-task parts" {
   prompt shepherd --pr=$P --branch=b --worktree=/w "--unpushed=abc fix" "--answering=$P#pullrequestreview-1" "--created=label x"
   has "The author before you died mid-task. It left unpushed commits in its worktree: abc fix. It was answering $P#pullrequestreview-1. It created label x, which are yours to clean up."
+  prompt shepherd --pr=$P --branch=b --worktree=/w --pr=$Q --branch=c --worktree=/x "--unpushed=/w: abc; /x: def"
+  has "The author before you died mid-task. It left unpushed commits in its worktrees: /w: abc; /x: def."
 }
 
 @test "reviewer: one issue, and a set" {
@@ -151,10 +159,10 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
   refused "needs a --pr" shepherd --issue=$A --draft-dir=/d
   refused "needs its --branch" shepherd --pr=$P --draft-dir=/d
   refused "needs its --branch" author --issue=$A --pr=$P --draft-dir=/d
-  refused "one PR" author --issue=$A --pr=$P --branch=b --pr=$Q --branch=c --draft-dir=/d
   refused "after the --issue" author --step=x --issue=$A --draft-dir=/d
   refused "go together" author --issue=$A --base=b --draft-dir=/d
   refused "--unpushed needs" shepherd --pr=$P --branch=b --unpushed=abc --draft-dir=/d
+  refused "--unpushed needs" shepherd --pr=$P --branch=b --pr=$Q --branch=c --unpushed=abc --draft-dir=/d
   refused "reviewer takes no --pr" reviewer --issue=$A --pr=$P --draft-dir=/d
   refused "shepherd takes no --step" shepherd --pr=$P --branch=b --issue=$A --step=x --draft-dir=/d
   refused "URL of its kind" author --issue=$P --draft-dir=/d

@@ -84,6 +84,10 @@ More."
   run "$RELAY" --pr=$P --issue=$A
   [ "${lines[1]}" = "deferred $P - The run: $PHRASE." ]
   [ "$(last)" = "result=OK next=SEND_BACK" ]
+  body 5 $'> - The run: Pending (deferred until\r\n> after the first clean round).'
+  run "$RELAY" --pr=$P --issue=$A
+  [ "${lines[1]}" = "deferred $P > - The run: P${PHRASE#p}." ]
+  [ "$(last)" = "result=OK next=SEND_BACK" ]
 }
 
 @test "siblings relay together, and one that fails sends the set back by name" {

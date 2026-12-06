@@ -53,9 +53,10 @@ them:
   that step 3 found as `closes` or `sibling`, that the operator handed over, or
   that a dead author left.
 - `--worktree='<path>'` only for a worktree that step 3 found or a dead agent
-  left.
-- Only when replacing a dead agent, each of these that applies, or `--died`
-  when none does: `--unpushed='<commits>'`, `--answering='<review URL>'` and
+  left, after its PR's `--pr` when it has one.
+- Only when replacing a dead author or shepherd, each of these that applies, or
+  `--died` when none does: `--unpushed='<commits>'`, saying which worktree each
+  is in when there are several, `--answering='<review URL>'` and
   `--created='<scratch issues and labels>'`.
 
 A dead author or shepherd whose PR is out of draft is replaced by a shepherd,
@@ -71,7 +72,8 @@ error, after a few minutes. Wait on a background `sleep`
 with `timeout: 7200000`, and when it returns before the reset time, sleep
 again rather than resume. If it fails the same way again, ask the
 operator. Dispatch a fresh agent in its role only when `SendMessage` cannot
-reach it. Fill the predecessor flags from the dead one's state: its worktree and unpushed commits (`git -C <worktree> log HEAD
+reach it. For an author or shepherd, fill the predecessor flags from the dead
+one's state: its worktree and unpushed commits (`git -C <worktree> log HEAD
 --not --remotes`), which `pr-sources.sh` cannot see, the review round it was
 answering, and any scratch issues or labels it created. A replaced agent leaves
 no close-out: "Asking the agents for one" in
