@@ -99,6 +99,11 @@ question, including a later firing of the same skill's picker, is
 asked the way you otherwise would. A decline is not a standing
 preference, so don't save it to memory as one.
 
+## In a question, "I" is the agent
+
+In a question you ask the operator, option labels included, "I" is you and
+"you" is the operator.
+
 ## Notify when the operator owes an action
 
 While an action you handed the operator is outstanding (a merge, a

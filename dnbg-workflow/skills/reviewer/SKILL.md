@@ -382,6 +382,10 @@ approval's run, are not notes.
 - a serious pre-existing bug in code you read, when the fix is local and needs
   no new design.
 
+**A criterion met by a run** (an eval, a live exercise), or a run the PR
+description records or says is pending, is graded per
+`references/recorded-runs.md`: read it before you sort a missing run.
+
 **Not this PR is** a small pre-existing bug that isn't serious, when no round is
 otherwise due, and any fix that is larger or needs its own design, however
 related to the PR.

@@ -16,7 +16,8 @@ reads as unset:
 ```bash
 "<skill-dir>/../../scripts/setup-check.sh" --owners='${user_config.owners}' \
   --retrospectives='${user_config.retrospectives}' --version-stamp='${user_config.version_stamp}' \
-  --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}' --setup-notice='${user_config.setup_notice}' \
+  --auto-run-spec-reviews='${user_config.auto_run_spec_reviews}' \
+  --auto-start-pr-reviewer='${user_config.auto_start_pr_reviewer}' --setup-notice='${user_config.setup_notice}' \
   --main-session-handoff-size='${user_config.main_session_handoff_size}' \
   --dispatched-handoff-size='${user_config.dispatched_handoff_size}'
 ```
@@ -83,6 +84,10 @@ it before or between:
 >   `/plugin configure dnbg-workflow`. *(or: ➖ off. On, an issue an agent
 >   files is spec-reviewed without asking you first. Change with
 >   `/plugin configure dnbg-workflow`.)*
+> - ✅ **PR reviewer started for you:** on. Change with
+>   `/plugin configure dnbg-workflow`. *(or: ➖ off. On, sending a PR to review
+>   also starts its reviewer, without asking who starts it. Change with
+>   `/plugin configure dnbg-workflow`.)*
 > - ✅ **Handoff sizes:** `<tokens>` in your own session, `<tokens>` for
 >   orchestrated authors. A ready PR goes to a fresh session at that size.
 >   Change with `/plugin configure dnbg-workflow`.
@@ -111,8 +116,8 @@ lines there are, and what each says:
   "❌ **Bots:** can't be checked until `jq` is installed.", and at
   `state=error` one "❌ **Bots:**" line saying what `references/roles.md` says
   of its `reason=`.
-- **Retrospectives**, **Version stamp** and **Spec reviews without asking**
-  take their state from their checks.
+- **Retrospectives**, **Version stamp**, **Spec reviews without asking** and
+  **PR reviewer started for you** take their state from their checks.
 - **Handoff sizes** takes its two values from the `value=` on the
   `check=main-session-handoff-size` and `check=dispatched-handoff-size` lines.
 - **Auto-update** takes its state from the `check=auto-update` line: ✅ at

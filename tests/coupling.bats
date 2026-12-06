@@ -308,10 +308,25 @@ EOF
   }
 }
 
+@test "auto_start_pr_reviewer defaults to off on both sides" {
+  local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
+  # shellcheck source=../dnbg-workflow/hooks/lib.sh
+  . "$ROOT/dnbg-workflow/hooks/lib.sh"
+
+  [ "$(jq -r '.userConfig.auto_start_pr_reviewer.default' "$manifest")" = "false" ] || {
+    echo "the manifest offers auto_start_pr_reviewer pre-enabled"
+    false
+  }
+  ( unset CLAUDE_PLUGIN_OPTION_AUTO_START_PR_REVIEWER; ! auto_start_pr_reviewer_enabled ) || {
+    echo "an unconfigured session starts PR reviewers without asking"
+    false
+  }
+}
+
 @test "the plugin exposes exactly the intended configuration keys" {
   local keys
   keys=$(jq -r '.userConfig | keys_unsorted[]' "$ROOT/dnbg-workflow/.claude-plugin/plugin.json" | sort | tr '\n' ' ')
-  [ "$keys" = "auto_run_spec_reviews claim_label data_dir dispatched_handoff_size findings_dir main_session_handoff_size owners retrospective_dir retrospectives setup_notice version_stamp worktree_path " ] || {
+  [ "$keys" = "auto_run_spec_reviews auto_start_pr_reviewer claim_label data_dir dispatched_handoff_size findings_dir main_session_handoff_size owners retrospective_dir retrospectives setup_notice version_stamp worktree_path " ] || {
     echo "userConfig keys are: $keys"
     echo "adding one is a deliberate decision, and it gets a row in docs/configuration.md"
     false
@@ -1355,7 +1370,7 @@ tree_agents() {  # -> each agent definition's path
   local section='Handing the issue to its reviewer' o f bad=0
   grep -qF "## $section" "$refs/spec-review-rounds.md" || {
     echo "spec-review-rounds.md lost the '$section' section"; bad=1; }
-  for o in 'Spawn the reviewer (Recommended)' 'My own session'; do
+  for o in 'Spawn the reviewer (Recommended)' 'You start the reviewer'; do
     grep -qF "**\"$o\"**" "$refs/spec-review-rounds.md" || {
       echo "spec-review-rounds.md lost the handoff option '$o'"; bad=1; }
   done
@@ -1382,6 +1397,18 @@ tree_agents() {  # -> each agent definition's path
       echo "filing.md lost the offer option '$o'"; bad=1; }
   done
   [ "$bad" -eq 0 ]
+}
+
+# How a spawned reviewer is dispatched and its questions, failures and close-out
+# handled is written once, and the PR flow and the spec review both cite it.
+@test "the PR flow, the shepherd and the spec review handle a spawned reviewer through one reference" {
+  local s="$ROOT/dnbg-workflow/skills" f
+  for f in git-workflow/references/review-rounds.md git-workflow/references/shepherd.md \
+           issue-workflow/references/spec-review-rounds.md; do
+    grep -qF 'references/spawned-reviewer.md' "$s/$f" || { echo "$f no longer cites spawned-reviewer.md"; false; }
+  done
+  # The closing-line variants are reviewer-start.sh's.
+  ! grep -qF 'if no reviewer is already on this PR' "$s/git-workflow/references/review-rounds.md"
 }
 
 # The batch offer is written once, in filing.md, and each flow that files a
@@ -1716,7 +1743,7 @@ closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it name
 # next line says the guard refuses any other forge, and the `FORGE` guard that
 # refuses with `unsupported-forge` — or is listed here as GitHub-shaped throughout, so a
 # new forge call is one or the other by decision rather than by omission.
-GITHUB_ONLY_SCRIPTS="fetch-tree.sh pr-round.sh pr-sources.sh pr-threads.sh pr-verdict.sh setup-check.sh watch-arm.sh watch-pr.sh"
+GITHUB_ONLY_SCRIPTS="fetch-tree.sh pr-round.sh pr-sources.sh pr-threads.sh pr-verdict.sh reviewer-start.sh setup-check.sh watch-arm.sh watch-pr.sh"
 # The role resolver is the seam itself: it reads the forge from the repo it is
 # given rather than assuming one, so it needs only the refusal for a forge with
 # no backend.

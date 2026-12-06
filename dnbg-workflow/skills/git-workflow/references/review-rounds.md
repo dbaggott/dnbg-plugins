@@ -6,12 +6,12 @@ review, before spawning anything. `SKILL.md` carries the flow up to that point;
 
 ## Watching for the first review
 
-When the operator picks "Send to review" in `SKILL.md`'s picker, or otherwise signals the PR is ready (says "ready", "go", "mark it ready", etc.):
+When the operator picks a "Send to review" option in `SKILL.md`'s picker, or otherwise signals the PR is ready (says "ready", "go", "mark it ready", etc.):
 
 1. Note the time, then run `"<skill-dir>/../../scripts/as-role.sh" author <repo> -- gh pr ready <num> --repo <repo>` if the PR isn't already out of draft. That time is the first arm's `since`, per the first-arm rule in `watch-issue.sh`'s header: the review responds to this step. A PR already out of draft was ready before this step, so its review responds to your last push instead: take `since` from your last commit, `gh pr view <num> --repo <repo> --json commits --jq '.commits[-1].committedDate'`, which is no later than the push.
 
-   Then, unless you are a shepherd, decide the handoff per `SKILL.md`'s
-   "Handing off at ready". Handing off, skip to step 4.
+   Then, unless you are a shepherd, follow `SKILL.md`'s "Handing off at
+   ready". Handing off, skip to step 4.
 2. **Record the current head SHA.** Everything else the next arm needs comes back on the watch's own `── re-arm ──` line; this is a first arm, so there is nothing yet to carry.
 3. **Spawn `watch-pr.sh`** as a **background** task (Bash `run_in_background: true`, `timeout: 7200000`), and every re-arm of it the same way. Without the timeout a headless session stops the watch after 10 minutes, and it returns no result line. It blocks until something happens, so its idle polling never enters the conversation, and the harness wakes you when it returns.
 
@@ -34,41 +34,23 @@ HEAD=$(gh pr view <num> --repo <repo> --json headRefOid --jq .headRefOid)
   --round-dir=<draft directory>
 ```
 
-4. **Say where the review comes from**, unless you are a dispatched agent,
-   whose dispatcher starts the reviewer. Nothing above starts one, and one
-   already waiting on the PR's issue cannot be seen until it posts, so the
-   prompt is given either way. Read whether the reviewer role is set up:
+4. **Start the reviewer, or say who does**, unless you are a dispatched agent,
+   whose dispatcher starts it. `--starts` is the choice made at the picker,
+   `agent` for option 1 and `operator` for option 2. Add `--handoff` when you
+   hand the PR to a shepherd, and one `--pr` per sibling, in merge order: a PR
+   that another sibling depends on comes first. You know the dependencies and
+   the shepherd does not, so it merges in the order you give.
 
    ```bash
-   "<skill-dir>/../../scripts/as-role.sh" --login reviewer <owner>/<repo>
+   "<skill-dir>/../../scripts/reviewer-start.sh" --pr=<PR URL> --starts=<agent|operator> [--handoff]
    ```
 
-   Then end the turn on the closing line in
-   `<skill-dir>/../findings-review/references/report.md`, "The closing line", by what it
-   answered:
-
-   - **`result=OK`**: "**Your move:** if no reviewer is already on this PR,
-     start one in a **new** session: `review <PR URL>`. Leave this session
-     open: it is watching for the first review."
-   - **`result=ERROR reason=not-configured`**: "**Your move:** no reviewer bot
-     is set up, so set one up first with `reviewer-setup`. Then start a
-     reviewer in a **new** session: `review <PR URL>`. Leave this session open:
-     it is watching for the first review."
-   - **Any other `result=ERROR`**: "**Your move:** the reviewer bot cannot
-     run until this is fixed: <its `reason=` and the line printed under it>.
-     Then start a reviewer in a **new** session: `review <PR URL>`. Leave this
-     session open: it is watching for the first review."
-
-   **The handoff form**, when you hand the PR to a shepherd, replaces each
-   line's last sentence, "Leave this session open: it is watching for the
-   first review.", with "Then run `/clear` here, and paste the prompt below.",
-   followed by `take <PR URL> to merge` in a fenced block.
-
-   **For sibling PRs** (`references/multi-repo.md`), the line gives one
-   `review <PR URL>` per sibling, and the handoff form's fenced block holds one
-   `take <PR URL> to merge` line per sibling, in merge order: a PR that another
-   sibling depends on comes first. You know the dependencies and the shepherd
-   does not, so it merges in the order you give.
+   At `spawn=yes`, dispatch the reviewer per `references/spawned-reviewer.md`,
+   which also says how you handle its reports. Either way, end the turn on what
+   the script printed after its first line, verbatim, as the closing line in
+   `<skill-dir>/../findings-review/references/report.md`, "The closing line".
+   When an earlier action is still the operator's, a `**Done:**` line's text
+   goes under **Your move:** with it.
 
 **Re-arm from the line the watch prints, not from the clock.** Every result you
 re-arm from is preceded by a `── re-arm ──` line carrying the next invocation

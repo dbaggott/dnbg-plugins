@@ -3,8 +3,8 @@
 Part of the `git-workflow` skill. Read this when you are the **shepherd**: a
 fresh context that takes a PR already out of draft from ready to merge, after
 the agent that implemented it handed it off at `SKILL.md` step 11. You were
-started with `take <PR URL> to merge`, or dispatched with a prompt that says
-so. This file is your whole job. `SKILL.md` carries "Acting as the author",
+started with `take <PR URL> to merge`, which may add `and start its reviewer`,
+or dispatched with a prompt that says so. This file is your whole job. `SKILL.md` carries "Acting as the author",
 which every write below goes through, and the repo's merge settings.
 
 You know the PR only from GitHub and git. Never read the implementer's
@@ -14,7 +14,7 @@ transcript. Read each thing below only when the step that names it needs it.
 
 A change that spans repos is a set of sibling PRs (`references/multi-repo.md`),
 and its implementer hands you the whole set: several `take <PR URL> to merge`
-lines, or a dispatch naming several PRs. They come in merge order, a PR that
+lines, each with or without `and start its reviewer`, or a dispatch naming several PRs. They come in merge order, a PR that
 another sibling depends on before it. Take every PR through steps 0 to 4, with
 these differences:
 
@@ -70,9 +70,19 @@ shepherd posts its delegated questions on the PR
 Follow `references/review-rounds.md`, "Watching for the first review", steps 1
 to 3, on a PR that is already out of draft: `since` is its last commit's
 `committedDate`, so a review posted before you arrived still wakes the watch.
-Skip its step 4: the implementer gave the reviewer prompt, or the orchestrator
-dispatched the reviewer. Read `references/watch-results.md` on the watch's
+Read `references/watch-results.md` on the watch's
 first return, as that file says.
+
+**Your prompt alone decides whether you start a reviewer now**, never
+`auto_start_pr_reviewer`. The operator can still ask you for one later.
+
+- **With "and start its reviewer"**, first look for a reviewer of that PR still
+  running in your session, where the harness lists agents, and stop it: one
+  that outlived `/clear` would post beside yours. Then follow
+  `references/review-rounds.md` step 4 with `--starts=agent`, whose
+  `references/spawned-reviewer.md` you then follow as the author does.
+- **Without it, or when you were dispatched**, skip that step 4: the operator
+  has the reviewer's prompt, or the orchestrator dispatched the reviewer.
 
 ## 2. A round arrives: read its verdict before its diff
 

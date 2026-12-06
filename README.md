@@ -56,7 +56,7 @@ In the repos you’ve [configured](#setup):
 
 | Say | What happens |
 | --- | --- |
-| *add a `--json` flag to the export script* | A worktree, the change, a self-review, a draft PR, and an offer to send it to review |
+| *add a `--json` flag to the export script* | A worktree, the change, a self-review, a draft PR, and an offer to send it to review and start its reviewer |
 | *review `<PR URL>`*, in a second session | The reviewer bot reviews the PR, then re-reviews each push until it merges |
 | *file an issue for the race in the retry path* | A self-contained issue with verified anchors and a proposed approach, then an offer to spec-review it |
 | *review `<issue URL>` as a spec* | The reviewer bot reviews the issue in rounds, answered by the session that wrote it, until it reads `READY` |
@@ -67,7 +67,7 @@ In the repos you’ve [configured](#setup):
 | *review the findings* | What the agents noticed about the code along the way, each one filed, dropped or kept with you |
 | *review the retrospectives* | The friction patterns across runs, with upstream issues drafted for your approval |
 
-Nothing reviews a PR until a reviewer is started: in a second session as above, or by `orchestrate`, which dispatches its own. A bare *review `<issue URL>`* could mean the issue or the PRs that resolve it, so you’ll be asked which.
+Nothing reviews a PR until a reviewer is started. When you send a PR to review, the session offers to start one in the background and answer its rounds, or you start it yourself in a second session, where you can talk to it; `orchestrate` dispatches its own. A bare *review `<issue URL>`* could mean the issue or the PRs that resolve it, so you’ll be asked which.
 
 ## Setup
 

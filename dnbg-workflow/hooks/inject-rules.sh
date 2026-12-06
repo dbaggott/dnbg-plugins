@@ -36,6 +36,19 @@ from it, a fork included, keeps the skills' default. `issue-workflow`'s
 questions that answers.
 EOF
 
+# --- the PR reviewer started without asking ------------------------------------
+#
+# Here for the same reason: a dispatched author's reviewer is its dispatcher's to
+# start.
+auto_start_pr_reviewer_enabled && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
+
+## dnbg-workflow: sending a PR to review starts its reviewer
+
+`auto_start_pr_reviewer` is on for this main session only: an agent spawned
+from it, a fork included, starts no reviewer. `git-workflow`'s "After opening a
+draft PR" says what it changes.
+EOF
+
 # --- handoff sizes -------------------------------------------------------------
 #
 # Here and not in rules-payload.sh, for a narrower reason than the note above:

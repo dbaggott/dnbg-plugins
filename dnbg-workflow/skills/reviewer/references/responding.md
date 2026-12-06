@@ -40,6 +40,9 @@ of the commands below runs behind the resolver:
   post no verdict: `CHANGES_REQUESTED` is still correct, and answering the last
   blocker brings you back here.
   On a disagreement, one back-and-forth max, then defer to the humans and idle.
+- **A comment recording a run** your last verdict is conditional on or asked
+  for — grade it per `references/recorded-runs.md` and post a fresh verdict
+  through `references/re-review.md`, even though HEAD has not moved.
 - **A human (or other bot) review** — respond only with something substantively
   new; otherwise idle.
 - **A top-level comment that @-mentions the bot** — treat it as a direct request:

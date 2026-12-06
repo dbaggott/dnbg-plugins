@@ -6,7 +6,7 @@
 #   watch-pr.sh <owner/repo> <pr> [<last_head>] [<since>] [<slug>] \
 #     --role=author|reviewer [--was-draft] [--last-verdict=<sha>] \
 #     [--last-checks=<names>] [--last-checks-head=<sha>] [--merge-stage] \
-#     [--round-dir=<dir>]
+#     [--round-dir=<dir>] [--now]
 #
 # Exactly one result line, then exit 0:
 #   result=COMMITS  new_head=<sha> activity=0|1 now=<iso>   # someone pushed
@@ -67,6 +67,16 @@
 # (at most FAILED_LOG_LINES lines, for at most FAILED_LOG_JOBS jobs), each under
 # `── failed log ── <job id>`.
 #
+# --now reads once, with no settle, for a caller that has been told something
+# landed and has stopped its background watch. It reports what is new as any run
+# does, or IDLE with `act=rearm`, and its re-arm line never carries --now. A run
+# that delivers no round (IDLE, or a red build alone) hands back the head,
+# `since` and verdict it was given, so a post GitHub does not show yet is left
+# for the next watch. For the same reason a round it does deliver re-arms with
+# `since` at the newest activity it saw, not at `now=`. A failed or degraded read is retried, READ_TRIES reads in
+# all, then ends as that IDLE. It never stops on DIRTY or BLOCKED: those are the
+# next watch's to report, except as the `merge=DIRTY` a burst carries.
+#
 # WHAT --role CHANGES, since it is not a label. An author and a reviewer want
 # mirror images of each other from one PR, and taking it as an argument is what
 # removes the caller's choice of which watcher to run:
@@ -96,7 +106,7 @@ _poll_argv="$*"
 
 REPO=""; PR=""; LAST_HEAD=""; SINCE=""; SLUG=""
 ROLE=""; WAS_DRAFT=0; LAST_VERDICT=""; LAST_CHECKS=""; LAST_CHECKS_HEAD=""; MERGE_STAGE=0
-ROUND_DIR=""
+ROUND_DIR=""; ONCE=0
 bad=0; pos=0
 for arg in "$@"; do
   case "$arg" in
@@ -106,6 +116,7 @@ for arg in "$@"; do
     --last-checks=*)  LAST_CHECKS="${arg#--last-checks=}" ;;
     --last-checks-head=*) LAST_CHECKS_HEAD="${arg#--last-checks-head=}" ;;
     --merge-stage)    MERGE_STAGE=1 ;;
+    --now)            ONCE=1 ;;
     --round-dir=*)    ROUND_DIR="${arg#--round-dir=}" ;;
     --*)              bad=1 ;;
     *) pos=$(( pos + 1 ))
@@ -200,6 +211,11 @@ FAILED_LOG_JOBS=${FAILED_LOG_JOBS:-3}
 # terminal report by as much.
 TERMINAL_CONFIRM=${TERMINAL_CONFIRM:-10}
 case $TERMINAL_CONFIRM in ''|0*|*[!0-9]*) fatal bad-args ;; esac
+
+# How many reads a --now run makes before it gives up, and the seconds between.
+READ_TRIES=${READ_TRIES:-3}
+READ_RETRY=${READ_RETRY:-3}
+reads_failed=0
 
 poll_init
 
@@ -327,12 +343,12 @@ act_for() {  # <result> [window_left]
     CHECKS:author) echo fix ;;
     CLOSED:author) echo cleanup ;;
     BLOCKED:author) echo report ;;
-    # A run cut short at the ceiling goes on, and so does a merge-stage window
-    # whose `merge=` names a cause with a remedy. Any other author IDLE is news:
-    # at the review stage a reviewer that never answered, at the merge stage a
-    # merge that never came.
+    # A --now run had no window to run out. A run cut short at the ceiling goes
+    # on, and so does a merge-stage window whose `merge=` names a cause with a
+    # remedy. Any other author IDLE is news: at the review stage a reviewer that
+    # never answered, at the merge stage a merge that never came.
     IDLE:author)
-      if [ -n "${2:-}" ] || { [ "$MERGE_STAGE" = 1 ] && [ -n "$idle_merge" ]; }; then
+      if [ "$ONCE" = 1 ] || [ -n "${2:-}" ] || { [ "$MERGE_STAGE" = 1 ] && [ -n "$idle_merge" ]; }; then
         echo rearm
       else
         echo report
@@ -348,9 +364,14 @@ act_for() {  # <result> [window_left]
 report_idle() {
   local held=""
   NOW=$(poll_now_iso)
-  split_left=$(poll_split_left)
+  if [ "$ONCE" = 0 ]; then
+    split_left=$(poll_split_left)
+  elif [ "$MERGE_STAGE" = 0 ]; then
+    # `merge=` explains a window that ran out, and a block is normal in review.
+    idle_merge=""
+  fi
   report_start
-  if have_burst; then
+  if [ "$ONCE" = 1 ] || have_burst; then
     watch_rearm "$(rearm_cmd "$ORIG_HEAD" "$ORIG_SINCE" "$ORIG_VERDICT")"
     held=" since=$ORIG_SINCE"
   else
@@ -431,6 +452,13 @@ read_failures() {
     END { printf "%s", out }')
 }
 
+# The time of the latest post this run counted as new, or the `since` it was given.
+newest_activity() {
+  printf '%s' "$J" | jq -r --arg s "$SINCE" --arg slug "$SLUG" '
+    [ $s, ((.reviews[]?, .comments[]?, .inline[]?)
+        | select(.author != $slug and .author != ($slug + "[bot]")) | .at) ] | max'
+}
+
 report_burst() {
   local checks_only=0
   if [ -n "$saw_checks" ] && [ "$saw_ready" = 0 ] && [ "$saw_commits" = 0 ] \
@@ -454,7 +482,13 @@ report_burst() {
   # makes every move up to now handled.
   rearm_head="$obs_head"
   [ -n "$saw_checks" ] && checks_baseline="$saw_checks"
-  watch_rearm "$(rearm_cmd)"
+  if [ "$ONCE" = 1 ] && [ "$checks_only" = 1 ]; then
+    watch_rearm "$(rearm_cmd "$ORIG_HEAD" "$ORIG_SINCE" "$ORIG_VERDICT")"
+  elif [ "$ONCE" = 1 ]; then
+    watch_rearm "$(rearm_cmd "" "$(newest_activity)")"
+  else
+    watch_rearm "$(rearm_cmd)"
+  fi
   local ck="" mg=""
   [ -n "$saw_checks" ] && ck=" checks=$(shq "$saw_checks")"
   [ -n "$stop_merge" ] && mg=" merge=$stop_merge"
@@ -499,6 +533,13 @@ nap() {
   if [ "$terminal_seen" = 1 ]; then poll_nap "$TERMINAL_CONFIRM"; else poll_nap; fi
 }
 
+# After a read a --now run cannot use: wait for the next one, or end the run.
+retry_read() {
+  reads_failed=$(( reads_failed + 1 ))
+  [ "$reads_failed" -lt "$READ_TRIES" ] || report_idle
+  poll_nap "$READ_RETRY"
+}
+
 while :; do
   OUT=$("$HERE/fetch-pr-state.sh" "$REPO" "$PR" 2>/dev/null) || OUT=""
   # The tick's one clock read, after the fetch so every deadline below is fresh.
@@ -521,6 +562,7 @@ while :; do
     *)                      watch_fail pr-view report_error ;;
   esac
 
+  if [ "$ok" = 0 ] && [ "$ONCE" = 1 ]; then retry_read; continue; fi
   if [ "$ok" = 0 ]; then
     poll_reset
     if [ "$settle_until" != 0 ] && [ "$holding_draft" = 0 ] \
@@ -547,6 +589,9 @@ while :; do
     report_start
     echo "result=CLOSED state=$STATE act=$(act_for CLOSED)"; exit 0
   fi
+
+  # Reporting from half a read would advance `since` past the half it missed.
+  if [ "$ONCE" = 1 ] && [[ "$LINE" == *degraded=* ]]; then retry_read; continue; fi
 
   [ -z "$obs_head" ] && [ -n "$HEAD" ] && obs_head="$HEAD"
 
@@ -664,7 +709,10 @@ while :; do
     [ "$MSTATUS" = unrecognised ] && idle_merge="unrecognised:$MCAUSE"
     # A conflict is worth stopping for at any stage — it is never the normal
     # state of a PR, and nothing the reviewer does clears it.
-    [ "$MSTATUS" = dirty ] && report_stop DIRTY
+    if [ "$MSTATUS" = dirty ]; then
+      [ "$ONCE" = 1 ] || report_stop DIRTY
+      stop_merge=DIRTY
+    fi
     # A terminal block is only a stop once the review is over. While a review is
     # running it is the NORMAL state of a healthy PR: with
     # `required_conversation_resolution` on, one open thread makes GitHub report
@@ -691,6 +739,11 @@ while :; do
   fi
 
   [ "$saw_ready" = 1 ] && report_burst
+
+  if [ "$ONCE" = 1 ]; then
+    if [ "$holding_draft" = 0 ] && have_burst; then report_burst; fi
+    report_idle
+  fi
 
   if [ "$changed" = 1 ]; then
     poll_reset

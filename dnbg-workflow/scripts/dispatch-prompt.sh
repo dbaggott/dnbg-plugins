@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print the prompt for one `orchestrate` dispatch. The caller decides which
+# Print the prompt for one dispatch of an author, a shepherd or a reviewer. The caller decides which
 # facts apply; the wording, the order of the lines, and which parts exclude
 # each other are here.
 #
@@ -10,10 +10,11 @@
 #   dispatch-prompt.sh shepherd --pr=<PR URL> --branch=<branch> [--worktree=<path>]
 #     [--pr=<PR URL> …]… [--issue=<URL>]… [<died part>…] --draft-dir=<path>
 #   dispatch-prompt.sh reviewer --issue=<URL>… --draft-dir=<path>
+#   dispatch-prompt.sh reviewer --pr=<PR URL> --draft-dir=<path>
 #
 # Several `--issue` on an author or a reviewer are one set resolved by one PR.
 # Several `--pr` are sibling PRs, for a shepherd in merge order. An author's
-# `--pr` is an open PR it continues. A `--worktree` belongs to the `--pr` before
+# `--pr` is an open PR it continues, and a reviewer's the one PR it reviews. A `--worktree` belongs to the `--pr` before
 # it; an author's may come before any, for work with no PR yet.
 # `--base` is the branch to stack on, and `--base-pr` the PR it belongs to.
 #
@@ -81,7 +82,7 @@ for arg in "$@"; do
   esac
   case "$ROLE:$FLAG" in
     *:--issue|*:--draft-dir) ;;
-    author:*|shepherd:--pr|shepherd:--branch|shepherd:--worktree) ;;
+    author:*|reviewer:--pr|shepherd:--pr|shepherd:--branch|shepherd:--worktree) ;;
     shepherd:--died|shepherd:--unpushed|shepherd:--answering|shepherd:--created) ;;
     *) fail "$ROLE takes no $FLAG" ;;
   esac
@@ -126,11 +127,14 @@ N=${#ISSUES[@]}
 [ -n "$DRAFT_DIR" ] || fail "--draft-dir is required"
 if [ "$ROLE" = shepherd ]; then
   [ "$P" -ge 0 ] || fail "a shepherd needs a --pr"
+elif [ "$ROLE" = reviewer ] && [ "$P" -ge 0 ]; then
+  [ "$N" -eq 0 ] || fail "a reviewer takes --issue or --pr, not both"
+  [ "$P" -eq 0 ] || fail "a reviewer takes one --pr; dispatch one reviewer per PR"
 else
   [ "$N" -gt 0 ] || fail "$ROLE needs an --issue"
 fi
 for (( i = 0; i <= P; i++ )); do
-  [ -n "${BRANCHES[i]}" ] || fail "${PRS[i]} needs its --branch"
+  [ "$ROLE" = reviewer ] || [ -n "${BRANCHES[i]}" ] || fail "${PRS[i]} needs its --branch"
 done
 [ -z "$BASE$BASE_PR" ] || { [ -n "$BASE" ] && [ -n "$BASE_PR" ]; } \
   || fail "--base and --base-pr go together"
@@ -220,7 +224,9 @@ died() {
 }
 
 reviewer() {
-  if [ "$N" -eq 1 ]; then
+  if [ "$P" -eq 0 ]; then
+    echo "Review ${PRS[0]}, in \`reviewer\`'s PR mode."
+  elif [ "$N" -eq 1 ]; then
     echo "Act as the reviewer on $ISSUE_LIST, in \`reviewer\`'s issue mode."
   else
     echo "Act as the reviewer on $ISSUE_LIST, one set resolved by one PR, in \`reviewer\`'s issue mode. Post the assignment comment on each issue, discover PRs from every issue, grade the PR against every issue's acceptance criteria, keep at most one issue wait, over the issues still open, and end once every issue is closed and no PR on any of them is open."

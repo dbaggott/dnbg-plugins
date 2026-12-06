@@ -2,7 +2,8 @@
 # What a dnbg-workflow install still needs, for the `setup` skill. Read-only.
 #
 #   setup-check.sh [--owners=<value>] [--retrospectives=<value>] [--version-stamp=<value>]
-#                  [--auto-run-spec-reviews=<value>] [--setup-notice=<value>]
+#                  [--auto-run-spec-reviews=<value>] [--auto-start-pr-reviewer=<value>]
+#                  [--setup-notice=<value>]
 #                  [--main-session-handoff-size=<value>] [--dispatched-handoff-size=<value>]
 #
 # One line per check, then exactly one result line, then exit 0:
@@ -14,6 +15,7 @@
 #   check=retrospectives state=<on|off>
 #   check=version-stamp state=<on|off>
 #   check=auto-run-spec-reviews state=<on|off>
+#   check=auto-start-pr-reviewer state=<on|off>
 #   check=setup-notice state=<on|off>
 #   check=main-session-handoff-size value=<tokens>
 #   check=dispatched-handoff-size value=<tokens>
@@ -30,8 +32,8 @@
 # `claude` on PATH that prints one, `roles` and `plugins` without `jq`,
 # `plugins` without Claude Code's record of installs, `auto-update` without
 # `jq`, at `self=none` or with no entry for the marketplace. `retrospectives`,
-# `version-stamp`, `auto-run-spec-reviews`, `setup-notice`, the two handoff
-# sizes, `plugins`, `auto-update` and `summary-dir` are never open.
+# `version-stamp`, `auto-run-spec-reviews`, `auto-start-pr-reviewer`,
+# `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and `summary-dir` are never open.
 #
 # The `claude-code` floor is `dnbg-comforts`' higher one while that plugin is
 # installed for the user or for this project, which is `CLAUDE_PROJECT_DIR` or
@@ -42,8 +44,8 @@
 # each from `${user_config.<key>}` in its own text. An option nobody has set
 # substitutes nothing there, so a value that is still that placeholder is read
 # as unset, as an empty one and an absent flag are. Unset is off for
-# `retrospectives`, `version-stamp` and `auto-run-spec-reviews` and on for
-# `setup-notice`, which is the session-start notice `hooks/setup-nudge.sh`
+# `retrospectives`, `version-stamp`, `auto-run-spec-reviews` and
+# `auto-start-pr-reviewer` and on for `setup-notice`, which is the session-start notice `hooks/setup-nudge.sh`
 # prints while this check's result is `setup=incomplete`. A handoff size is the
 # value in force: the option when it is a positive whole number, else the
 # default `hooks/lib.sh` falls back to, as `hooks/inject-rules.sh` reads it.
@@ -80,7 +82,7 @@ SIBLING_PLUGINS="dnbg-practices dnbg-work-summary dnbg-agent-summaries"
 CLAUDE_CODE_FLOOR=2.1.207
 COMFORTS_FLOOR=2.1.299
 
-OWNERS=""; RETROSPECTIVES=""; VERSION_STAMP=""; AUTO_RUN_SPEC_REVIEWS=""; SETUP_NOTICE=""
+OWNERS=""; RETROSPECTIVES=""; VERSION_STAMP=""; AUTO_RUN_SPEC_REVIEWS=""; AUTO_START_PR_REVIEWER=""; SETUP_NOTICE=""
 MAIN_SESSION_HANDOFF_SIZE=""; DISPATCHED_HANDOFF_SIZE=""
 for arg in "$@"; do
   case "$arg" in
@@ -88,6 +90,7 @@ for arg in "$@"; do
     --retrospectives=*) RETROSPECTIVES="${arg#*=}" ;;
     --version-stamp=*) VERSION_STAMP="${arg#*=}" ;;
     --auto-run-spec-reviews=*) AUTO_RUN_SPEC_REVIEWS="${arg#*=}" ;;
+    --auto-start-pr-reviewer=*) AUTO_START_PR_REVIEWER="${arg#*=}" ;;
     --setup-notice=*) SETUP_NOTICE="${arg#*=}" ;;
     --main-session-handoff-size=*) MAIN_SESSION_HANDOFF_SIZE="${arg#*=}" ;;
     --dispatched-handoff-size=*) DISPATCHED_HANDOFF_SIZE="${arg#*=}" ;;
@@ -200,6 +203,7 @@ fi
 echo "check=retrospectives state=$(on_or_off "$RETROSPECTIVES")"
 echo "check=version-stamp state=$(on_or_off "$VERSION_STAMP")"
 echo "check=auto-run-spec-reviews state=$(on_or_off "$AUTO_RUN_SPEC_REVIEWS")"
+echo "check=auto-start-pr-reviewer state=$(on_or_off "$AUTO_START_PR_REVIEWER")"
 echo "check=setup-notice state=$(on_unless_false "$SETUP_NOTICE")"
 echo "check=main-session-handoff-size value=$(resolve_handoff_size \
   "$(unset_if_placeholder "$MAIN_SESSION_HANDOFF_SIZE")" "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE")"

@@ -68,6 +68,12 @@
       "description": "On, in your own session, an issue an agent files is spec-reviewed by a reviewer subagent without the \"Spec-review <issue> now?\" question, unless you said beforehand not to review it; and \"Who runs the spec review?\" at a tracking-issue or set hand-over is answered with a spawned reviewer. Agents dispatched by another agent are unaffected. Off, both questions are asked.",
       "default": false
     },
+    "auto_start_pr_reviewer": {
+      "type": "boolean",
+      "title": "Start the PR reviewer when you send a PR to review",
+      "description": "On, in your own session, \"Send to review\" also starts a reviewer subagent on the PR, and the session answers its rounds. You still decide when to send. Agents dispatched by another agent are unaffected. Off, the question also asks who starts the reviewer.",
+      "default": false
+    },
     "main_session_handoff_size": {
       "type": "number",
       "title": "Main-session handoff size (tokens)",

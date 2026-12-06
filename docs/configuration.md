@@ -27,6 +27,7 @@ Edit with `/plugin configure dnbg-workflow`.
 | `retrospectives` | off | On: each agent writes a file on where the process slowed it when its work ends. Off: it reports in chat only where a skill was wrong or had to be worked around |
 | `retrospective_dir` | `<data_dir>/retrospectives` | Where those files go. Absolute or under `~/` |
 | `auto_run_spec_reviews` | off | On, in your own session: an issue an agent files is spec-reviewed without the "Spec-review <issue> now?" question, unless you said beforehand not to review it, and "Who runs the spec review?" is answered with a spawned reviewer. Agents dispatched by another agent are unaffected |
+| `auto_start_pr_reviewer` | off | On, in your own session: "Send to review" also starts a reviewer subagent on the PR, and the session answers its rounds. You still decide when to send. Agents dispatched by another agent are unaffected |
 | `main_session_handoff_size` | `200000` | Context size, in tokens, at which an implementer in your own session hands its ready PR to a fresh shepherd session, which costs you a `/clear` and a pasted prompt. Assumes a 1M-token context window: on a 200K window, set `100000` |
 | `dispatched_handoff_size` | `100000` | Context size, in tokens, at which the orchestrator hands an author it dispatched to a fresh shepherd subagent once its PR is ready |
 | `version_stamp` | off | On: PR descriptions, reviews and issue claim comments end with a hidden `<!-- dnbg-workflow <version> -->` |

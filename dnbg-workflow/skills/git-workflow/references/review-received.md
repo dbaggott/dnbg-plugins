@@ -1,7 +1,8 @@
 # Git workflow: a review comes in
 
-Part of the `git-workflow` skill. Read this when the review watch reports a
-review (`result=ACTIVITY` in `references/watch-results.md`). A clean review ends
+Part of the `git-workflow` skill. Read this when the review watch, or its
+`--now` run, reports a review (`result=ACTIVITY` in
+`references/watch-results.md`). A clean review ends
 here with the merge handoff; a review with findings continues in
 `references/review-findings.md`.
 
@@ -58,7 +59,9 @@ With the verdict confirmed and that body read, tell the operator the PR is ready
 The handoff ends on that closing line, the command repeated, per
 `<skill-dir>/../findings-review/references/report.md`, "The closing line", and
 its notification, per the always-on rule "Notify when the operator owes an action", unless you
-are a dispatched agent, which ends on Actionable.
+are a dispatched agent, which ends on Actionable. The approval handoff of a
+reviewer you spawned goes above the closing line, per
+`references/spawned-reviewer.md`, "Its other reports on a PR".
 
 **Spawn the watcher — that edited re-arm line — before you send that message** — the "I'm watching for the merge now" line is a claim about a watcher that's actually running, so it must not go out on its own. If for any reason you don't spawn one (e.g. the PR is already merged by the time you'd report), drop that claim, in the closing line too, and say what's actually true instead.
 

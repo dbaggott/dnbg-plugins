@@ -39,7 +39,9 @@ in `references/merge-wait.md` reports as `CLOSED state=MERGED`.
 
 ### Then close out
 
-The merge or the close without one ends your part of the work: close out. Report
+The merge or the close without one ends your part of the work: close out. With a
+reviewer you spawned, its close-out comes first, per
+`references/spawned-reviewer.md`, "Its other reports on a PR". Report
 per `<skill-dir>/../findings-review/references/report.md`, a delta against the
 handoff report `references/merge.md` gave, with Summary opening with the PR's
 full URL and the cleanup, or the close. Close out per

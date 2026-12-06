@@ -76,7 +76,8 @@ each report by its first line.
   cannot get its own login from the role resolver reports `reason=role`
   instead. On the reviewer side you pass the slug, so it cannot be that.
 - **No `result=` line at all** — the task was killed or failed rather than
-  returning (a session ending, a reload, exit 143). This is the dangerous one,
+  returning (a session ending, a reload, exit 143), and not stopped by you for
+  "Told that a round is ready" below. This is the dangerous one,
   because it looks exactly like a quiet PR while being the opposite: the
   watcher stopped observing and anything pushed since is unreported. **Never
   treat a missing result as "nothing changed."** Arm from GitHub rather than
@@ -133,6 +134,17 @@ The same applies after a watch is **paused and resumed** — an operator interru
 a session restart. The gap is invisible from the watcher's side, so re-establish
 HEAD from GitHub before deciding anything rather than continuing from the state
 you had when it stopped.
+
+## Told that a round is ready
+
+The author that spawned you may send `Round ready at <sha>.`, or that the PR is
+closed, before your watch reports it. If you have already handled that, ignore
+the message. If the watch has already returned, use its result. Otherwise stop
+the watch with the harness's task-stop tool, by its task id, and run the command
+it was armed with again, in the foreground, with the same arguments and `--now`
+added: it reads once, without settling. Handle its result, and its
+`── re-arm ──` line, as if the background watch had returned them. An `IDLE`
+here means GitHub does not show the round yet, and that watch will catch it.
 
 ## End state
 
