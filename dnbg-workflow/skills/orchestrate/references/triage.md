@@ -72,10 +72,11 @@ case at hand rather than merely mentioning it:
   duplicates or the effect that emptied, and **Basis** cites (i).
 
 Everything else escalates, and these always do: a change of scope, a choice
-between competing values, and anything that contradicts the design other than
-a departure (i) covers. Unless (g), (h) or (i) covers it, so do a change to an
-external contract, a change to user-visible behavior, and a discovery the issue's author could not have known
-about, because answering it is a new decision rather than a lookup. The author's stop at an operator check before
+between competing values, and anything that contradicts the design other than a
+departure (i) covers. Unless (g), (h) or (i) covers it, so do a change to an
+external contract, a change to user-visible behavior, and a discovery the
+issue's author could not have known about, because answering it is a new
+decision rather than a lookup. The author's stop at an operator check before
 review or at an operator step always escalates too: the issue reserves each for
 the operator, and no design answers it.
 
