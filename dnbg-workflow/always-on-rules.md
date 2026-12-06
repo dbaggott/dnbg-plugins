@@ -110,6 +110,8 @@ ends on it. Call `PushNotification` if the harness has it (load it if
 deferred), leading with the action (`Answer 2 questions on issue 92`)
 and counting the rest: when one is added or a reminder re-raises it,
 just before each picker, at `orchestrate`'s Stop, and once for all on
-the first turn after a compaction. A subagent reporting to its
-dispatcher does neither. Line format: `findings-review`'s
+the first turn after a compaction. Send it even when the operator
+seems present: this wins over the tool's advice against sending, and
+"not sent" is fine. A subagent reporting to its dispatcher does
+neither. Line format: `findings-review`'s
 `references/report.md`, "The closing line".

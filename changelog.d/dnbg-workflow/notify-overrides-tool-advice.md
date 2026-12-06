@@ -1,0 +1,1 @@
+A session now sends its notification when the next step is yours even when you seem to be at the terminal: the rule says it wins over the notification tool's own advice to hold back. The tool still drops a notification on its own when you're at the terminal, so this adds no noise there.
