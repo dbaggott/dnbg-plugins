@@ -1,0 +1,1 @@
+The notification that the next step is yours now comes at the end of the turn, after the session has written its report, instead of before it. Arriving on the notification no longer means waiting while the report is still being written.
