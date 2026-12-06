@@ -11,7 +11,9 @@ posting. This adds checks to each pass, and changes what the round comment says.
 ## Mechanical additions
 
 - **Every required section is present**, under the names `tracking-issue.md`
-  gives. Its optional sections are not findings when absent.
+  gives. Its optional sections are not findings when absent. A missing Overview
+  is an observation, never blocking, once the decision log has its acceptance
+  row (`tracking-issue.md`, "Acceptance").
 - **Every cited ID resolves.** Collect every `C#`, `R#`, `D#`, `Q#` and `A#`
   the body cites, and confirm each has an entry. A token that is not a citation
   into this body — an instance type, a paper size — is not one. Then, per

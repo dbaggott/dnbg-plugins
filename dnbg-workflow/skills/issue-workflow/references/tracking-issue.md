@@ -29,6 +29,8 @@ when the children are filed.
 
 Required, in this order, even while a log is still empty:
 
+- **Overview** — after the opening paragraph, per `creating.md`, "Open with an
+  Overview". Nothing in a tracking issue is folded.
 - **Problem**, **Goals**, **Non-goals** — as in any issue.
 - **Constraints** (`C#`) — verified facts the design rests on, each with the
   method that checked it, so it can be re-run when the world may have moved.
