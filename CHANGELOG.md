@@ -10,6 +10,14 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.30 — 2026-12-07
+
+`orchestrate` now hands a ready PR from its author to a fresh shepherd at 150K
+tokens of author context, up from 100K. Measured handoffs of smaller contexts
+mostly cost more than they saved. A `dispatched_handoff_size` you set yourself
+still applies, and the size for your own sessions stays at 200K.
+
+
 ## dnbg-workflow 2026.12.29 — 2026-12-06
 
 `git-workflow` now has authors run a repo's own checks instead of leaving them
