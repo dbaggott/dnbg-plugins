@@ -76,7 +76,7 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   has_line "check=auto-run-spec-reviews state=off"
   has_line "check=setup-notice state=on"
   has_line "check=main-session-handoff-size value=200000"
-  has_line "check=dispatched-handoff-size value=100000"
+  has_line "check=dispatched-handoff-size value=150000"
   has_line "check=plugins state=unknown self=none installed=none"
   has_line "check=auto-update state=unknown"
   has_line "check=summary-dir state=unknown"
@@ -127,7 +127,7 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   for v in '' 200K 0 -1 1.5; do
     check --main-session-handoff-size="$v" --dispatched-handoff-size="$v"
     has_line "check=main-session-handoff-size value=200000"
-    has_line "check=dispatched-handoff-size value=100000"
+    has_line "check=dispatched-handoff-size value=150000"
   done
 }
 

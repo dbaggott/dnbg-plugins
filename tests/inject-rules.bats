@@ -533,7 +533,7 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
   stub_path jq git gh
   run_hook_handoff - -
   [ "$output" = "$DEFAULT_PAYLOAD" ]
-  run_hook_handoff 200000 100000
+  run_hook_handoff 200000 150000
   [ "$output" = "$DEFAULT_PAYLOAD" ]
 }
 
@@ -543,7 +543,7 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
   [ "$status" -eq 0 ]
   [[ "$output" == "$DEFAULT_PAYLOAD"* ]]
   [[ "$output" == *"**main-session handoff size** is 100000 tokens"* ]]
-  [[ "$output" == *"**dispatched handoff size** is 100000 tokens"* ]]
+  [[ "$output" == *"**dispatched handoff size** is 150000 tokens"* ]]
 }
 
 @test "a changed dispatched handoff size is announced with both values in force" {
@@ -563,7 +563,7 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
   done
   run_hook_handoff 0000000000150000 junk
   [[ "$output" == *"**main-session handoff size** is 150000 tokens"* ]]
-  [[ "$output" == *"**dispatched handoff size** is 100000 tokens"* ]]
+  [[ "$output" == *"**dispatched handoff size** is 150000 tokens"* ]]
 }
 
 @test "stays silent about handoff sizes when the rules file is missing" {

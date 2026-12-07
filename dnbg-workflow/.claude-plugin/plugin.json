@@ -83,8 +83,8 @@
     "dispatched_handoff_size": {
       "type": "number",
       "title": "Dispatched handoff size (tokens)",
-      "description": "Context size, in tokens written in full (e.g. 100000, no 'K'), at which the orchestrator hands an author it dispatched to a fresh shepherd subagent once its PR is ready. Needs nothing from you. Empty, non-numeric or not positive uses 100000.",
-      "default": 100000
+      "description": "Context size, in tokens written in full (e.g. 150000, no 'K'), at which the orchestrator hands an author it dispatched to a fresh shepherd subagent once its PR is ready. Needs nothing from you. Empty, non-numeric or not positive uses 150000.",
+      "default": 150000
     },
     "setup_notice": {
       "type": "boolean",

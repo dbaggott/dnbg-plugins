@@ -133,7 +133,7 @@ DEFAULT_FINDINGS_DIR="$DEFAULT_DATA_DIR/findings"
 # hands a ready PR to a fresh shepherd context: one for an implementer in a main
 # session, one the orchestrator applies to a dispatched author.
 DEFAULT_MAIN_SESSION_HANDOFF_SIZE=200000
-DEFAULT_DISPATCHED_HANDOFF_SIZE=100000
+DEFAULT_DISPATCHED_HANDOFF_SIZE=150000
 
 # The namespace every claim label has to sit in. `issue-workflow`'s in-progress
 # check matches this prefix rather than an enumerated list, deliberately, so that
