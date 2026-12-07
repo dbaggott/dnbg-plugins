@@ -46,6 +46,10 @@ name: Release
 on:
   push:
     branches: [main]
+  # For a push whose run never started: GitHub refuses to re-run a
+  # `startup_failure`. A dispatch carries no `head_commit`, so the loop guard
+  # below lets it through.
+  workflow_dispatch:
 
 jobs:
   release:
@@ -85,7 +89,7 @@ jobs:
     concurrency:
       group: release
       cancel-in-progress: false
-    # Two guards, both load-bearing.
+    # Each guard here is load-bearing.
     #
     # 1. Loop guard. The release PR's squash merge lands a commit on main whose
     #    message starts with this prefix, which would otherwise re-trigger this
@@ -100,8 +104,12 @@ jobs:
     #    build their own marketplace. `vars` rather than `secrets` because the
     #    secrets context is unavailable in a job-level `if`; an App ID isn't
     #    secret anyway, so it belongs in a variable regardless.
+    #
+    # 3. Ref guard. A dispatch runs the chosen ref's copy of this file, so one
+    #    from a branch would publish using that branch's unmerged steps.
     if: >-
       ${{ vars.RELEASE_APP_ID != ''
+          && github.ref == 'refs/heads/main'
           && !startsWith(github.event.head_commit.message, 'auto: release') }}
     steps:
       - name: Generate GitHub App token
