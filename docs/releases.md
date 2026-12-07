@@ -105,3 +105,6 @@ Changelog fragments. A plugin with pending fragments under
 whose author forgot a fragment does not ship, and nothing breaks except that the
 version doesn't move. [`CONTRIBUTING.md`](../CONTRIBUTING.md) covers writing
 one, and [`changelog.d/README.md`](../changelog.d/README.md) covers the format.
+
+Each merge to `main` releases whatever is pending. If GitHub fails to start that
+run, start one by hand with `gh workflow run release.yml`.

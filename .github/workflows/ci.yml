@@ -240,8 +240,8 @@ jobs:
         #
         # It matters more here than in most repos because PR CI cannot catch a
         # broken workflow by running it — and for `release.yml` it never will,
-        # since that one triggers only on push to `main`. Merging is the only way
-        # to execute it, so static analysis is the only check available.
+        # since every run of that one publishes whatever is pending on `main`.
+        # Static analysis is the only check available before merge.
         #
         # Beyond syntax, actionlint checks `${{ }}` expressions and contexts —
         # the other way a workflow fails at startup — and runs shellcheck over

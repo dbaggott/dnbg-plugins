@@ -46,6 +46,10 @@ name: Release
 on:
   push:
     branches: [main]
+  # For a push whose run never started: GitHub refuses to re-run a
+  # `startup_failure`. A dispatch carries no `head_commit`, so the loop guard
+  # below lets it through.
+  workflow_dispatch:
 
 jobs:
   release:
