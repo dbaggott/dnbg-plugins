@@ -2047,23 +2047,27 @@ dispatch_violations() {  # <file>...
 
 # An inline `--arg body "<…>"` breaks the shell command on the first apostrophe
 # or newline in a finding, and a payload with no `commit_id` attaches the verdict
-# to whatever HEAD is when the POST lands, not the one that was read.
-@test "reviewer posts from --rawfile files, pinned to the reviewed SHA after re-reading the head" {
-  local skill="$ROOT/dnbg-workflow/skills/reviewer/SKILL.md" cmds f
-  cmds=$(pr_command_lines "$skill")
-  grep -q -- '--rawfile body <body-file>' <<<"$cmds" || {
-    echo "reviewer/SKILL.md's post recipe no longer reads the body with --rawfile"; false; }
-  grep -q 'commit_id: \$sha' <<<"$cmds" && grep -q -- '--arg sha "<head-sha>"' <<<"$cmds" || {
-    echo "reviewer/SKILL.md's post recipe no longer pins commit_id to <head-sha>"; false; }
-  grep -q '\[ "\$HEAD_NOW" = "<head-sha>" \]' <<<"$cmds" || {
-    echo "reviewer/SKILL.md's post recipe no longer re-reads the head before posting"; false; }
-  grep -q 'reviewed-sha: \\(\$sha)' <<<"$cmds" || {
-    echo "reviewer/SKILL.md's post recipe no longer stamps reviewed-sha from \$sha"; false; }
+# to whatever HEAD is when the POST lands, not the one that was read. What the
+# script posts is pinned in tests/post-review.bats.
+@test "reviewer posts a review only through post-review.sh, with flags the script takes" {
+  local skill="$ROOT/dnbg-workflow/skills/reviewer/SKILL.md" script="$ROOT/dnbg-workflow/scripts/post-review.sh" flag f
+  local call; call=$(pr_command_lines "$skill" | grep -A3 'scripts/post-review\.sh"')
+  for flag in sha event body inline stamp round-dir; do
+    grep -q -- "--$flag=" <<<"$call" || { echo "reviewer/SKILL.md's call has no --$flag"; return 1; }
+    grep -q -- "^ *--$flag=\*)" "$script" || { echo "post-review.sh takes no --$flag"; return 1; }
+  done
   for f in "$ROOT"/dnbg-workflow/skills/reviewer/*.md "$ROOT"/dnbg-workflow/skills/reviewer/references/*.md \
            "$ROOT"/dnbg-workflow/agents/reviewer-orchestrated.md; do
-    if pr_command_lines "$f" | grep -nE -- '--arg body|gh pr review '; then
-      echo "${f#"$ROOT"/} posts a review with an inline body or without commit_id"; return 1
+    if pr_command_lines "$f" | grep -nE -- '--arg body|gh pr review |/reviews.* --input'; then
+      echo "${f#"$ROOT"/} posts a review without post-review.sh"; return 1
     fi
+  done
+}
+
+@test "each post-review.sh result has its branch in reviewer/SKILL.md" {
+  local skill="$ROOT/dnbg-workflow/skills/reviewer/SKILL.md" r
+  for r in 'result=OK' 'result=HEAD_MOVED' 'reason=server' 'reason=wrong-login' 'reason=bad-line' 'reason=role'; do
+    grep -q "^- \*\*\`$r" "$skill" || { echo "no branch for $r"; return 1; }
   done
 }
 

@@ -101,7 +101,9 @@ which gives each reason's remedy. Read it too when a call that *should* work
 answers `Resource not accessible by integration`. Never post under your own
 account instead; the reviewer has no fallback, by design.
 
-The `gh api` posts below ask for `user.login` back. It must be the bot's,
+The review itself goes up through `post-review.sh` ("Post the review"), which
+calls the resolver and checks the login. The `gh api` posts in
+`references/responding.md` ask for `user.login` back. It must be the bot's,
 `<slug>[bot]`; if it is not, stop and tell the operator before posting anything
 else.
 
@@ -422,91 +424,51 @@ surfaces checked.
 ratify the author's reasoning back at them or restate fixes they can read in
 their own diff.
 
-**Post one atomic review, through the reviews endpoint, pinned to the SHA you
-reviewed.** The verdict *and* every inline comment land as a single review (one
-review per invocation, not a verdict review plus N separate comment threads).
-
-`commit_id` is the full 40-character `<head-sha>` you read the diff at — a
-short one never equals `headRefOid`, so the check below would fail every time.
-Without it GitHub attaches the review to whatever HEAD is when the POST lands,
-so a commit pushed while you were writing gets a verdict on code you never read.
-The call re-reads the head first and stops if it moved; a push in the moment
-between that read and the POST still leaves the review pinned to `<head-sha>`,
-and the watch's next tick sees the newer HEAD.
-
-Write the review body, and each inline comment's body, to its own file in your
-draft directory (`<skill-dir>/../git-workflow/references/draft-files.md`) with
-your file-writing tool, and hand each to `jq --rawfile`. Nothing then passes
-through the shell's quoting, so an apostrophe or a newline in a finding cannot
-break the command — which an inline `--arg "<body>"` does. The payload is built
-before the POST, so a file jq cannot read stops the call rather than posting an
-empty request:
+**Post one review, with the verdict and every inline comment in it.** Write the
+review body, and each inline comment's body, to its own file in your draft
+directory (`<skill-dir>/../git-workflow/references/draft-files.md`) with your
+file-writing tool, then run:
 
 ```bash
-HEAD_NOW="$(gh pr view <n> --repo <repo> --json headRefOid --jq .headRefOid)" || exit 1
-[ "$HEAD_NOW" = "<head-sha>" ] || { echo "HEAD moved: <head-sha> -> $HEAD_NOW"; exit 1; }
-PAYLOAD="$(jq -n --arg sha "<head-sha>" --arg event "<APPROVE or REQUEST_CHANGES>" \
-      --rawfile body <body-file> \
-      --rawfile c1 <comment-1-file> --rawfile c2 <comment-2-file> \
-  '{commit_id: $sha, event: $event,
-    body: ($body + "\n<!-- reviewed-sha: \($sha) -->\n"),
-    comments: [
-      {path: "api/server.go", line: 42, body: $c1},
-      {path: "db/users.py",  line: 88, body: $c2}
-    ]}')" || exit 1
-"<skill-dir>/../../scripts/as-role.sh" reviewer <repo> -- \
-  gh api repos/<repo>/pulls/<n>/reviews --input - <<<"$PAYLOAD" \
-  --jq '{state, commit_id, user: .user.login, submitted_at}'
+"<skill-dir>/../../scripts/post-review.sh" <repo> <n> --sha=<head-sha> \
+  --event=<approve|request-changes> --body=<body-file> \
+  [--inline=<json-file>] [--stamp=<version>] [--round-dir=<draft directory>]
 ```
 
-For a verdict-only review, drop the `comments` array and the `--rawfile` lines
-that feed it.
+- `--sha` is the full 40-character SHA you read the diff at. The review is
+  pinned to it, and the script stamps it into the body, so the body file
+  carries no `reviewed-sha` comment.
+- `--inline`, with `request-changes` only, is a JSON file in your draft
+  directory: `[{"path": "api/server.go", "line": 42, "body_file": "<absolute
+  path>"}]`. `line` must fall inside the diff hunk and counts in the new version
+  of the file; to comment on a removed or unchanged context line, add
+  `"side": "LEFT"`.
+- `--stamp` is the version a `## dnbg-workflow <version>` note named at session
+  start. With no note, leave the flag off, taking the version from nowhere
+  else.
+- `--round-dir` is for your first review of the PR only: the script then prints
+  your first watch call under `── arm ──`. After a re-review, run the watch's
+  own `── re-arm ──` line.
 
-**If HEAD moved, the review you wrote is not the one to post.** Read the commits
-since `<head-sha>`, revise the verdict, body and findings to cover them, and run
-the call again with the new SHA as `<head-sha>`.
+Act on the result line, which comes last:
 
-`event` is `APPROVE` or `REQUEST_CHANGES` (never `COMMENT`); each `comments`
-entry attaches to a line of the `commit_id` commit. **Read the `user` the `--jq`
-prints — `<slug>[bot]`, not your own login.** Your own login means the
-review went out under your name. A submitted review can't be withdrawn, so re-post under the bot and tell
-the operator the stray one is on the PR — it's theirs to dismiss. (Each inline
-comment is still its own resolvable thread authored by the bot — that's what
-`references/responding.md`'s "Resolving inline findings" keys on — but it's submitted as part of the one review,
-not as a stray comment.)
-
-**On a 5xx, don't retry yet — the write may have succeeded.** Read
-`references/post-errors.md`, "A 5xx on the review POST", first.
-
-Each comment's `line` must fall **inside the diff hunk** — GitHub returns 422 for
-a line that isn't part of the diff — and refers to the new version of the file by
-default (`side: RIGHT`). To comment on a removed or unchanged context line, add
-`"side": "LEFT"`.
-
-**If a `## dnbg-workflow <version>` note appeared at session start, end the
-review body with the version stamp it names** — an HTML comment:
-
-```
-<!-- dnbg-workflow <version> -->
-```
-
-It renders invisibly, so it costs the reader nothing, and it is the only record
-of which prompts produced this review: a transcript names the plugin but not its
-version, and transcripts expire while the review does not. Stamp the review body
-only — repeating it on each inline comment says nothing the review body doesn't.
-With no note, take the version from nowhere else and leave the stamp off; a
-wrong stamp is worse than an absent one, since analysis cannot tell them apart.
-
-**The recipe stamps the SHA you reviewed the same way, from `$sha`, always** —
-so the body file carries no SHA of its own to fall out of step with `commit_id`:
-
-```
-<!-- reviewed-sha: <full 40-character SHA> -->
-```
-
-A force-push rewrites a review's `commit_id` (`pr-verdict.sh` holds the
-mechanism), and a review body is never rewritten, so this stamp is the only
-durable record of what you looked at.
+- **`result=OK`**: posted as the bot. `recovered=1` means GitHub answered with
+  an error and the review had landed anyway.
+- **`result=HEAD_MOVED head=<sha>`**: nothing was posted, and the review you
+  wrote is not the one to post. Read the commits since `<head-sha>`, revise the
+  verdict, body and findings to cover them, and run the script again with the
+  new SHA.
+- **`reason=server`, or no result line**: ⚠️ the review may be on the PR. Never
+  run the script again before reading `references/post-errors.md`, "The review
+  may have posted".
+- **`reason=wrong-login url=<review URL>`**: the review went out under another
+  login. A submitted review can't be withdrawn, so re-post under the bot and
+  tell the operator the stray one is on the PR: it's theirs to dismiss.
+- **`reason=bad-line`**: nothing was posted. An inline comment's path or line is
+  outside the diff: fix the entry and run it again.
+- **`reason=role`**: nothing was posted. Take the resolver's reason, on stderr,
+  to `references/post-errors.md`.
+- **Any other reason**: nothing was posted, and stderr says why.
 
 Don't post a stream of individual top-level comments, and don't follow the
 review with a top-level comment that recaps it.
@@ -523,7 +485,7 @@ line `watch-arm.sh` prints, per `references/watch.md`).
 
 1. **Record state** after each action: the HEAD SHA you last reviewed, a
    timestamp marking "handled up to here" (on the first arm, the review's
-   `submitted_at`, which the post above prints, per the first-arm rule in
+   `submitted_at`, per the first-arm rule in
    `watch-issue.sh`'s header; a re-arm runs the printed `── re-arm ──` line, which carries it, per
    `references/watch.md`), and the SHA of the verdict you last handled — nothing
    yet, on a first arm.
@@ -534,8 +496,9 @@ line `watch-arm.sh` prints, per `references/watch.md`).
    string against what GitHub returns, so a short SHA can never match; it is
    refused (`result=ERROR reason=bad-args`). `<last_verdict_sha>` is compared
    against `commit.oid` the same way and is refused the same way.
-2. **Spawn `watch-pr.sh`** as a **background** task with `timeout: 7200000`, on
-   a re-arm by running its printed `── re-arm ──` line the same way. Without the
+2. **Spawn `watch-pr.sh`** as a **background** task with `timeout: 7200000`:
+   after your first review by running the line `post-review.sh` printed under
+   `── arm ──`, and on a re-arm its printed `── re-arm ──` line. Without the
    timeout a headless session stops the watch after 10 minutes, and it returns
    no result line. It blocks until something happens, so its idle polling never
    enters the conversation; the harness wakes you when it returns:
