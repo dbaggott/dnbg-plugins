@@ -41,7 +41,8 @@
 # - sweep: one `sweep=` line per open issue to check, each issue once, under the
 #   first source that has it in this order:
 #     closes       an issue the PR links with a closing keyword, still open
-#     description  an issue the PR's description names
+#     description  an issue the PR's description names; a URL that resolves to
+#                  no issue, as an example's does, is skipped
 #     blocked-by   an issue that a closing-linked one blocks, whether or not
 #                  GitHub has closed that one yet
 #   `sibling=1` shares a parent with a closing-linked issue and is not one
@@ -228,11 +229,12 @@ sweep_candidate() {  # <issue url> <via> — prints its line when it is an open 
   mark_seen "$1"
   path=${1#https://github.com/}
   issue=$(graphql "$ISSUE_Q" "${path%/issues/*}" "${path##*/}" |
-    jq -r '.data.repository.issueOrPullRequest
-           | if .__typename == "PullRequest" then "pr"
-             elif .__typename == "Issue" then [.url, .state, .parent.url // ""] | join(" ")
+    jq -r 'any(.errors[]?; .type == "NOT_FOUND") as $missing
+           | .data.repository.issueOrPullRequest
+           | if .__typename == "Issue" then [.url, .state, .parent.url // ""] | join(" ")
+             elif .__typename == "PullRequest" or $missing then "skip"
              else empty end' 2>/dev/null)
-  [ "$issue" != pr ] || return 0
+  [ "$issue" != skip ] || return 0
   [ -n "$issue" ] || { unread "$2" "$1"; return 0; }
   read -r url state parent <<< "$issue"
   # A renamed repo answers with its current URL, which another source may have.

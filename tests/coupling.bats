@@ -1498,6 +1498,19 @@ tree_agents() {  # -> each agent definition's path
   [ "$bad" -eq 0 ]
 }
 
+# post-merge.sh passes these reasons on to the agent, and the header is the only
+# place that says what each means.
+@test "issue-blocking.sh's header declares every ERROR reason it emits" {
+  local src="$ROOT/dnbg-workflow/scripts/issue-blocking.sh" reasons r bad=0
+  reasons=$(grep -oE '\bfail [a-z-]+' "$src" | sed 's/^fail //' | sort -u)
+  [ -n "$reasons" ] || { echo "no fail reasons found — the extractor broke"; false; }
+  for r in $reasons; do
+    sed -n '/^# Prints/,/^set -euo/p' "$src" | grep -qE "(^|[^a-z-])${r}([^a-z-]|\$)" || {
+      echo "issue-blocking.sh emits '$r' but its header does not declare it"; bad=1; }
+  done
+  [ "$bad" -eq 0 ]
+}
+
 # The ready set holds a child until its latest spec or set review verdict reads
 # READY, and finds that verdict by the first line `issue-reviewer` posts. A
 # reworded heading would hold every child of a reviewed project forever, with

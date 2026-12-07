@@ -399,6 +399,13 @@ run_sweep() {
   grep -q bodyHTML "$CALLS"
 }
 
+@test "a description URL that resolves to no issue is skipped" {
+  echo '{"data": {"repository": null}, "errors": [{"type": "NOT_FOUND"}]}' > "$GQL/acme.api.23"
+  links "<code>$(url acme/api#23)</code>"
+  run_sweep
+  [ "$(sweep_lines)" = "step=sweep result=ok count=0" ]
+}
+
 @test "a failed read leaves the cleanup OK and names its source" {
   local own; own=$(issue acme/r#1 CLOSED)
   rm "$GQL/acme.r.1.blocking"
