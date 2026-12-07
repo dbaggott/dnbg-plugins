@@ -71,6 +71,6 @@ for, and otherwise on the event that ended it:
 - When it merges, finish the post-merge cleanup and end your turn with the
   report `references/post-merge.md` gives after it, which carries what changed
   since your handoff. In its issue sweep, the body of an issue marked
-  `sibling=1` or `sibling=unknown`, other than the issue you resolve, is not
-  yours to edit: under Summary, give its URL and each item in its body this
-  merge shipped, for the orchestrator to apply.
+  `sibling=1` or `sibling=unknown` is not yours to edit: under Summary, give its
+  URL and each item in its body this merge shipped, for the orchestrator to
+  apply.
