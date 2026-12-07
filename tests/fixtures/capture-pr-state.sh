@@ -32,7 +32,7 @@ mkdir -p "$HERE/pr-state"
 
 # The same field list fetch-pr-state.sh asks for. Kept in step by
 # tests/merge-cause.bats, so a field added there cannot leave the fixtures behind.
-FIELDS=state,isDraft,headRefOid,reviews,comments,statusCheckRollup,mergeStateStatus,reviewDecision
+FIELDS=state,isDraft,headRefOid,reviews,comments,statusCheckRollup,mergeStateStatus,reviewDecision,baseRefName
 
 RAW=$(gh pr view "$PR" --repo "$REPO" --json "$FIELDS")
 PROT=$(gh api "repos/$REPO/branches/$(gh api "repos/$REPO" --jq .default_branch)/protection" \

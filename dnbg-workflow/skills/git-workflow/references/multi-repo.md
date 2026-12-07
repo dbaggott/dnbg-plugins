@@ -5,7 +5,7 @@ a change spans repos, and when a change turns multi-repo midway, before opening
 the next repo's PR. `SKILL.md`'s "Project tag" covers a PR tagged for a
 tracking issue.
 
-Read `SKILL.md`'s "Know the repo's merge settings" **per repo**. Siblings genuinely differ, and a setting borrowed from the wrong one produces a merge command that fails or a cleanup step that silently does nothing.
+Read the default branch **per repo** (`SKILL.md`, "Know the repo's default branch"): siblings can differ.
 
 When one logical change spans repos (e.g. an infrastructure change plus the application change it enables), pair the PRs so a list view shows what goes with what:
 

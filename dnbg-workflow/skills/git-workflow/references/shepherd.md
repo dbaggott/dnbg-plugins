@@ -5,7 +5,7 @@ fresh context that takes a PR already out of draft from ready to merge, after
 the agent that implemented it handed it off at `SKILL.md` step 11. You were
 started with `take <PR URL> to merge`, which may add `and start its reviewer`,
 or dispatched with a prompt that says so. This file is your whole job. `SKILL.md` carries "Acting as the author",
-which every write below goes through, and the repo's merge settings.
+which every write below goes through.
 
 You know the PR only from GitHub and git. Never read the implementer's
 transcript. Read each thing below only when the step that names it needs it.
@@ -29,9 +29,9 @@ these differences:
   for all of them.
 - **One merge handoff, once every sibling is clean.** A sibling that comes back
   clean before the others gets its merge watch and waits for them. Compose the
-  handoff (`references/merge.md`) only when the last one is clean, reading each
-  sibling's state then. It names every sibling, with its command, in the order
-  you were given, and says to merge them in that order. A sibling that merges
+  handoff (`references/merge.md`) only when the last one is clean, with one
+  `merge-command.sh` run over the set then. It names every sibling, with its
+  command, in the order you were given, and says to merge them in that order. A sibling that merges
   before the handoff, or out of that order, goes in your next report, and the
   others carry on.
 - **One close-out, after the last sibling.** Run `post-merge.sh` on each PR

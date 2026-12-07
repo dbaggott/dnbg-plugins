@@ -178,6 +178,14 @@ arm_line() { grep -A1 '^── re-arm ──$' <<<"$output" | tail -1; }
   [ "$output" = "result=REFUSED reason=reviewed-after-head-unknown" ]
 }
 
+@test "--merge-stage calls changes requested not-approved, dated or not" {
+  arm_pr "$(sha40 1)" false 2026-08-01T00:00:00Z '[]' '[]'
+  jq -n --arg h "$(sha40 1)" --argjson r "[$(review CHANGES_REQUESTED bot "$(sha40 1)" 2026-08-04T00:00:00Z)]" \
+    '{headRefOid: $h, reviewDecision: "", reviews: $r, commits: []}' > "$VERDICT_JSON"
+  run "$ARM" o/r 7 --role=author --merge-stage
+  [ "$output" = "result=REFUSED reason=not-approved" ]
+}
+
 # --- reviewer -------------------------------------------------------------------
 
 @test "a reviewer arms from its latest verdict's stamp and submission" {

@@ -35,7 +35,7 @@ applies on any forge.
 1. `git fetch origin` — fetches all refs so later diffs against other branches don't surprise you with stale data.
 2. `gh pr list --repo <repo> --state open` — if any open PR might touch the files you're about to change, check its diff (`gh pr diff <num>`) and either coordinate or hold off. Independent staleness check from the fetch above: that one catches a stale base, this one catches concurrent work — without it, two PRs against the same node in the same file can both rebase cleanly and one becomes a wasted no-op the moment the other merges.
 3. Re-read any files you touched in a prior session — code may have changed.
-4. `git worktree add .worktrees/<branch-name> -b <branch-name> origin/<default-branch>` — the default branch comes from the settings read below; don't assume `main`. If the change spans repos, the branch name is the pairing key; read `references/multi-repo.md` before picking it. Then point the worktree's pushes at the author role, per "Acting as the author" below:
+4. `git worktree add .worktrees/<branch-name> -b <branch-name> origin/<default-branch>` — read the default branch, per "Know the repo's default branch" below; don't assume `main`. If the change spans repos, the branch name is the pairing key; read `references/multi-repo.md` before picking it. Then point the worktree's pushes at the author role, per "Acting as the author" below:
 
    ```bash
    "<skill-dir>/../../scripts/git-credential-as-role.sh" --install author <worktree-path>
@@ -43,7 +43,7 @@ applies on any forge.
 
    Run it on every worktree you work in, one you take over or continue included. It reads `result=OK`; on `result=ERROR`, stop and say what it named.
 
-   When your prompt names a branch to stack on, read `references/stacked-branch.md` before this step's calls, on a worktree or PR you continue too: it changes this step, step 7's ranges, step 8, and what step 9 keeps in the description. The same file carries the merge command for a PR in a GitHub stack, which `references/merge.md` sends you to, and the rebase when a stacked PR's base moved or a PR was stacked on yours, which `references/merge-wait.md` sends you to.
+   When your prompt names a branch to stack on, read `references/stacked-branch.md` before this step's calls, on a worktree or PR you continue too: it changes this step, step 7's ranges, step 8, and what step 9 keeps in the description. The same file carries what to tell the operator about merging a PR in a GitHub stack, which `references/merge.md` sends you to, and the rebase when a stacked PR's base moved or a PR was stacked on yours, which `references/merge-wait.md` sends you to.
 
    In a sandboxed Claude Code session, read `references/sandbox.md` before this step's calls, on a worktree you take over or continue too.
 5. Make changes in the worktree.
@@ -152,24 +152,14 @@ A shepherd started with `take <PR URL> to merge`, with or without `and start
 its reviewer`, reads `references/shepherd.md`
 and nothing of this flow before it.
 
-## Know the repo's merge settings
+## Know the repo's default branch
 
-Later steps depend on how this particular repo is configured: which branch to fork from, how the merge command is composed, whether a push dismisses an approval, and what the post-merge cleanup still has to do. **Read them, don't assume them** — these settings vary between an org's repos and a personal account's, and between two repos in the same account.
-
-Read once per repo, early:
+It is what you branch from and target, and not necessarily `main`. Read it once
+per repo, early:
 
 ```bash
-gh api repos/<owner>/<repo> --jq \
-  '{default_branch, allow_auto_merge, allow_squash_merge, allow_merge_commit,
-    allow_rebase_merge, delete_branch_on_merge}'
+gh api repos/<owner>/<repo> --jq .default_branch
 ```
-
-| Field | What it decides |
-| --- | --- |
-| `default_branch` | what you branch from and target — not necessarily `main` |
-| `allow_auto_merge` | whether `gh pr merge --auto` works at all |
-| `allow_squash_merge` / `allow_merge_commit` / `allow_rebase_merge` | which merge flag to hand the operator, and whether the branch tip ends up an ancestor of the base (which decides `-d` vs `-D` locally) |
-| `delete_branch_on_merge` | whether the remote branch still needs deleting after the merge |
 
 Throughout this skill and its references, `<skill-dir>` is the **Base directory** announced when the skill loads — not the directory of the file you are reading. The scripts sit beside the skills rather than inside one, so the same `../../scripts/` reaches them from every skill that shares them.
 

@@ -56,6 +56,8 @@ unset GH_TOKEN
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=./lib-role.sh
 . "$HERE/lib-role.sh"
+# shellcheck source=./lib-approval.sh
+. "$HERE/lib-approval.sh"
 
 REPO=""; PR=""; ROLE=""; SLUG=""; MERGE_STAGE=0; ROUND_DIR=""
 bad=0; pos=0
@@ -161,14 +163,8 @@ fi
 
 V=$("$HERE/pr-verdict.sh" "$REPO" "$PR")
 case $V in result=OK*) ;; *) result ERROR reason=pr-verdict ;; esac
-field() { printf '%s\n' " ${V#result=OK} " | sed -n "s/.* $1=\([^ ]*\) .*/\1/p"; }
-if [ "$(field reviewed_after_head)" = unknown ]; then
-  result REFUSED reason=reviewed-after-head-unknown
-fi
-case "$(field verdict) $(field at_head) $(field reviewed_after_head) $(field review_decision)" in
-  "APPROVED 1 1 "|"APPROVED 1 1 APPROVED") ;;
-  *) result REFUSED reason=not-approved ;;
-esac
+APPROVAL=$(approval_of "$V")
+[ "$APPROVAL" = approved ] || result REFUSED "reason=$APPROVAL"
 next_read
-arm 21600 "$(field head)" "$(field verdict_at)" " --merge-stage" "$(field verdict_sha)"
+arm 21600 "$(verdict_field "$V" head)" "$(verdict_field "$V" verdict_at)" " --merge-stage" "$(verdict_field "$V" verdict_sha)"
 result OK role=author stage=merge
