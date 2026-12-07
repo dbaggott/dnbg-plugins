@@ -10,6 +10,14 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.36 — 2026-12-07
+
+After a merge, the cleanup script now also lists the open issues the merge may
+have left out of date: those the PR links or mentions, and those its issues were
+blocking. The agent checks each one and fixes what is wrong, without having to
+work out which issues to look at.
+
+
 ## dnbg-workflow 2026.12.35 — 2026-12-07
 
 `take <PR URL> to merge` now loads a short `shepherd` skill of its own instead of
