@@ -20,7 +20,7 @@ Notes are kept as Markdown files under `notes/`, one per note. Nothing can read 
 ## Non-goals
 
 - Syncing with any particular tool. The JSON is the interface; adapters are separate work.
-- Attachments. Notes are text only.
+- Exporting attachments.
 
 ## Constraints
 
