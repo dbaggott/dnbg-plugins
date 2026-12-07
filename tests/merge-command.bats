@@ -181,6 +181,16 @@ check=pending pr=$P name=lint" ]
   no_command
 }
 
+@test "a PR with a long review history is read in seconds" {
+  jq -n --rawfile b <(head -c 600000 /dev/zero | tr '\0' x) '$b' > "$D/body"
+  jq --slurpfile b "$D/body" '.comments = [{author: {login: "a"}, createdAt: "", body: $b[0]}]' \
+    "$D/state-5" > "$D/tmp" && mv "$D/tmp" "$D/state-5"
+  SECONDS=0
+  run "$CMD" --pr=$P
+  first plain none now
+  [ "$SECONDS" -lt 10 ]
+}
+
 # --- approval ---------------------------------------------------------------------
 
 @test "a head that is not approved gets no command" {
@@ -279,7 +289,7 @@ below() { echo "https://github.com/o/r/pull/$1"; }
   run "$CMD" --pr=$P
   first stack none now "$(below 3)"
   # shellcheck disable=SC2016
-  commands 'r=$(gh api --method PUT repos/o/r/pulls/5/merge-async -f merge_method=merge -f sha=sha5) && u=$(jq -r '\''.details.uuid // empty'\'' <<<"$r") || u=
+  commands 's=; r=$(gh api --method PUT repos/o/r/pulls/5/merge-async -f merge_method=merge -f sha=sha5) && u=$(jq -r '\''.details.uuid // empty'\'' <<<"$r") || u=
 for i in $(seq 40); do [ -n "$u" ] || break; s=$(gh api repos/o/r/pulls/5/merge-async/$u --jq '\''.status + " " + (.details.sha // .details.message // "")'\''); case $s in pending*) sleep 3 ;; *) break ;; esac; done; echo "${s:-$r}"'
 }
 

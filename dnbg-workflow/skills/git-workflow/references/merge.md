@@ -12,7 +12,7 @@ since you read it. `references/review-received.md` routes here.
 ## The merge command
 
 Run this each time you hand the operator a merge command, with one `--pr` per
-sibling PR, in merge order:
+open sibling PR, in merge order:
 
 ```bash
 "<skill-dir>/../../scripts/merge-command.sh" --pr=<PR URL>
@@ -28,22 +28,29 @@ say with it depends on the `form=` on each `pr=` line:
   `failure` or `cancelled`, don't call the PR ready to merge. When all are
   `pending`, whether to let them finish is the operator's call. Hand the command
   over either way.
-- **`auto`**: works now, and GitHub merges once the required checks pass.
+- **`auto`**: works now, and GitHub merges once the required checks pass. Name
+  each `failure` or `cancelled` check, which stops the merge if it is required.
 - **`after-checks`**: say that required checks are outstanding, and that the
-  command and the browser's merge button work once they pass.
+  command and the browser's merge button work once they pass. Name each
+  `failure` or `cancelled` check, as for `auto`.
 - **`stack`**: say what `references/stacked-branch.md`, "Merging a PR in a
   stack", lists.
 - **`none`**: there is no command for that PR. When `decided_by=` names a PR
   below it, or the reason is `waits-on-base`, the handoff still goes out, with
-  its report and no command: say the PR is approved, and which PR the merge
-  waits on and why. Otherwise send no merge handoff. Then, by `reason=`:
-  - `not-approved`: the reviewer re-verdicts unprompted, so wait for it.
+  its report and no command: say which PR the merge waits on, and why. Otherwise send no merge handoff. Then, by `reason=`:
+  - `not-approved`: run `pr-verdict.sh` on that PR, per
+    `references/approval.md`. At `verdict=APPROVED at_head=1
+    reviewed_after_head=1`, the repo requires another approval, which
+    `review_decision=` names: surface it and ask. Otherwise the reviewer
+    re-verdicts unprompted, so wait for it.
   - `reviewed-after-head-unknown`: GitHub cannot date the approval against the
     head, so ask the operator whether to go ahead. Once they say to, run the
     script again with `--accept-unknown-review`. Never pass it without their
     answer.
   - `waits-on-base`: the command comes in the fresh handoff after the rebase
-    (`references/stacked-branch.md`, "A stacked PR whose base moved").
+    (`references/stacked-branch.md`, "A stacked PR whose base moved"). When the
+    base is a branch no PR merges, such as a release branch, say so and ask
+    instead.
   - `behind`: say the branch needs an "Update branch" click. Under a merge
     queue it often clears unaided.
   - `indeterminate`: GitHub is still working out whether the PR can merge. Run

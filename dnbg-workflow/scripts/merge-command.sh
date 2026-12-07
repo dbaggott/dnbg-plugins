@@ -87,12 +87,15 @@ read_repo() {  # <owner/repo>
   read -r DEFAULT AUTO DELETES USE_METHOD <<<"$fields"
 }
 
-# Sets STATE, MERGE (`<status> <cause>`), STATE_HEAD and BASE.
+# Sets STATE, MERGE (`<status> <cause>`), STATE_HEAD and BASE. The object carries
+# every review and comment body, so it is split with `read` and cut to the fields
+# used here: bash's `${x%%pattern}` takes seconds on a long string.
 read_state() {  # <owner/repo> <n>
-  local out
+  local out result=""
   out=$("$HERE/fetch-pr-state.sh" "$1" "$2") || fail pr-state
-  [[ "${out##*$'\n'}" == "result=OK "* ]] || fail pr-state
-  STATE="${out%%$'\n'*}"
+  { IFS= read -r STATE; IFS= read -r result; } <<<"$out" || fail pr-state
+  [[ "$result" == "result=OK "* ]] || fail pr-state
+  STATE=$(jq -c '{head, base, merge, checks}' <<<"$STATE")
   MERGE=$(jq -r '"\(.merge.status) \(.merge.cause)"' <<<"$STATE")
   STATE_HEAD=$(jq -r '.head' <<<"$STATE")
   BASE=$(jq -r '.base' <<<"$STATE")
@@ -147,8 +150,9 @@ assess() {  # <owner/repo> <n> <required base> <settle>
 
 stack_command() {  # <owner/repo> <n> <head>
   local api="repos/$1/pulls/$2/merge-async"
+  # `s=` clears the answer an earlier block left in the operator's shell.
   # shellcheck disable=SC2016  # the operator's shell expands these
-  printf 'r=$(gh api --method PUT %s -f merge_method=%s -f sha=%s) && u=$(jq -r '\''.details.uuid // empty'\'' <<<"$r") || u=\n' \
+  printf 's=; r=$(gh api --method PUT %s -f merge_method=%s -f sha=%s) && u=$(jq -r '\''.details.uuid // empty'\'' <<<"$r") || u=\n' \
     "$api" "$USE_METHOD" "$3"
   # shellcheck disable=SC2016
   printf 'for i in $(seq 40); do [ -n "$u" ] || break; s=$(gh api %s/$u --jq '\''.status + " " + (.details.sha // .details.message // "")'\''); case $s in pending*) sleep 3 ;; *) break ;; esac; done; echo "${s:-$r}"\n' \
