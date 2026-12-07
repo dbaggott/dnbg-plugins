@@ -8,9 +8,11 @@
 #   write-retrospective.sh --post-usage=<file>
 #
 # `--begin` prints a fresh nonce on its first line, as `session-usage.sh
-# --nonce` does, then a blank line and the "The prompt" section of
-# retrospective.md, read from it as it runs. The second form is run from a
-# later Bash call, given that nonce: a running call is not in the transcript
+# --nonce` does, then `script=<this script's path>`, a blank line and the "The
+# prompt" section of retrospective.md, read from it as it runs. mark-ready.sh
+# and post-merge.sh print the same with `--retrospective`, so the agent may
+# never have run this script. The second form is run from a later Bash call
+# than the one that printed the nonce: a running call is not in the transcript
 # until it returns, so only an earlier call's output can be found.
 #
 # The second form reads the usage as `session-usage.sh <nonce>` does, then
@@ -128,7 +130,7 @@ case "${1:-}" in
     PROMPT=$(prompt_section)
     [ -n "$PROMPT" ] || fail no-prompt
     "$HERE/session-usage.sh" --nonce
-    printf '\n%s\n' "$PROMPT"
+    printf 'script=%s\n\n%s\n' "$HERE/${0##*/}" "$PROMPT"
     exit 0 ;;
   --post-usage=?*)
     [ "$#" -eq 1 ] || fail bad-args

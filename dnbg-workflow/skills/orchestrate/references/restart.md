@@ -18,9 +18,8 @@ restarting and why: they start a fresh session on the same URL, which resumes
 from GitHub and re-claims under `SKILL.md`'s "On start, read everything from
 GitHub".
 
-Give your close-out per
-`<skill-dir>/../process-review/references/retrospective.md`'s "When a
-retrospective is written", with `role: orchestrator`, as at Stop. End on
+Give your close-out as at Stop, per `references/findings-fold.md`, "Your own".
+End on
 your closing line, **Your move:**, with that session's prompt,
 `orchestrate <issue URL>`, in a fenced block, per
 `<skill-dir>/../findings-review/references/report.md`, "The closing line", and

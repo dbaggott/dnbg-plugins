@@ -68,7 +68,7 @@ shepherd posts its delegated questions on the PR
 ## 1. Arm the first watch
 
 Follow `references/review-rounds.md`, "Watching for the first review", steps 1
-to 3, on a PR that is already out of draft: `since` is its last commit's
+and 2, on a PR that is already out of draft: `since` is its last commit's
 `committedDate`, so a review posted before you arrived still wakes the watch.
 Read `references/watch-results.md` on the watch's
 first return, as that file says.
@@ -79,9 +79,9 @@ first return, as that file says.
 - **With "and start its reviewer"**, first look for a reviewer of that PR still
   running in your session, where the harness lists agents, and stop it: one
   that outlived `/clear` would post beside yours. Then follow
-  `references/review-rounds.md` step 4 with `--starts=agent`, whose
+  `references/review-rounds.md` step 3 with `--starts=agent`, whose
   `references/spawned-reviewer.md` you then follow as the author does.
-- **Without it, or when you were dispatched**, skip that step 4: the operator
+- **Without it, or when you were dispatched**, skip that step 3: the operator
   has the reviewer's prompt, or the orchestrator dispatched the reviewer.
 
 ## 2. A round arrives: read its verdict before its diff

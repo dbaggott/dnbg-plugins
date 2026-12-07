@@ -20,19 +20,10 @@ agent sent here by path, the directory holding this file's `references/`.
 ## When a retrospective is written
 
 Retrospectives are **off**, unless a `dnbg-workflow` note at session start says
-they are on. On answers the prompt `--begin` prints; off answers only the two
-questions its branch names.
+they are on.
 
-- **On**: write the file with `write-retrospective.sh`, at
-  `<skill-dir>/../../scripts/write-retrospective.sh`. Its `--begin` prints a
-  nonce, then "The prompt" below, which ends on the call that writes the file;
-  the file's name and frontmatter are the script's, given in its header. The
-  report names its path in a **Retrospective** section, with a dispatcher's
-  also naming each path its agents' reports gave, and says nothing else about
-  process friction. The
-  always-on rule's offer to file upstream ("When shipped tooling
-  doesn't fit, tell the user") is for friction that stopped the task from
-  finishing; the rest waits in the file for `process-review`.
+- **On**: run `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and
+  follow "The prompt" below as it prints it, reading no further here.
 - **Off**: run no `write-retrospective.sh`, write no file, and give the report
   no **Retrospective** section. Answer these two questions from this run only:
 
@@ -80,13 +71,16 @@ Under them:
 - **No secrets and no credentials.** The files are local, but `process-review`
   quotes them into issue drafts.
 
-Write the five headings and their answers, and nothing else, to a file in your
-draft directory (`git-workflow`'s `references/draft-files.md`). Then, in a Bash
-call of its own, run the script again by the path you ran `--begin` by, given
-the nonce it printed above this prompt:
+Write the body, which is the five headings and their answers and nothing else,
+and run the script, in one Bash call. `<nonce>` and `<script>` are the `usage-`
+and `script=` values printed above this prompt:
 
 ```bash
-"<script>" <nonce> --role=<role> --issue=<URL> --body=<file> [--root=<dir>]
+mkdir -p <draft directory>
+cat > <draft directory>/retrospective.md <<'EOF'
+<body>
+EOF
+"<script>" <nonce> --role=<role> --issue=<URL> --body=<draft directory>/retrospective.md [--root=<dir>]
 ```
 
 - **`--role`** is the one your close-out names: `author`, `spec-author`,
@@ -99,14 +93,19 @@ the nonce it printed above this prompt:
   names one. Without it the file goes under `~/.claude/dnbg/retrospectives`.
 
 The script writes the file, and on a session's own usage posts the `Usage:`
-comment on the issue as your role. Its result line names the file's `path=`, for
-your report. `usage_comment=failed` means the file is written and the comment is
-not: run `"<script>" --post-usage=<path>`. A
+comment on the issue as your role. `usage_comment=failed` means the file is
+written and the comment is not: run `"<script>" --post-usage=<path>`. A
 `result=ERROR` wrote nothing; fix what its `reason=` names and run it again.
+
+Your report names the result line's `path=` in a **Retrospective** section, with
+a dispatcher's also naming each path its agents' reports gave, and says nothing
+else about process friction. The always-on rule's offer to file upstream ("When
+shipped tooling doesn't fit, tell the user") is for friction that stopped the
+task from finishing; the rest waits in the file for `process-review`.
 
 ## Asking the agents for one
 
-With retrospectives on ("When a retrospective is written"), a session that
+With retrospectives on, a session that
 dispatched an agent, such as `orchestrate` or the spec review's spawned
 reviewer, collects the agent's retrospective from its final report.
 When that report names no retrospective path, or the path it gives does not

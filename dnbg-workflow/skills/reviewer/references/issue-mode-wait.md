@@ -30,12 +30,11 @@ So the assignment is a loop, not a pass:
    closed.** An open issue with everything merged means more work may still be
    coming; that is not completion. A dispatcher's message that the issue stays
    open also ends it: stop your issue wait by its task id first. That end is
-   your close-out: close out per
+   your close-out, with the issue as its `issue:`. With retrospectives on, run
+   `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what
+   it prints. With them off, follow
    `<skill-dir>/../process-review/references/retrospective.md`, "When a
-   retrospective is written", with the issue as its `issue:`; with
-   retrospectives on, that is
-   `"<skill-dir>/../../scripts/write-retrospective.sh" --begin`, followed as
-   it prints. Its report is
+   retrospective is written". Its report is
    one per `<skill-dir>/../findings-review/references/report.md` on the
    assignment, its Summary naming the issue and each PR you reviewed with how
    it ended, and its first line is exactly

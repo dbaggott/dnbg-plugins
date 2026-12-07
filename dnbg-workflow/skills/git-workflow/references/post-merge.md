@@ -14,8 +14,10 @@ queued" and "GitHub shows merged"; same phrasing, different states. The cleanup
 script reads the state itself, so run it from any checkout of the repo:
 
 ```bash
-"<skill-dir>/../../scripts/post-merge.sh" <owner>/<repo> <num>
+"<skill-dir>/../../scripts/post-merge.sh" <owner>/<repo> <num> [--retrospective]
 ```
+
+Add `--retrospective` when the session-start note says retrospectives are on.
 
 - **`result=NOT-MERGED state=CLOSED`** — nothing was removed, which leaves the
   worktree in case they reopen; close out as "Then close out" below says.
@@ -44,8 +46,9 @@ reviewer you spawned, its close-out comes first, per
 `references/spawned-reviewer.md`, "Its other reports on a PR". Report
 per `<skill-dir>/../findings-review/references/report.md`, a delta against the
 handoff report `references/merge.md` gave, with Summary opening with the PR's
-full URL and the cleanup, or the close. Close out per
-`<skill-dir>/../process-review/references/retrospective.md`, "When a
-retrospective is written", with `role: author`. With retrospectives on, that is
-`"<skill-dir>/../../scripts/write-retrospective.sh" --begin`, followed as it
-prints.
+full URL and the cleanup, or the close. Close out with `role: author`. With
+retrospectives on, follow what `post-merge.sh` printed under
+`── retrospective ──`, or, when that is missing or lost to compaction, what
+`"<skill-dir>/../../scripts/write-retrospective.sh" --begin` prints. With them
+off, follow `<skill-dir>/../process-review/references/retrospective.md`,
+"When a retrospective is written".

@@ -80,9 +80,9 @@ gave one or it is no longer in your context, give the full report.
 ## At a close-out
 
 A role's close-out is the end of its part of the work, which its skill names.
-There, answer the retrospective prompt in
-`<skill-dir>/../process-review/references/retrospective.md`; its "When a
-retrospective is written" says whether that becomes a file, named in a
-**Retrospective** section ending the report, or lines under Observations. A
-report at any other moment, such as the author's merge handoff, carries
+With retrospectives on, the report ends on a **Retrospective** section, as the
+prompt the role's skill has a script print says. With them off, friction goes in
+lines under Observations, per
+`<skill-dir>/../process-review/references/retrospective.md`, "When a
+retrospective is written". A report at any other moment, such as the author's merge handoff, carries
 neither.

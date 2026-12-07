@@ -93,11 +93,11 @@ entries, since a round's observations are settled in the round:
   across the issues worth knowing.
 - **Actionable**: at a halt, each finding left for the operator to decide.
 
-Close out per
+Close out with `role: issue-reviewer`. With retrospectives on, run
+`"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
+prints. With them off, follow
 `<skill-dir>/../process-review/references/retrospective.md`, "When a
-retrospective is written", with `role: issue-reviewer`. With retrospectives on, that is
-`"<skill-dir>/../../scripts/write-retrospective.sh" --begin`, followed as it
-prints.
+retrospective is written".
 
 ## Keeping the issue readable
 

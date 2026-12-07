@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The cleanup after a PR merges, from `git-workflow`'s `references/post-merge.md`.
 #
-#   post-merge.sh <owner/repo> <pr>
+#   post-merge.sh <owner/repo> <pr> [--retrospective]
 #
 # Run it from the repo's checkout; the git steps run in its main worktree,
 # whichever of its worktrees the call is made from. It reads the PR's state, and
@@ -35,6 +35,11 @@
 #   head branch lives in another repo, else deleted as the author role through
 #   as-role.sh, which pushed it; a branch already gone is `absent`.
 #
+# With `--retrospective`, what `write-retrospective.sh --begin` prints comes
+# under `── retrospective ──`, right before the result line, on MERGED and on
+# `NOT-MERGED state=CLOSED`, the two that end the author's work. It is the
+# caller's to pass, when retrospectives are on: plugin options reach hooks only.
+#
 # Each step runs even when an earlier one failed, wherever it still can, so a
 # failed pull still deletes the branch. Git's own errors go to stderr.
 #
@@ -48,15 +53,27 @@
 set -euo pipefail
 unset GH_TOKEN
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
 fail() { echo "result=ERROR reason=$1"; exit 0; }
 
-REPO="${1:-}"; PR="${2:-}"
-[ "$#" -eq 2 ] || fail bad-args
+REPO="${1:-}"; PR="${2:-}"; RETROSPECTIVE=0
+case "$#:${3:-}" in
+  2:) ;;
+  3:--retrospective) RETROSPECTIVE=1 ;;
+  *) fail bad-args ;;
+esac
 case "$REPO" in */*/*|/*|*/) fail bad-args ;; */*) ;; *) fail bad-args ;; esac
 case "$PR" in ''|*[!0-9]*) fail bad-args ;; esac
 
 FORGE="${FORGE:-github}"
 [ "$FORGE" = github ] || fail unsupported-forge
+
+retrospective() {
+  [ "$RETROSPECTIVE" = 1 ] || return 0
+  printf '── retrospective ──\n'
+  "$HERE/write-retrospective.sh" --begin
+}
 
 # The main worktree is the first entry git lists.
 MAIN=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p') || true
@@ -78,6 +95,7 @@ IFS=$'\x1f' read -r STATE AUTO BRANCH HEAD_OID CROSS < <(printf '%s' "$PRJSON" |
 case "$STATE" in OPEN|CLOSED|MERGED) ;; *) fail pr-query ;; esac
 [ -n "$BRANCH" ] || fail pr-query
 if [ "$STATE" != MERGED ]; then
+  [ "$STATE" != CLOSED ] || retrospective
   echo "result=NOT-MERGED state=$STATE auto_merge=$AUTO"
   exit 0
 fi
@@ -151,7 +169,7 @@ if [ "$DELETE_ON_MERGE" = true ]; then
   echo "step=remote result=by-repo"
 elif [ "$CROSS" = true ]; then
   echo "step=remote result=fork"
-elif "$(dirname "$0")/as-role.sh" author "$REPO" -- \
+elif "$HERE/as-role.sh" author "$REPO" -- \
        gh api -X DELETE "repos/$REPO/git/refs/heads/$REF_PATH" >/dev/null 2>&1; then
   # The pull's --prune ran before the branch was gone.
   git -C "$MAIN" update-ref -d "refs/remotes/origin/$BRANCH" 2>/dev/null || true
@@ -162,6 +180,7 @@ else
   echo "step=remote result=failed"; FAILED+=(remote)
 fi
 
+retrospective
 if [ "${#FAILED[@]}" -eq 0 ]; then
   echo "result=OK pr=$PR branch=$BRANCH"
 else

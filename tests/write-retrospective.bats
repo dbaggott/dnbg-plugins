@@ -64,14 +64,15 @@ frontmatter() {  # <file>
   awk 'NR == 1 { next } /^---$/ { exit } { print }' "$1"
 }
 
-@test "--begin prints a fresh nonce, then the prompt section as retrospective.md has it" {
+@test "--begin prints a fresh nonce, the script's path, then the prompt section as retrospective.md has it" {
   run "$WRITE" --begin
   [ "$status" -eq 0 ]
   [[ ${lines[0]} =~ ^usage-[0-9a-f]{16}$ ]]
   local want
   want=$(awk '/^## The prompt$/ { on = 1; print; next } on && /^## / { exit } on' "$REFERENCE")
   [ -n "$want" ]
-  [ "$(printf '%s\n' "$output" | tail -n +3)" = "$want" ]
+  [ "${lines[1]}" = "script=$(cd "$(dirname "$WRITE")" && pwd)/write-retrospective.sh" ]
+  [ "$(printf '%s\n' "$output" | tail -n +4)" = "$want" ]
   [[ $want == *'**Slowed or blocked**'* && $want == *'`Nothing.`'* && $want == *'No secrets'* ]]
 }
 

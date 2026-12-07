@@ -221,11 +221,11 @@ offered for filing there: it waits for your close-out, per `report.md`'s "At a
 close-out", which in the issue-scoped mode is the assignment's end, not a PR's
 `CLOSED`.
 
-Reviewing one PR, that `CLOSED` is your close-out: close out per
+Reviewing one PR, that `CLOSED` is your close-out. With retrospectives on, run
+`"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
+prints. With them off, follow
 `<skill-dir>/../process-review/references/retrospective.md`, "When a
-retrospective is written". With retrospectives on, that is
-`"<skill-dir>/../../scripts/write-retrospective.sh" --begin`, followed as it
-prints.
+retrospective is written".
 
 In the issue-scoped mode both reports fire **per PR**, and the close-out says
 nothing about the assignment being over: re-discovery decides that, and the

@@ -28,10 +28,11 @@ that loop. Its parent is closed out on its closeout issue, which you work
 yourself, per `references/closeout.md`: the one artifact that is yours. Several
 issues with no parent, each resolved by its own PR or all by one, are driven
 per `references/several-issues.md`. Every
-agent in a run, you included, ends its part with a close-out, per
-`<skill-dir>/../process-review/references/retrospective.md`, "When a
-retrospective is written"; read that file before dispatching. A retrospective
-carries only process. A finding about the code goes in a findings entry, per
+agent in a run, you included, ends its part with a close-out. Before
+dispatching, read what you do about the agents' in
+`<skill-dir>/../process-review/references/retrospective.md`: "Asking the
+agents for one", or, with retrospectives off, "When a retrospective is written".
+A retrospective carries only process. A finding about the code goes in a findings entry, per
 `<skill-dir>/../findings-review/references/entry.md`, and that includes each
 systemic finding `references/multi-issue.md` raises, written when its row is,
 with the parent as its `source`.
@@ -452,15 +453,11 @@ In each sibling the author's final report names, mark shipped the items it
 lists, with the PR's URL, as `issue-workflow`'s "Maintaining issues" does,
 which comments them instead on a sibling someone else has claimed. The edit or the comment is yours, so it runs under "Write as
 the orchestrator". Under a tracking issue, `references/multi-issue.md` says how.
-Collect every agent's close-out, each side reviewer's included, per
-`<skill-dir>/../process-review/references/retrospective.md`'s "When a
-retrospective is written" and "Asking the agents for one", give your own the
-same way, and, once the entries the report below needs are written, fold the
-run's findings entries into the parent, all per
-`references/findings-fold.md`. Then report the cycle per
-`<skill-dir>/../findings-review/references/report.md`, carrying each agent's
-close-out into it as `retrospective.md`'s "When a retrospective is written"
-says:
+Collect every agent's close-out, each side reviewer's included, give your own,
+and, once the entries the report below needs are written, fold the run's
+findings entries into the parent, all per `references/findings-fold.md`. Then
+report the cycle per `<skill-dir>/../findings-review/references/report.md`,
+carrying each agent's close-out into it:
 
 - **Summary** — the PR, what shipped, every escalation with its outcome, and
   each side review with its final verdict.

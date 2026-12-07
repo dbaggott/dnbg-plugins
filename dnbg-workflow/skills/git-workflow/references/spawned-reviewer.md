@@ -23,8 +23,9 @@ the same way:
 - **It died on an error**: continue it with `SendMessage`, or dispatch a
   replacement when it can't be reached. A replacement picks up from GitHub.
 - **Its close-out**: collect it for your own close-out's report, per
-  `<skill-dir>/../process-review/references/retrospective.md`'s "When a
-  retrospective is written" and "Asking the agents for one".
+  `<skill-dir>/../process-review/references/retrospective.md`'s "Asking
+  the agents for one", or, with retrospectives off, "When a retrospective is
+  written".
 
 Everything below is for a PR.
 
