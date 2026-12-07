@@ -3,8 +3,9 @@
 Part of the `reviewer` skill. `SKILL.md`'s "Post as the bot" sends you here when
 the role resolver refuses (`as-role.sh: result=ERROR reason=<reason>`, exit
 125, or a `result=ERROR` line from `--login`), when a call that should work
-answers `Resource not accessible by integration`, and when the review POST
-returns a 5xx.
+answers `Resource not accessible by integration`. "Post the review" sends you
+here when `post-review.sh` ends on `reason=role` or `reason=server`, or with no
+result line.
 
 ## Refusals
 
@@ -40,17 +41,25 @@ App is built from the manifest at creation, so one set up earlier never gains a
 permission added since. See **Repair / rotate** in `reviewer-setup` —
 re-running the bootstrap does not fix it.
 
-## A 5xx on the review POST
+## The review may have posted
 
-**Re-list the reviews before retrying — the write may have succeeded.** An
-observed `502` had already posted; a blind retry adds a second blocking review
-to the PR.
+`post-review.sh` ended on `reason=server`, or was killed before its result line.
+**Never run it again straight away**: GitHub may hold the review without having
+said so, and a second run would add a duplicate. List the PR's reviews, every
+one of them:
 
 ```bash
-gh api repos/<repo>/pulls/<n>/reviews \
-  --jq '.[] | {id, state, commit_id, user: .user.login, submitted_at}'
+gh api --paginate repos/<repo>/pulls/<n>/reviews --jq '.[] | {id, state,
+  user: .user.login, submitted_at, html_url, sha: (.body | [scan("reviewed-sha: ([0-9a-f]{40})")] | last)}'
 ```
 
-Your POST landed if a review from the bot sits at `<head-sha>` with the state you
-sent — then don't re-post. List unfiltered: a filter narrowed to the SHA or the
-login answers empty both when nothing posted and when the filter was wrong.
+- **It landed** if one from the bot has your `<head-sha>` as `sha`, the state
+  you sent, and an id that is not in the result's `before=`. With no result line
+  there is no `before=`: rule out the reviews you already knew of instead. Don't
+  post again. On a first review, get the watch line from `watch-arm.sh
+  --role=reviewer`, per `references/watch.md`.
+- **It did not land** if the list shows no such review: run the script again.
+- **The list cannot be read**: tell the operator, and post nothing.
+
+Don't filter the list: a filter answers empty both when nothing posted and when
+the filter was wrong.
