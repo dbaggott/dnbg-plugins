@@ -23,7 +23,9 @@
 #
 # `ready` is `gh pr ready` or the role resolver failing, with its message on
 # stderr. `marked_ready=1` is a failed read after this run marked the PR ready:
-# running the script again prints the line, as for a PR already out of draft.
+# run again at once, the script prints the line, as for a PR already out of
+# draft. A line lost later is rebuilt with watch-arm.sh, since a commit pushed
+# after a review would put `since` past it.
 #
 # `--retrospective` is the caller's to pass, when retrospectives are on: plugin
 # options reach hooks only.

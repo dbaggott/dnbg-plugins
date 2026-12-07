@@ -16,8 +16,8 @@ When the operator picks a "Send to review" option in `SKILL.md`'s picker, or oth
 
    `--round-dir` is where the watch writes each round it fetches
    (`references/draft-files.md`). Add `--retrospective` when the session-start
-   note says retrospectives are on, unless you are a shepherd, who does not
-   close out here.
+   note says retrospectives are on and you may close out here: you are a
+   dispatched implementer, or a main session that will hand off.
 
    - **`result=OK`**: the first watch call is under `── arm ──`.
    - **`result=ERROR` with `marked_ready=1`**: the PR is ready and a read after
@@ -27,7 +27,7 @@ When the operator picks a "Send to review" option in `SKILL.md`'s picker, or oth
 
    Then, unless you are a shepherd, follow `SKILL.md`'s "Handing off at
    ready". Handing off, skip to step 3.
-2. **Spawn the `── arm ──` line as printed**, however many turns later, as a **background** task (Bash `run_in_background: true`, `timeout: 7200000`), and every re-arm of it the same way. If compaction lost the line, run step 1 again. Without the timeout a headless session stops the watch after 10 minutes, and it returns no result line. It blocks until something happens, so its idle polling never enters the conversation, and the harness wakes you when it returns. It ignores only the author role's login, so with an author App a comment from the operator's account wakes it.
+2. **Spawn the `── arm ──` line as printed**, however many turns later, as a **background** task (Bash `run_in_background: true`, `timeout: 7200000`), and every re-arm of it the same way. If compaction lost the line, arm from `watch-arm.sh`, per `references/watch-results.md`, "No `result=` line at all". Without the timeout a headless session stops the watch after 10 minutes, and it returns no result line. It blocks until something happens, so its idle polling never enters the conversation, and the harness wakes you when it returns. It ignores only the author role's login, so with an author App a comment from the operator's account wakes it.
 3. **Start the reviewer, or say who does**, unless you are a dispatched agent,
    whose dispatcher starts it. `--starts` is the choice made at the picker,
    `agent` for option 1 and `operator` for option 2. Add `--handoff` when you

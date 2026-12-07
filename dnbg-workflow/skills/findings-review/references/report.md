@@ -84,5 +84,5 @@ With retrospectives on, the report ends on a **Retrospective** section, as the
 prompt the role's skill has a script print says. With them off, friction goes in
 lines under Observations, per
 `<skill-dir>/../process-review/references/retrospective.md`, "When a
-retrospective is written". A report at any other moment, such as the author's merge handoff, carries
-neither.
+retrospective is written". A report at any other moment, such as the author's
+merge handoff, carries neither.

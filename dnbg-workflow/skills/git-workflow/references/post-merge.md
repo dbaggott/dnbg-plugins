@@ -17,7 +17,8 @@ script reads the state itself, so run it from any checkout of the repo:
 "<skill-dir>/../../scripts/post-merge.sh" <owner>/<repo> <num> [--retrospective]
 ```
 
-Add `--retrospective` when the session-start note says retrospectives are on.
+Add `--retrospective` when the session-start note says retrospectives are on
+and no sibling PR of yours (`references/multi-repo.md`) is still open.
 
 - **`result=NOT-MERGED state=CLOSED`** — nothing was removed, which leaves the
   worktree in case they reopen; close out as "Then close out" below says.

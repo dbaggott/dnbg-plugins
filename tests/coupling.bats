@@ -1161,6 +1161,7 @@ on_state_wording() {  # <file> -> each on-state phrase it carries
   local f text
   for f in git-workflow/SKILL.md git-workflow/references/post-merge.md reviewer/references/watch.md \
            reviewer/references/issue-mode-wait.md orchestrate/references/findings-fold.md \
+           orchestrate/references/restart.md \
            issue-reviewer/references/rounds.md issue-workflow/references/spec-review-rounds.md; do
     text=$(joined "$ROOT/dnbg-workflow/skills/$f")
     [[ $text =~ [Ww]ith\ retrospectives\ on,\ [^.]*'`"<skill-dir>/../../scripts/write-retrospective.sh" --begin`' ]] ||

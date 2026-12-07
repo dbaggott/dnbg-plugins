@@ -37,7 +37,7 @@
 #
 # With `--retrospective`, what `write-retrospective.sh --begin` prints comes
 # under `── retrospective ──`, right before the result line, on MERGED and on
-# `NOT-MERGED state=CLOSED`, the two that end the author's work. It is the
+# `NOT-MERGED state=CLOSED`, the two that can end the author's work. It is the
 # caller's to pass, when retrospectives are on: plugin options reach hooks only.
 #
 # Each step runs even when an earlier one failed, wherever it still can, so a

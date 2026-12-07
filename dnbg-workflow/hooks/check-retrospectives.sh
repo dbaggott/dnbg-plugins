@@ -3,6 +3,8 @@
 # the `retrospectives` option is off. Plugin options reach hooks only, so the
 # script cannot check the setting itself, and an agent that misreads its state
 # would otherwise write a file and post a `Usage:` comment that off rules out.
+# `--retrospective` on mark-ready.sh and post-merge.sh only prints its prompt,
+# and is let through.
 #
 # Exit 0 = allow. Exit 2 = block; stderr is shown to the agent.
 

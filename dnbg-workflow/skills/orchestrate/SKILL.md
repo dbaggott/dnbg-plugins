@@ -32,7 +32,8 @@ agent in a run, you included, ends its part with a close-out. Before
 dispatching, read what you do about the agents' in
 `<skill-dir>/../process-review/references/retrospective.md`: "Asking the
 agents for one", or, with retrospectives off, "When a retrospective is written".
-A retrospective carries only process. A finding about the code goes in a findings entry, per
+A retrospective carries only process. A finding about the code goes in a
+findings entry, per
 `<skill-dir>/../findings-review/references/entry.md`, and that includes each
 systemic finding `references/multi-issue.md` raises, written when its row is,
 with the parent as its `source`.

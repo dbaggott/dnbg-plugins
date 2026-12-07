@@ -13,7 +13,8 @@ At Stop, once the agents' close-outs are in, give your own, with
 `role: orchestrator`, about your own run: the triage, the escalations, and the
 dispatches. With retrospectives on, run
 `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
-prints. With them off, follow that file's "When a retrospective is written".
+prints. With them off, follow `retrospective.md`'s "When a retrospective is
+written".
 
 ## Fold the project's findings into the parent
 
