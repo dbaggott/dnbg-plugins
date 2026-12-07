@@ -96,7 +96,9 @@ earlier() {  # <id> <state> <sha> [<login>] — a review already on the PR
 }
 
 @test "an approval posts the body as written, pinned and stamped with the SHA" {
-  post approve
+  # A path ending in `=` is a value, not an empty flag.
+  cp "$D/review.md" "$D/review="
+  post approve --body="$D/review="
   [ "$output" = "$(ok APPROVED 0)" ]
   jq -e --rawfile b "$D/review.md" --arg sha "$SHA" \
     '. == {commit_id: $sha, event: "APPROVE", comments: [],
@@ -118,6 +120,11 @@ earlier() {  # <id> <state> <sha> [<login>] — a review already on the PR
   [ "${lines[0]}" = "── arm ──" ]
   [ "${lines[1]}" = "\"$TREE/scripts/watch-pr.sh\" acme/r 7 $SHA $AT rev --role=reviewer --round-dir='${D/\'/\'\\\'\'}' --last-verdict=" ]
   [ "${lines[2]}" = "$(ok APPROVED 0)" ]
+}
+
+@test "a slug configured with its [bot] suffix is still the bot's login" {
+  DNBG_REVIEWER_SLUG='rev[bot]' post approve
+  [ "$output" = "$(ok APPROVED 0)" ]
 }
 
 @test "a moved head posts nothing" {

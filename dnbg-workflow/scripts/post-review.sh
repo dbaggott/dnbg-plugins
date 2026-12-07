@@ -9,8 +9,8 @@
 # `--inline` is a JSON array of `{path, line, side?, body_file}`, `side` being
 # RIGHT unless given. An inline comment holds the merge, so it is refused with
 # `approve`. A `reviewed-sha` comment is appended to the body, and `--stamp`'s
-# version comment after it. `--round-dir`, for a PR's first review only, prints
-# the reviewer's first watch call above the result:
+# version comment after it. `--round-dir`, for a reviewer with no watch on the
+# PR yet, prints its first watch call above the result:
 #   ── arm ──
 #   "<scripts>/watch-pr.sh" <owner/repo> <pr> <sha> <submitted_at> <slug> --role=reviewer --round-dir='<dir>' --last-verdict=
 #
@@ -49,8 +49,8 @@ has_text() { [ -f "$1" ] && [ -r "$1" ] && grep -q '[^[:space:]]' "$1"; }
 REPO=""; PR=""; SHA=""; EVENT=""; BODY=""; INLINE=""; STAMP=""; ROUND_DIR=""
 pos=0
 for arg in "$@"; do
+  [[ ! $arg =~ ^--[a-z-]+=$ ]] || bad_args "${arg%=} needs a value"
   case "$arg" in
-    --*=) bad_args "${arg%=} needs a value" ;;
     --sha=*)       SHA="${arg#*=}" ;;
     --event=*)     EVENT="${arg#*=}" ;;
     --body=*)      BODY="${arg#*=}" ;;
@@ -93,12 +93,13 @@ if [ -n "$INLINE" ]; then
 fi
 
 FORGE="${FORGE:-github}"
-[ "$FORGE" = github ] || fail unsupported-forge
+[ "$FORGE" = github ] || { echo "post-review.sh: FORGE=$FORGE; only github is implemented" >&2; fail unsupported-forge; }
 
 shq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
 SLUG=$(role_login reviewer "$REPO")
 [ -n "$SLUG" ] || fail role
+SLUG="${SLUG%\[bot\]}"
 LOGIN="${SLUG}[bot]"
 
 bot_reviews() {  # -> a JSON array of the bot's reviews
@@ -111,7 +112,7 @@ bot_reviews() {  # -> a JSON array of the bot's reviews
 BEFORE=$(bot_reviews | jq -c 'map(.id)') || fail pr-view
 [ -n "$BEFORE" ] || fail pr-view
 HEAD=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid) || fail pr-view
-[[ $HEAD =~ ^[0-9a-f]{40}$ ]] || fail pr-view
+[[ $HEAD =~ ^[0-9a-f]{40}$ ]] || { echo "post-review.sh: the PR's head read as '$HEAD'" >&2; fail pr-view; }
 [ "$HEAD" = "$SHA" ] || { echo "result=HEAD_MOVED head=$HEAD"; exit 0; }
 
 PAYLOAD=$(jq --arg sha "$SHA" --arg event "$EVENT" --arg stamp "$STAMP" \

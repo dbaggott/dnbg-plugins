@@ -446,9 +446,11 @@ file-writing tool, then run:
 - `--stamp` is the version a `## dnbg-workflow <version>` note named at session
   start. With no note, leave the flag off, taking the version from nowhere
   else.
-- `--round-dir` is for your first review of the PR only: the script then prints
-  your first watch call under `── arm ──`. After a re-review, run the watch's
-  own `── re-arm ──` line.
+- `--round-dir` is for your first review of the PR only, and only when no watch
+  of yours has run on it: the script then prints your first watch call under
+  `── arm ──`. On a re-review, or a first review after waiting on a draft, leave
+  it off and run the watch's own `── re-arm ──` line, which keeps what was
+  posted while you were working.
 
 Act on the result line, which comes last:
 
@@ -458,12 +460,13 @@ Act on the result line, which comes last:
   wrote is not the one to post. Read the commits since `<head-sha>`, revise the
   verdict, body and findings to cover them, and run the script again with the
   new SHA.
-- **`reason=server`, or no result line**: ⚠️ the review may be on the PR. Never
+- **`reason=server`, or no result line**: the review may be on the PR. Never
   run the script again before reading `references/post-errors.md`, "The review
   may have posted".
 - **`reason=wrong-login url=<review URL>`**: the review went out under another
-  login. A submitted review can't be withdrawn, so re-post under the bot and
-  tell the operator the stray one is on the PR: it's theirs to dismiss.
+  login and can't be withdrawn. Tell the operator the stray one is on the PR,
+  theirs to dismiss, and re-post under the bot once the cause is fixed: the same
+  setup would post a second stray.
 - **`reason=bad-line`**: nothing was posted. An inline comment's path or line is
   outside the diff: fix the entry and run it again.
 - **`reason=role`**: nothing was posted. Take the resolver's reason, on stderr,
@@ -497,8 +500,8 @@ line `watch-arm.sh` prints, per `references/watch.md`).
    refused (`result=ERROR reason=bad-args`). `<last_verdict_sha>` is compared
    against `commit.oid` the same way and is refused the same way.
 2. **Spawn `watch-pr.sh`** as a **background** task with `timeout: 7200000`:
-   after your first review by running the line `post-review.sh` printed under
-   `── arm ──`, and on a re-arm its printed `── re-arm ──` line. Without the
+   on a first arm after a review by running the line `post-review.sh` printed
+   under `── arm ──`, and on a re-arm its printed `── re-arm ──` line. Without the
    timeout a headless session stops the watch after 10 minutes, and it returns
    no result line. It blocks until something happens, so its idle polling never
    enters the conversation; the harness wakes you when it returns:
