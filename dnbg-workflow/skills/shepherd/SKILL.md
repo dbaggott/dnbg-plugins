@@ -116,13 +116,17 @@ result names.
 
 Load the `git-workflow` skill, whose steps 4 to 6 and 9 and "Writing the PR
 description" cover the change. Then work in the worktree that step 1's
-`worktree=` named. At `none`, add one on the PR's branch rather than a new
-branch, after `git fetch origin`, and run `git-workflow` step 4's credential
-`--install` on it:
+`worktree=` named. At `none`, add one on the PR's branch (`gh pr view <n> --repo
+<owner>/<repo> --json headRefName,headRefOid`) rather than a new branch, after
+`git fetch origin` and `git worktree prune`, and run `git-workflow` step 4's
+credential `--install` on it:
 
 ```bash
 git worktree add .worktrees/<branch> <branch>
 ```
+
+When git refuses because the main checkout has the branch, leave that checkout
+alone and ask, as below.
 
 Read `git status` there first. When its `HEAD` is not the PR's `headRefOid`,
 bring it there with `git merge --ff-only origin/<branch>`; when that refuses,
