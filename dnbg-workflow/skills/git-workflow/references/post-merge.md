@@ -40,6 +40,19 @@ and no sibling PR of yours (`references/multi-repo.md`) is still open.
 The cleanup comes **before any new work**, as does the run on a merge the watch
 in `references/merge-wait.md` reports as `CLOSED state=MERGED`.
 
+### Then sweep the issues
+
+On a merge, `OK` or `FAILED`, the script also lists the open issues whose bodies
+the merge may have made wrong, one `sweep=<issue URL>` line each, then
+`step=sweep`. Read each one's body. Where this merge made it wrong, such as
+still asking for what shipped, fix it per "Maintaining issues" in
+`<skill-dir>/../issue-workflow/SKILL.md`, which you read only then. `sibling=` is
+for a dispatched author, whose agent definition says what it changes.
+
+- **`count=0`** with `result=ok`: nothing is owed.
+- **`result=incomplete`**: sweep the issues listed, and name each `unread=`
+  source in your report, with its reason from stderr.
+
 ### Then close out
 
 The merge or the close without one ends your part of the work: close out. With a

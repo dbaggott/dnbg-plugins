@@ -24,6 +24,8 @@ setup() {
   export PR_JSON="$BATS_TEST_TMPDIR/pr.json" REPO_JSON="$BATS_TEST_TMPDIR/repo.json"
   export REFS_JSON="$BATS_TEST_TMPDIR/refs.json" DELETE_FAIL="$BATS_TEST_TMPDIR/delete-fail"
   echo '[]' > "$REFS_JSON"
+  export GQL="$BATS_TEST_TMPDIR/gql"; mkdir -p "$GQL"
+  links '<p>No issue.</p>'
   cat > "$STUB/gh" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CALLS"
@@ -37,6 +39,13 @@ case "$(printf '%s %s' "$1" "$2" | tr '[:upper:]' '[:lower:]')" in
   "pr view")  # the head commit is the origin's, as GitHub's is
     jq --arg o "$(git -C "$BARE_ORIGIN" rev-parse --verify -q refs/heads/feature)" '.headRefOid = $o' "$PR_JSON" ;;
   "api user") echo operator-login ;;
+  "api graphql")  # answered from $GQL, where a missing file is a failed read
+    for a in "$@"; do case "$a" in owner=*) o=${a#*=} ;; repo=*) r=${a#*=} ;; n=*) n=${a#*=} ;; esac; done
+    case "$*" in
+      *closingIssuesReferences*) cat "$GQL/links" ;;
+      *issueOrPullRequest*) cat "$GQL/$o.$r.$n" ;;
+      *blocking*) cat "$GQL/$o.$r.$n.blocking" ;;
+    esac ;;
   "api -x") [ ! -e "$DELETE_FAIL" ] ;;
   "api repos/acme/r") shift 2; jq_of "$REPO_JSON" "$@" ;;
   "api repos/acme/r/git/matching-refs/"*) shift 2; jq_of "$REFS_JSON" "$@" ;;
@@ -86,6 +95,34 @@ feature() {  # <worktree path> [merged]
   fi
 }
 
+# What the PR links: its rendered description, then one issue object per issue
+# it links with a closing keyword.
+links() {  # <description HTML> [issue JSON…]
+  local html=$1; shift
+  printf '%s\n' "$@" | jq -s --arg h "$html" '{data: {repository: {pullRequest: {bodyHTML: $h,
+    closingIssuesReferences: {totalCount: length, nodes: .}}}}}' > "$GQL/links"
+}
+
+url() { echo "https://github.com/${1%#*}/issues/${1#*#}"; }  # <owner/repo#n>
+
+# An issue's JSON, also stored as the answer to a read of it. It blocks nothing
+# until `blocks` says otherwise.
+issue() {  # <owner/repo#n> <OPEN|CLOSED> [parent owner/repo#n]
+  local key=${1//[\/#]/.} json
+  json=$(jq -nc --arg u "$(url "$1")" --arg s "$2" --arg p "${3:+$(url "$3")}" \
+    '{url: $u, state: $s, parent: (if $p == "" then null else {url: $p} end)}')
+  jq -n --argjson i "$json" '{data: {repository: {issueOrPullRequest: ({__typename: "Issue"} + $i)}}}' > "$GQL/$key"
+  [ -e "$GQL/$key.blocking" ] || blocks "$1"
+  echo "$json"
+}
+
+blocks() {  # <owner/repo#n> [blocked issue JSON…]
+  local key=${1//[\/#]/.}; shift
+  printf '%s\n' "$@" | jq -s '{data: {repository: {issue: {blocking: {totalCount: length, nodes: .}}}}}' > "$GQL/$key.blocking"
+}
+
+sweep_lines() { grep -E '^(sweep=|step=sweep )' <<< "$output"; }
+
 run_cleanup() {
   run --separate-stderr bash -c 'cd "$1" && "$2" acme/r 7' _ "$CHECKOUT" "$POST_MERGE"
 }
@@ -98,6 +135,7 @@ run_cleanup() {
     "step=worktree result=removed path=$CHECKOUT/.worktrees/feature" \
     "step=switch result=ok branch=main" "step=pull result=ok" \
     "step=branch result=deleted flag=-D" "step=remote result=by-repo" \
+    "step=sweep result=ok count=0" \
     "result=OK pr=7 branch=feature")" ]
   [ ! -e "$CHECKOUT/.worktrees/feature" ]
   ! git -C "$CHECKOUT" show-ref --verify --quiet refs/heads/feature || false
@@ -260,6 +298,138 @@ run_cleanup() {
   [ ! -s "$CALLS" ]
 }
 
+# --- the issue sweep -----------------------------------------------------------
+
+# No worktree or branch is left to clean up, which every step takes as done.
+run_sweep() {
+  pr MERGED; settings true true
+  git -C "$CHECKOUT" push -q origin main:feature
+  run_cleanup
+}
+
+@test "each source lists its open issues, and a closed issue is left out" {
+  local own still
+  own=$(issue acme/r#1 CLOSED); still=$(issue acme/r#2 OPEN)
+  blocks acme/r#1 "$(issue acme/r#3 OPEN)" "$(issue acme/r#4 CLOSED)"
+  issue acme/r#5 OPEN; issue acme/r#6 CLOSED
+  links "<a href=\"$(url acme/r#5)#issuecomment-9\">c</a> $(url acme/r#6)" "$own" "$still"
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#2) via=closes sibling=0" \
+    "sweep=$(url acme/r#5) via=description sibling=0" \
+    "sweep=$(url acme/r#3) via=blocked-by sibling=0" \
+    "step=sweep result=ok count=3")" ]
+  [ "${lines[-1]}" = "result=OK pr=7 branch=feature" ]
+}
+
+@test "an issue under a closing-linked issue's parent is a sibling, and one under another is not" {
+  local own; own=$(issue acme/r#1 CLOSED acme/r#100)
+  blocks acme/r#1 "$(issue acme/r#3 OPEN acme/r#100)" "$(issue acme/r#4 OPEN acme/r#200)"
+  links "$(url acme/r#100)" "$own"; issue acme/r#100 OPEN
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#100) via=description sibling=0" \
+    "sweep=$(url acme/r#3) via=blocked-by sibling=1" \
+    "sweep=$(url acme/r#4) via=blocked-by sibling=0" \
+    "step=sweep result=ok count=3")" ]
+}
+
+@test "with no closing-linked issue, whether an issue is a sibling is unknown" {
+  issue acme/r#5 OPEN acme/r#100
+  links "$(url acme/r#5)"
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#5) via=description sibling=unknown" \
+    "step=sweep result=ok count=1")" ]
+}
+
+@test "a linked issue GitHub has not closed yet is listed as the PR's own, and so is what it blocks" {
+  local own; own=$(issue acme/r#1 OPEN acme/r#100)
+  blocks acme/r#1 "$(issue acme/r#3 OPEN)"
+  links "" "$own"
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#1) via=closes sibling=0" \
+    "sweep=$(url acme/r#3) via=blocked-by sibling=0" \
+    "step=sweep result=ok count=2")" ]
+}
+
+@test "an issue several sources have is printed once, whatever its URL's case" {
+  local one two; one=$(issue acme/r#1 OPEN); two=$(issue acme/r#2 OPEN)
+  blocks acme/r#1 "$two" "$(issue acme/r#3 OPEN)"
+  links "$(url ACME/r#1) $(url acme/r#3) $(url acme/r#3)" "$one" "$two"
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#1) via=closes sibling=0" \
+    "sweep=$(url acme/r#2) via=closes sibling=0" \
+    "sweep=$(url acme/r#3) via=description sibling=0" \
+    "step=sweep result=ok count=3")" ]
+}
+
+@test "an issue named by its repo's old name is printed once, under its current URL" {
+  local own; own=$(issue acme/r#1 OPEN)
+  links "$(url acme/old#1) $(url acme/old#2) $(url acme/r#2)" "$own"
+  issue acme/r#2 OPEN
+  cp "$GQL/acme.r.1" "$GQL/acme.old.1"; cp "$GQL/acme.r.2" "$GQL/acme.old.2"
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#1) via=closes sibling=0" \
+    "sweep=$(url acme/r#2) via=description sibling=0" \
+    "step=sweep result=ok count=2")" ]
+}
+
+@test "what a linked issue in another repo blocks is read in that repo" {
+  local own; own=$(issue other/x#1 CLOSED)
+  issue acme/r#1 CLOSED
+  blocks other/x#1 "$(issue other/x#3 OPEN)"
+  links "" "$own"
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url other/x#3) via=blocked-by sibling=0" \
+    "step=sweep result=ok count=1")" ]
+}
+
+# GitHub renders a link to a PR with an `/issues/<n>` URL beside the `/pull/<n>`
+# one, so a PR is told by the read.
+@test "a PR in the description is skipped, and the rendered description is what is read" {
+  echo '{"data": {"repository": {"issueOrPullRequest": {"__typename": "PullRequest"}}}}' > "$GQL/acme.r.8"
+  links "<a data-url=\"$(url acme/r#8)\" href=\"https://github.com/acme/r/pull/8\">#8</a>"
+  run_sweep
+  [ "$(sweep_lines)" = "step=sweep result=ok count=0" ]
+  grep -q bodyHTML "$CALLS"
+}
+
+@test "a failed read leaves the cleanup OK and names its source" {
+  local own; own=$(issue acme/r#1 CLOSED)
+  rm "$GQL/acme.r.1.blocking"
+  issue acme/r#5 OPEN
+  links "$(url acme/r#5)" "$own"
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#5) via=description sibling=0" \
+    "step=sweep result=incomplete count=1 unread=blocked-by")" ]
+  [ "${lines[-1]}" = "result=OK pr=7 branch=feature" ]
+  [[ $stderr == *"what $(url acme/r#1) blocks, result=ERROR reason=issue-query"* ]]
+
+  blocks acme/r#1; rm "$GQL/acme.r.5"
+  run_sweep
+  [ "$(sweep_lines)" = "step=sweep result=incomplete count=0 unread=description" ]
+
+  rm "$GQL/links"
+  run_sweep
+  [ "$(sweep_lines)" = "step=sweep result=incomplete count=0 unread=closes,blocked-by,description" ]
+  [ "${lines[-1]}" = "result=OK pr=7 branch=feature" ]
+}
+
+@test "a linked issue that cannot be seen leaves a non-match unknown" {
+  issue acme/r#5 OPEN acme/r#200
+  links "$(url acme/r#5)" "$(issue acme/r#1 CLOSED acme/r#100)" null
+  run_sweep
+  [ "$(sweep_lines)" = "$(printf '%s\n' \
+    "sweep=$(url acme/r#5) via=description sibling=unknown" \
+    "step=sweep result=incomplete count=1 unread=closes,blocked-by")" ]
+}
+
 # --- --retrospective -----------------------------------------------------------
 
 run_retrospective() {
@@ -271,10 +441,11 @@ run_retrospective() {
   feature "$CHECKOUT/.worktrees/feature"
   run_retrospective
   [ "${lines[4]}" = "step=remote result=by-repo" ]
-  [ "${lines[5]}" = "── retrospective ──" ]
-  [[ ${lines[6]} =~ ^usage-[0-9a-f]{16}$ ]]
-  [[ ${lines[7]} == script=/*/write-retrospective.sh ]]
-  [ "${lines[8]}" = "## The prompt" ]
+  [ "${lines[5]}" = "step=sweep result=ok count=0" ]
+  [ "${lines[6]}" = "── retrospective ──" ]
+  [[ ${lines[7]} =~ ^usage-[0-9a-f]{16}$ ]]
+  [[ ${lines[8]} == script=/*/write-retrospective.sh ]]
+  [ "${lines[9]}" = "## The prompt" ]
   [ "${lines[-1]}" = "result=OK pr=7 branch=feature" ]
 }
 

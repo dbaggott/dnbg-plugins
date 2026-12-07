@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The cleanup after a PR merges, from `git-workflow`'s `references/post-merge.md`.
+# The cleanup after a PR merges, and the issues the merge may have made stale,
+# from `git-workflow`'s `references/post-merge.md`.
 #
 #   post-merge.sh <owner/repo> <pr> [--retrospective]
 #
@@ -8,12 +9,15 @@
 # unless it is MERGED removes nothing and prints one line, then exits 0:
 #   result=NOT-MERGED state=<OPEN|CLOSED> auto_merge=<scheduled|none>
 #
-# On MERGED it runs five steps, each printing one line, then a result line:
+# On MERGED it runs the cleanup steps, each printing one line, then the sweep,
+# then prints a result line:
 #   step=worktree result=removed|absent|failed path=<path|none>
 #   step=switch result=ok|failed branch=<default branch>
 #   step=pull result=ok|failed|skipped
 #   step=branch result=deleted|absent|failed flag=<-D|-d>
 #   step=remote result=deleted|absent|by-repo|fork|failed
+#   sweep=<issue URL> via=closes|description|blocked-by sibling=0|1|unknown
+#   step=sweep result=ok|incomplete count=<n> [unread=<source,…>]
 #   result=OK pr=<n> branch=<head branch>
 #   result=FAILED failed=<step,…> pr=<n> branch=<head branch>
 #
@@ -34,6 +38,17 @@
 # - remote: `by-repo` where `delete_branch_on_merge` is on, `fork` where the
 #   head branch lives in another repo, else deleted as the author role through
 #   as-role.sh, which pushed it; a branch already gone is `absent`.
+# - sweep: one `sweep=` line per open issue to check, each issue once, under the
+#   first source that has it in this order:
+#     closes       an issue the PR links with a closing keyword, still open
+#     description  an issue the PR's description names
+#     blocked-by   an issue that a closing-linked one blocks, whether or not
+#                  GitHub has closed that one yet
+#   `sibling=1` shares a parent with a closing-linked issue and is not one
+#   itself. `unknown` is an issue not known to, when the PR links none or the
+#   links could not all be read. A source that could not be read in full makes
+#   the step `incomplete`, with the reason on stderr, and never the result
+#   `FAILED`, which is about the cleanup.
 #
 # With `--retrospective`, what `write-retrospective.sh --begin` prints comes
 # under `── retrospective ──`, right before the result line, on MERGED and on
@@ -168,6 +183,122 @@ elif ! remote_left; then
 else
   echo "step=remote result=failed"; FAILED+=(remote)
 fi
+
+# Links are read from the rendered description: GitHub has dropped the HTML
+# comments there, and has told one from a `<!--` quoted in code.
+# shellcheck disable=SC2016  # GraphQL variables, bound by the flags below.
+PR_LINKS_Q='query($owner:String!, $repo:String!, $n:Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $n) {
+      bodyHTML
+      closingIssuesReferences(first: 50) { totalCount nodes { url state parent { url } } }
+    }
+  }
+}'
+# shellcheck disable=SC2016
+ISSUE_Q='query($owner:String!, $repo:String!, $n:Int!) {
+  repository(owner: $owner, name: $repo) {
+    issueOrPullRequest(number: $n) { __typename ... on Issue { url state parent { url } } }
+  }
+}'
+
+graphql() {  # <query> <owner/repo> <n> -> the payload, partial answers included
+  gh api graphql -f query="$1" -f owner="${2%%/*}" -f repo="${2##*/}" -F n="$3" 2>/dev/null || true
+}
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+unread() {  # <source> <what could not be read>
+  echo "post-merge.sh: sweep source $1 not fully read: $2" >&2
+  case ",$UNREAD," in *",$1,"*) ;; *) UNREAD="${UNREAD:+$UNREAD,}$1" ;; esac
+}
+
+# The issues already dealt with, one lowercased URL per line.
+seen() { grep -qxF -- "$(lower "$1")" <<< "$SEEN"; }
+mark_seen() { SEEN+=$'\n'"$(lower "$1")"; }
+
+sweep_line() {  # <url> <via> <sibling>
+  echo "sweep=$1 via=$2 sibling=$3"
+  COUNT=$((COUNT + 1))
+}
+
+sweep_candidate() {  # <issue url> <via> — prints its line when it is an open issue
+  local path issue url state parent sibling
+  seen "$1" && return 0
+  mark_seen "$1"
+  path=${1#https://github.com/}
+  issue=$(graphql "$ISSUE_Q" "${path%/issues/*}" "${path##*/}" |
+    jq -r '.data.repository.issueOrPullRequest
+           | if .__typename == "PullRequest" then "pr"
+             elif .__typename == "Issue" then [.url, .state, .parent.url // ""] | join(" ")
+             else empty end' 2>/dev/null)
+  [ "$issue" != pr ] || return 0
+  [ -n "$issue" ] || { unread "$2" "$1"; return 0; }
+  read -r url state parent <<< "$issue"
+  # A renamed repo answers with its current URL, which another source may have.
+  if [ "$(lower "$url")" != "$(lower "$1")" ]; then
+    seen "$url" && return 0
+    mark_seen "$url"
+  fi
+  [ "$state" = OPEN ] || return 0
+  if [ -n "$parent" ] && grep -qxF -- "$parent" <<< "$PARENTS"; then sibling=1
+  elif [ "$LINKS_KNOWN" = 1 ]; then sibling=0
+  else sibling=unknown; fi
+  sweep_line "$url" "$2" "$sibling"
+}
+
+sweep() {
+  local raw links html url state parent path out
+  UNREAD="" SEEN="" PARENTS="" COUNT=0 LINKS_KNOWN=1
+  raw=$(graphql "$PR_LINKS_Q" "$REPO" "$PR")
+
+  links=$(jq -r '.data.repository.pullRequest.closingIssuesReferences.nodes[]? | objects
+                 | [.url, .state, .parent.url // ""] | join(" ")' <<< "$raw" 2>/dev/null)
+  if ! jq -e '.data.repository.pullRequest.closingIssuesReferences
+              | (.nodes | type) == "array" and all(.nodes[]; type == "object")
+                and (.nodes | length) == .totalCount' <<< "$raw" >/dev/null 2>&1; then
+    unread closes "the issues the PR links"
+    unread blocked-by "the issues the PR links"
+    LINKS_KNOWN=0
+  fi
+  [ -n "$links" ] || LINKS_KNOWN=0
+  while read -r url state parent; do
+    [ -n "$url" ] || continue
+    mark_seen "$url"
+    [ -z "$parent" ] || PARENTS+="$parent"$'\n'
+    [ "$state" != OPEN ] || sweep_line "$url" closes 0
+  done <<< "$links"
+
+  if html=$(jq -er '.data.repository.pullRequest.bodyHTML | strings' <<< "$raw" 2>/dev/null); then
+    while read -r url; do
+      [ -z "$url" ] || sweep_candidate "$url" description
+    done <<< "$(grep -oE 'https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/issues/[0-9]+' <<< "$html")"
+  else
+    unread description "the PR's description"
+  fi
+
+  while read -r url _; do
+    [ -n "$url" ] || continue
+    path=${url#https://github.com/}
+    out=$("$HERE/issue-blocking.sh" "${path%/issues/*}" "${path##*/}")
+    case "$out" in
+      *"result=OK "*) ;;
+      *) unread blocked-by "what $url blocks, ${out:-no answer}"; continue ;;
+    esac
+    while read -r url; do
+      case "$url" in https://*) sweep_candidate "$url" blocked-by ;; esac
+    done <<< "$out"
+  done <<< "$links"
+
+  if [ -z "$UNREAD" ]; then
+    echo "step=sweep result=ok count=$COUNT"
+  else
+    echo "step=sweep result=incomplete count=$COUNT unread=$UNREAD"
+  fi
+}
+# In an `||` list, so errexit is off inside and a failed read reaches its
+# `unread` branch.
+sweep || true
 
 retrospective
 if [ "${#FAILED[@]}" -eq 0 ]; then

@@ -69,8 +69,8 @@ for, and otherwise on the event that ended it:
 - If the PR closes unmerged, end your turn saying so, with the report
   `git-workflow`'s `references/post-merge.md` gives at that close.
 - When it merges, finish the post-merge cleanup and end your turn with the
-  report `references/post-merge.md` gives after it, which carries what changed since your
-  handoff. In the merge's issue sweep, an open issue that is a sub-issue of your
-  issue's parent (`gh issue view <n> --json parent,body`) is a sibling, whose
-  body is not yours to edit: under Summary, give its URL and each item in its
-  body this merge shipped, for the orchestrator to apply.
+  report `references/post-merge.md` gives after it, which carries what changed
+  since your handoff. In its issue sweep, the body of an issue marked
+  `sibling=1` or `sibling=unknown` is not yours to edit: under Summary, give its
+  URL and each item in its body this merge shipped, for the orchestrator to
+  apply.
