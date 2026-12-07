@@ -106,13 +106,7 @@ The cheapest sweep is the one never owed — write state-independent references 
 
 **The body is the current truth; comments are history.** A cold resolver reads the body as "this is the work," so a body that has drifted from reality actively misleads — and no comment thread repairs that, because resolvers under the link-following discipline in `references/resolving.md` won't reconstruct truth from a comment archaeology dig.
 
-This isn't a standing patrol duty. The trigger is touching the issue for any reason — commenting on it, shipping part of it, closing or merging a PR it references. For the merge case, find the issues to sweep via `gh pr view <n> --json closingIssuesReferences` (the keyword-linked set), any issue URLs in the PR description, and the open issues each closed issue blocks, whose bodies were written before this merge and may still ask for what it shipped, read with the closed issue's own owner, repo and number, taken from its URL, since it may live in another repo than the PR:
-
-```bash
-"<skill-dir>/../../scripts/issue-blocking.sh" <owner>/<repo> <closed issue>
-```
-
-`result=OK` comes after the URLs of the open issues it blocks, one per line, and `count=0` with none is a complete answer: the issue blocks nothing open. Any `result=ERROR` prints no URLs, so that part of the sweep is incomplete, not empty: name the reason in your report rather than counting the sweep done. `bad-args` and `unsupported-forge` mean the script refused before any read, `not-found` that the number names no issue, `issue-query` and `issue-query-shape` that the read failed or stopped parsing, and `set-overflow` that the issue blocks, open or closed, more issues than one page holds, so the list would have been truncated.
+This isn't a standing patrol duty. The trigger is touching the issue for any reason — commenting on it, shipping part of it, closing or merging a PR it references. For the merge case, the issues to sweep are the `sweep=` lines `post-merge.sh` prints, per `<skill-dir>/../git-workflow/references/post-merge.md`.
 
 This sweep is maintenance, not context exploration, so the depth-1 reading cap in `references/resolving.md` doesn't apply to it (it is stated there; you do not need to load that file to take this exemption). A swept issue someone else has claimed (`claim-issue.sh` reads `FOREIGN`, per `references/claiming.md`) is its holder's to edit: comment what shipped there instead (as the author, per "Writing as the author"), for the holder to fold into the body. So is a tracking issue whose children are being worked, unless you orchestrate it (`references/tracking-issue.md`, "Who writes the body"). When triggered, bring the body back to current truth before moving on, with the body edit in "Writing as the author":
 
