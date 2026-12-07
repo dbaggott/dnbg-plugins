@@ -10,6 +10,15 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.33 — 2026-12-07
+
+The merge command in `git-workflow`'s handoff is now chosen by a script instead
+of by the agent applying several pages of rules, so the same PR state always
+gives the same command. The handoff looks the same. Agents also load less: the
+rules are gone from the merge instructions, and a session no longer reads the
+repo's merge settings up front.
+
+
 ## dnbg-workflow 2026.12.32 — 2026-12-07
 
 Marking a PR ready is now one script, `mark-ready.sh`, which also prints the
