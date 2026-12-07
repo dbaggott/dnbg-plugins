@@ -2,9 +2,8 @@
 
 Part of the `git-workflow` skill. Read this when your prompt names a branch to
 stack on, before step 4's calls, including on a worktree or PR you continue;
-when `references/merge.md` reads `stack=<n>` for a PR you are composing a merge
-command for; and when your stacked PR's base merged or moved, or you were told a PR was
-stacked on yours (`references/merge-wait.md`). It changes `SKILL.md`'s steps 4, 7, 8 and 9,
+when `merge-command.sh` prints `form=stack` (`references/merge.md`); and when
+your stacked PR's base merged or moved, or you were told a PR was stacked on yours (`references/merge-wait.md`). It changes `SKILL.md`'s steps 4, 7, 8 and 9,
 the merge command and the merge wait where it says, and nothing else.
 
 ## Step 4: the base
@@ -26,14 +25,13 @@ Then put the PR in its base PR's GitHub stack, as the author, with the base PR y
 
 ## Merging a PR in a stack
 
-At `stack=<n>`, GitHub refuses `gh pr merge`, whatever the PR's base is now, and the command block is its asynchronous merge, with the repo's merge method in place of `squash` where it differs and `<head>` the full SHA `pr-verdict.sh` read, followed by a read of its result until it leaves `pending`. It lands `<num>` together with every PR in `below=`:
+GitHub refuses `gh pr merge` on a PR in a stack, so `merge-command.sh` prints its asynchronous merge, which lands the PR together with every open PR below it. With the command, tell the operator:
 
-```
-r=$(gh api --method PUT repos/<owner>/<repo>/pulls/<num>/merge-async -f merge_method=squash -f sha=<head>) && u=$(jq -r '.details.uuid // empty' <<<"$r") || u=
-for i in $(seq 40); do [ -n "$u" ] || break; s=$(gh api repos/<owner>/<repo>/pulls/<num>/merge-async/$u --jq '.status + " " + (.details.sha // .details.message // "")'); case $s in pending*) sleep 3 ;; *) break ;; esac; done; echo "${s:-$r}"
-```
-
-`sha=<head>` makes a push to `<num>` in between cancel the merge rather than land a head nobody approved; the PRs in `below=` are pinned only by the reads below. The block ends by printing `merged <sha>`, `failed <message>`, `enqueued` (a merge queue took the stack; your watch reports the landing when it merges), or `pending` after two minutes, when the second line is run again. With no UUID it prints the `PUT`'s own answer: a 200 means the PR was already merged or queued, a 409 that an earlier request is still running and nothing new was asked. Repository rules run only when the merge executes, so a `failed` reaches nothing but that status, and your merge watch, which reports a landing, cannot see it. Say so in the handoff, and that a `failed` comes back to you as a merge that did not happen, which you surface and ask about. Say too that a merge run from a PR in `below=` instead lands only that PR and the ones under it, leaving this PR open for GitHub to rebase, with a fresh handoff after its re-verdict. Read `pr-verdict.sh` and `fetch-pr-state.sh` on each PR in `below=` as on `<num>`: the command goes out only when every one is approved at head under `references/approval.md`'s rule, and the form is picked by the worst merge state among them, since the landing fails on any of them. When one is not approved or not mergeable, name the lowest such PR as what the merge waits on and carry no command. The call takes no `--auto`, so where a form in `references/merge.md` would add it, name the checks still outstanding and say the command works once they pass. It takes no `--delete-branch` either; `references/post-merge.md` step 4 deletes the remote branch where the repo does not. A failure partway through a stack leaves the PRs below the failed one landed, so their authors see the merge, and the failed one and those above it open.
+- **At `ready=after-checks`**, which required checks are outstanding, from the `check=` lines of the PRs in the stack, and that the command works once they pass. With no `check=` line, they have not reported yet.
+- **At `ready=now`**, each `check=` line, as for `plain` in `references/merge.md`.
+- **What the block prints.** `merged <sha>`; `failed <message>`; `enqueued`, when a merge queue took the stack and your watch reports the landing; or `pending` after two minutes, when the second line is run again. Without one of those it prints GitHub's answer to the request: a 200 means the PR was already merged or queued, a 409 that an earlier request is still running and nothing new was asked.
+- **That a `failed` has to come back to you.** Your merge watch cannot see it. It is a merge that did not happen, which you surface and ask about. The PRs below the failed one may have landed; the failed one and those above it stay open.
+- **That a merge run from a PR below instead** lands only that PR and the ones under it, leaving this PR open for GitHub to rebase, with a fresh handoff after its re-verdict.
 
 ## A stacked PR whose base moved
 
@@ -91,10 +89,9 @@ the ordinary case: surface and ask.
    not. A `GitHub stack <n>` line stays either way.
 
 When told instead that a PR was stacked on yours, and your handoff carried
-`gh pr merge`, that command is refused from now on: read the stack and compose
-the handoff again per "Merging a PR in a stack" above, adding the
-`GitHub stack <n>.` line to your description, and send it; the merge watch runs
-on. A handoff that already carried the stack's command stands as it is.
+`gh pr merge`, that command is refused from now on: compose the handoff again
+per `references/merge.md`, adding the `GitHub stack <n>.` line to your
+description, and send it; the merge watch runs on. A handoff that already carried the stack's command stands as it is.
 
 The head moved, so the review is no longer clean: arm the review watch, per
 `references/review-rounds.md`, not the merge watch. The reviewer re-verdicts on

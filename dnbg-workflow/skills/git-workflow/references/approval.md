@@ -1,9 +1,7 @@
 # Git workflow: whether HEAD is approved
 
 Part of the `git-workflow` skill. Read this whenever you need to know whether a
-PR's HEAD is approved.
-`SKILL.md`'s "Know the repo's merge settings" carries the repo's settings, and
-`<skill-dir>` is that skill's Base directory.
+PR's HEAD is approved. `<skill-dir>` is that skill's Base directory.
 
 **Don't read branch protection to find out whether an approval still counts.** `dismiss_stale_reviews` needs admin, so on a repo you only have write on it answers 403 or 404 and tells you nothing — and where it does answer, it still doesn't say whether HEAD is approved. Ask that question directly:
 

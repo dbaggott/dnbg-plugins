@@ -6,7 +6,7 @@
 #
 # Prints the object on ONE line, then exactly one result line, then exits 0 —
 # two lines total, so a reader takes either with `head -1` / `tail -1`:
-#   {"state":…,"draft":…,"head":…,"merge":{…},"checks":[…],"reviews":[…],"comments":[…],"inline":[…]}
+#   {"state":…,"draft":…,"head":…,"base":…,"merge":{…},"checks":[…],"reviews":[…],"comments":[…],"inline":[…]}
 #   result=OK now=<iso> [degraded=<source>]
 #   result=ERROR reason=bad-args|pr-view|pr-view-shape now=<iso>
 #
@@ -47,7 +47,7 @@ FORGE="${FORGE:-github}"
 # `statusCheckRollup` and `mergeStateStatus` ride along with the fields the tick
 # already needed, so covering merge state and checks costs no extra request.
 RAW=$(gh pr view "$PR" --repo "$REPO" \
-        --json state,isDraft,headRefOid,reviews,comments,statusCheckRollup,mergeStateStatus,reviewDecision \
+        --json state,isDraft,headRefOid,reviews,comments,statusCheckRollup,mergeStateStatus,reviewDecision,baseRefName \
         2>/dev/null) || fail pr-view
 
 DEGRADED=""
@@ -104,6 +104,7 @@ OUT=$(printf '%s\n%s\n' "$RAW" "$INLINE" | jq -cn '
       state:  ($pr.state // ""),
       draft:  (if $pr.isDraft == null then null else $pr.isDraft end),
       head:   ($pr.headRefOid // ""),
+      base:   ($pr.baseRefName // ""),
       checks: $checks,
       merge: (
         ($pr.mergeStateStatus // "") as $m

@@ -403,9 +403,9 @@ its PR, or every sibling when it covers a set, and every issue they resolve:
 - **`result=ERROR`**: continue the author with the reason; on `bad-args`, fix
   the call.
 
-Never recompose the command and never hold it for checks: `git-workflow`'s
-`references/merge.md` chose the form for the state the author read, including
-checks still running. A report that says the review is clean but carries no
+Never recompose the command and never hold it for checks: the author's
+`merge-command.sh` run chose it for the state it read, including checks still
+running. A report that says the review is clean but carries no
 handoff: continue the author and ask for one.
 
 ## Restart on schedule

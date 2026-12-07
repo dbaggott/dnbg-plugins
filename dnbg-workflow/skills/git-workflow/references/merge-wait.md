@@ -63,7 +63,7 @@ re-arm line. Re-arm from that line without waking anyone.
 
 On a bare `result=IDLE` here — six hours of laptop-open time with no merge, and
 no `merge=` field naming a cause — wake **once** and say the PR is still open and
-still needs merging, with the URL, the merge command re-composed, and the handoff report's Actionable items repeated, ending,
+still needs merging, with the URL, the merge command from a fresh `merge-command.sh` run (`references/merge.md`), and the handoff report's Actionable items repeated, ending,
 unless you are a dispatched agent, on the closing line in
 `<skill-dir>/../findings-review/references/report.md`, "The closing line": **Your move:** merge,
 with the command repeated, and no watch running. Then stop; do not silently

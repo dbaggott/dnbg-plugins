@@ -41,8 +41,8 @@ whose PR resolves a blocker of a `waiting` child: "Merge now, or stack
 On GitHub each stacked PR joins its base PR's stack
 (`<skill-dir>/../git-workflow/references/stacked-branch.md`), so its handoff
 carries a merge command once every PR below it is approved, and
-that one merge lands them all (`git-workflow`'s `references/merge.md`, "A PR
-in a stack"). A handoff for a PR with a child still to come above it is not
+that one merge lands them all (`git-workflow`'s `references/stacked-branch.md`,
+"Merging a PR in a stack"). A handoff for a PR with a child still to come above it is not
 the operator's move: hold it. Say in a line that the PR is approved and which
 PRs are approved so far, with no **Your move:** and no command, and keep the
 handoff. Relay the topmost handoff as `SKILL.md`'s "Relay the merge handoff"
