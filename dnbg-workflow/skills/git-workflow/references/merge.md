@@ -37,7 +37,8 @@ say with it depends on the `form=` on each `pr=` line:
   stack", lists.
 - **`none`**: there is no command for that PR. When `decided_by=` names a PR
   below it, or the reason is `waits-on-base`, the handoff still goes out, with
-  its report and no command: say which PR the merge waits on, and why. Otherwise send no merge handoff. Then, by `reason=`:
+  its report and no command: say which PR the merge waits on, and why.
+  Otherwise send no merge handoff. Then, by `reason=`:
   - `not-approved`: run `pr-verdict.sh` on that PR, per
     `references/approval.md`. At `verdict=APPROVED at_head=1
     reviewed_after_head=1`, the repo requires another approval, which
