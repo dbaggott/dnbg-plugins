@@ -1153,16 +1153,31 @@ on_state_wording() {  # <file> -> each on-state phrase it carries
   fi
 }
 
-# With retrospectives on, a role's own close-out is the script, so the site
-# names it rather than sending the role to read the reference. orchestrate's
-# SKILL.md routes its own close-out through findings-fold.md.
-@test "each role's own close-out names write-retrospective.sh --begin" {
-  local f
-  for f in git-workflow/references/post-merge.md reviewer/references/watch.md \
+# With retrospectives on, a role's own close-out is the script, and the
+# reference is named only for when they are off, so no role reads it on the way
+# to the prompt. orchestrate's SKILL.md routes its own close-out through
+# findings-fold.md.
+@test "each role's own close-out names write-retrospective.sh --begin, and the gate only when off" {
+  local f text
+  for f in git-workflow/SKILL.md git-workflow/references/post-merge.md reviewer/references/watch.md \
            reviewer/references/issue-mode-wait.md orchestrate/references/findings-fold.md \
+           orchestrate/references/restart.md \
            issue-reviewer/references/rounds.md issue-workflow/references/spec-review-rounds.md; do
-    [[ $(joined "$ROOT/dnbg-workflow/skills/$f") == *'<skill-dir>/../../scripts/write-retrospective.sh" --begin'* ]] || {
-      echo "$f does not name write-retrospective.sh --begin"; false; }
+    text=$(joined "$ROOT/dnbg-workflow/skills/$f")
+    [[ $text =~ [Ww]ith\ retrospectives\ on,\ [^.]*'`"<skill-dir>/../../scripts/write-retrospective.sh" --begin`' ]] ||
+      [[ $text =~ [Ww]ith\ retrospectives\ on,\ follow\ what\ \`(mark-ready|post-merge)\.sh\`\ printed\ under\ '`── retrospective ──`, or, when that is missing or lost to compaction, what `"<skill-dir>/../../scripts/write-retrospective.sh" --begin`' ]] || {
+      echo "$f does not go from retrospectives on to write-retrospective.sh --begin"; false; }
+    [[ $text == *'With them off, follow '*'"When a retrospective is written"'* ]] || {
+      echo "$f does not keep the gate for retrospectives off"; false; }
+  done
+}
+
+# The author's scripts print the prompt only when told to, so the calls say so.
+@test "the author's close-out scripts are called with --retrospective" {
+  local g="$ROOT/dnbg-workflow/skills/git-workflow" f
+  for f in SKILL.md references/review-rounds.md references/post-merge.md; do
+    [[ $(joined "$g/$f") =~ (mark-ready|post-merge)\.sh\"[^\"]*--retrospective ]] || {
+      echo "git-workflow/$f calls its script without --retrospective"; false; }
   done
 }
 

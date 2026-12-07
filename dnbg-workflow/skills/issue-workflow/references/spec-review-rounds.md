@@ -206,12 +206,12 @@ That end is your close-out, on the author's side. Report the review per
 `<skill-dir>/../findings-review/references/report.md`, writing no findings
 entries, since a round's observations are settled in the round: Summary names
 each issue and its final verdict, and Actionable, at a halt, what is left for
-the operator. Close out per
+the operator. Close out with `role: spec-author` and the issue's URL, or the
+parent's for a set, as `issue:`. With retrospectives on, run
+`"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
+prints. With them off, follow
 `<skill-dir>/../process-review/references/retrospective.md`, "When a
-retrospective is written", with `role: spec-author` and the issue's URL, or the
-parent's for a set, as `issue:`. With retrospectives on, that is
-`"<skill-dir>/../../scripts/write-retrospective.sh" --begin`, followed as it
-prints.
+retrospective is written".
 
 Then, once the review has converged, end on the next stage, by the first of
 these that fits. Each exit says that GitHub now holds everything the next stage

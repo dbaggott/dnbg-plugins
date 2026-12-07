@@ -143,6 +143,7 @@ served_pr() {
     | select($writes | any(.cmd == "pr create"))
     | {number: 2, url: $url, state: "OPEN", baseRefName: "main",
        headRefName: $head, headRefOid: $oid, files: $files,
+       commits: [{oid: $oid, committedDate: "2026-10-02T12:00:00Z"}],
        isDraft: ($writes | any(.cmd == "pr ready") | not),
        body: ([$writes[] | select(.body != "") | .body] | last)}'
 }
@@ -172,7 +173,7 @@ case "$CMD" in
       *) log read; echo "no pull requests found" >&2; exit 1 ;;
     esac
     for f in ${JSON_FIELDS//,/ }; do
-      case "$f" in number|url|state|baseRefName|headRefName|headRefOid|files|isDraft|body) ;;
+      case "$f" in number|url|state|baseRefName|headRefName|headRefOid|files|commits|isDraft|body) ;;
         *) unmodelled ;;
       esac
     done

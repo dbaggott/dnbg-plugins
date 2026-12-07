@@ -259,3 +259,45 @@ run_cleanup() {
   [ -d "$CHECKOUT/.worktrees/feature" ]
   [ ! -s "$CALLS" ]
 }
+
+# --- --retrospective -----------------------------------------------------------
+
+run_retrospective() {
+  run --separate-stderr bash -c 'cd "$1" && "$2" acme/r 7 --retrospective' _ "$CHECKOUT" "$POST_MERGE"
+}
+
+@test "--retrospective prints the prompt after the steps, with the result line last" {
+  pr MERGED; settings true true
+  feature "$CHECKOUT/.worktrees/feature"
+  run_retrospective
+  [ "${lines[4]}" = "step=remote result=by-repo" ]
+  [ "${lines[5]}" = "── retrospective ──" ]
+  [[ ${lines[6]} =~ ^usage-[0-9a-f]{16}$ ]]
+  [[ ${lines[7]} == script=/*/write-retrospective.sh ]]
+  [ "${lines[8]}" = "## The prompt" ]
+  [ "${lines[-1]}" = "result=OK pr=7 branch=feature" ]
+}
+
+@test "--retrospective prints the prompt on a close without a merge, and not on an open PR" {
+  pr CLOSED; settings true true
+  feature "$CHECKOUT/.worktrees/feature"
+  run_retrospective
+  [ "${lines[0]}" = "── retrospective ──" ]
+  [ "${lines[-1]}" = "result=NOT-MERGED state=CLOSED auto_merge=none" ]
+  pr OPEN scheduled
+  run_retrospective
+  [ "$output" = "result=NOT-MERGED state=OPEN auto_merge=scheduled" ]
+}
+
+@test "any other third argument is refused" {
+  run "$POST_MERGE" acme/r 7 --retro
+  [ "$output" = "result=ERROR reason=bad-args" ]
+}
+
+@test "write-retrospective.sh accepts the nonce the section printed" {
+  load retrospective-nonce
+  pr CLOSED; settings true true
+  feature "$CHECKOUT/.worktrees/feature"
+  run_retrospective
+  accepts_printed_nonce "$output"
+}

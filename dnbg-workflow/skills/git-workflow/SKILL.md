@@ -67,7 +67,7 @@ applies on any forge.
    On a stacked branch, `references/stacked-branch.md` adds a flag to this call and a step after it.
 9. After each commit, push, and update the PR description if needed so it reflects the **as-built** state, written per **"Writing the PR description"** below — we do not narrate the development history in the description. Once the self-review is done, run the fast checks (`references/local-checks.md`) before every push, whatever prompts it: a draft revision, a review finding, a red check, a stacked PR's rebase. On a stacked branch, keep the lines `references/stacked-branch.md` names. The new description goes in your draft directory too, per `references/draft-files.md`: `"<skill-dir>/../../scripts/as-role.sh" author <owner>/<repo> -- gh pr edit <number> --repo <owner>/<repo> --body-file <file>`.
 10. **Announce the PR and call `AskUserQuestion`** to ask whether to send it to review — see "After opening a draft PR" below for the exact picker. Do **not** mark it ready yourself, and do **not** substitute a prose question for the picker. Without `AskUserQuestion`, follow `<skill-dir>/../issue-workflow/references/delegated.md`.
-11. When the operator picks a "Send to review" option (or later says "ready" / "go"), mark it ready (`"<skill-dir>/../../scripts/as-role.sh" author <repo> -- gh pr ready <number> --repo <repo>`), hand it off if "Handing off at ready" below says so, and, keeping it, start watching for the first review and start the reviewer if that was the choice — see `references/review-rounds.md`, which carries the mark-ready step and the watch, and `references/watch-results.md` for what each of its results means. A review that comes in goes to `references/review-received.md`, findings to `references/review-findings.md`, and a clean verdict to `references/merge.md` for the handoff.
+11. When the operator picks a "Send to review" option (or later says "ready" / "go"), mark it ready with `"<skill-dir>/../../scripts/mark-ready.sh" <owner>/<repo> <number> --round-dir=<draft directory>`, adding `--retrospective` when the session-start note says retrospectives are on and you are dispatched or will hand off (`references/review-rounds.md` step 1 has its results), hand it off if "Handing off at ready" below says so, and, keeping it, start watching for the first review and start the reviewer if that was the choice — see `references/review-rounds.md`, which carries the mark-ready step and the watch, and `references/watch-results.md` for what each of its results means. A review that comes in goes to `references/review-received.md`, findings to `references/review-findings.md`, and a clean verdict to `references/merge.md` for the handoff.
 12. Never merge. Only a human merges PRs.
 
 Worktrees live in `.worktrees/` inside the repo. Ensure `.worktrees` is in `.gitignore`.
@@ -117,18 +117,22 @@ these defaults unless a `dnbg-workflow` note at session start names others:
 - the **dispatched handoff size**, 150K tokens, which whoever dispatched an
   implementer applies to it, as `orchestrate` does to its authors.
 
-Right after `gh pr ready`, before arming any watch:
+Right after `mark-ready.sh`, before arming any watch:
 
 - **In a main session**, go by the `context-size.sh` answer you read before the
   "Send to review?" picker.
   Below the main-session handoff size, or on `reason=no-session-id`, where no
   claim can be handed over, carry on. At it or above, or on any other
   `result=UNKNOWN`, arm no watch, start no reviewer, and:
-  1. close out for claim to ready, per
-     `<skill-dir>/../process-review/references/retrospective.md`, "When a
-     retrospective is written", with `role: author`, reporting per
+  1. close out for claim to ready, with `role: author`, reporting per
      `<skill-dir>/../findings-review/references/report.md` with Summary naming
-     the PR and the handoff;
+     the PR and the handoff. With retrospectives on, follow what `mark-ready.sh`
+     printed under `── retrospective ──`, or, when that is missing or lost to
+     compaction, what
+     `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` prints. With
+     them off, follow
+     `<skill-dir>/../process-review/references/retrospective.md`, "When a
+     retrospective is written";
   2. when the PR resolves an issue, hand your claim over, and name the issue in
      the closing line when this does not read `result=OK`, since the shepherd
      will then ask about it:
@@ -137,7 +141,7 @@ Right after `gh pr ready`, before arming any watch:
      "<skill-dir>/../../scripts/claim-issue.sh" <owner>/<repo> <issue> --handover --as=author
      ```
 
-  3. end on the closing line `references/review-rounds.md` step 4 prints with
+  3. end on the closing line `references/review-rounds.md` step 3 prints with
      `--handoff`, per
      `<skill-dir>/../findings-review/references/report.md`, "The closing
      line".
@@ -146,7 +150,8 @@ Right after `gh pr ready`, before arming any watch:
   sibling PRs (`references/multi-repo.md`), name each sibling's PR URL,
   worktree path and branch, in merge order: a PR that another sibling depends
   on comes first. Your dispatcher measures your context and replies either to
-  close out for claim to ready and end, or to carry on to the watch.
+  close out for claim to ready and end, as item 1 above does, or to carry on to
+  the watch, per `references/review-rounds.md` step 2.
 
 A shepherd started with `take <PR URL> to merge`, with or without `and start
 its reviewer`, reads `references/shepherd.md`

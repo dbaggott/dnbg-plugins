@@ -8,33 +8,27 @@ review, before spawning anything. `SKILL.md` carries the flow up to that point;
 
 When the operator picks a "Send to review" option in `SKILL.md`'s picker, or otherwise signals the PR is ready (says "ready", "go", "mark it ready", etc.):
 
-1. Note the time, then run `"<skill-dir>/../../scripts/as-role.sh" author <repo> -- gh pr ready <num> --repo <repo>` if the PR isn't already out of draft. That time is the first arm's `since`, per the first-arm rule in `watch-issue.sh`'s header: the review responds to this step. A PR already out of draft was ready before this step, so its review responds to your last push instead: take `since` from your last commit, `gh pr view <num> --repo <repo> --json commits --jq '.commits[-1].committedDate'`, which is no later than the push.
+1. **Mark it ready.** Also run this on a PR already out of draft, where it marks nothing and prints the same line:
+
+   ```bash
+   "<skill-dir>/../../scripts/mark-ready.sh" <owner>/<repo> <num> --round-dir=<draft directory> [--retrospective]
+   ```
+
+   `--round-dir` is where the watch writes each round it fetches
+   (`references/draft-files.md`). Add `--retrospective` when the session-start
+   note says retrospectives are on and you may close out here: you are a
+   dispatched implementer, or a main session that will hand off.
+
+   - **`result=OK`**: the first watch call is under `── arm ──`.
+   - **`result=ERROR` with `marked_ready=1`**: the PR is ready and a read after
+     that failed. Run it again for the line.
+   - **Any other `result=ERROR`**: this run did not mark it ready. Fix what
+     `reason=` and stderr name, and run it again.
 
    Then, unless you are a shepherd, follow `SKILL.md`'s "Handing off at
-   ready". Handing off, skip to step 4.
-2. **Record the current head SHA.** Everything else the next arm needs comes back on the watch's own `── re-arm ──` line; this is a first arm, so there is nothing yet to carry.
-3. **Spawn `watch-pr.sh`** as a **background** task (Bash `run_in_background: true`, `timeout: 7200000`), and every re-arm of it the same way. Without the timeout a headless session stops the watch after 10 minutes, and it returns no result line. It blocks until something happens, so its idle polling never enters the conversation, and the harness wakes you when it returns.
-
-```bash
-HEAD=$(gh pr view <num> --repo <repo> --json headRefOid --jq .headRefOid)
-# A blank value means the `gh` call above failed. Catch it here rather than
-# letting the watcher act on it.
-[ -n "$HEAD" ] || { echo "could not resolve head SHA — re-run the watch"; exit 1; }
-# --role=author is what makes this an author-side watch: it ignores the author
-# role's login, does not wake on any push, reports DIRTY and a terminal block
-# because you own the merge, and sizes the window for a wait that should be
-# short. The slug is not passed: the watch asks the role resolver for the
-# author's login, which is the author App's, or yours when the role falls back.
-# So with an author App, your own comments on the PR wake it.
-# --last-verdict= is empty here and only here: it says "no verdict handled yet".
-# --round-dir is where the watch writes the round it fetches on a wake: your
-# draft directory (references/draft-files.md), which the re-arm line keeps.
-"<skill-dir>/../../scripts/watch-pr.sh" <owner>/<repo> <num> \
-  "$HEAD" "<the time you noted in step 1>" "" --role=author --last-verdict= \
-  --round-dir=<draft directory>
-```
-
-4. **Start the reviewer, or say who does**, unless you are a dispatched agent,
+   ready". Handing off, skip to step 3.
+2. **Spawn the `── arm ──` line as printed**, however many turns later, as a **background** task (Bash `run_in_background: true`, `timeout: 7200000`), and every re-arm of it the same way. If compaction lost the line, arm from `watch-arm.sh`, per `references/watch-results.md`, "No `result=` line at all". Without the timeout a headless session stops the watch after 10 minutes, and it returns no result line. It blocks until something happens, so its idle polling never enters the conversation, and the harness wakes you when it returns. It ignores only the author role's login, so with an author App a comment from the operator's account wakes it.
+3. **Start the reviewer, or say who does**, unless you are a dispatched agent,
    whose dispatcher starts it. `--starts` is the choice made at the picker,
    `agent` for option 1 and `operator` for option 2. Add `--handoff` when you
    hand the PR to a shepherd, and one `--pr` per sibling, in merge order: a PR

@@ -2,21 +2,19 @@
 
 Part of the `orchestrate` skill, read once a run's agents have sent their final
 reports: at Stop, and under a tracking issue at each child's end
-(`references/multi-issue.md`). The close-out's rules are in
-`process-review`'s `references/retrospective.md`, at
-`<skill-dir>/../process-review/references/retrospective.md`, and so is
-collecting the agents' close-outs: its "When a retrospective is written" and
-"Asking the agents for one". `<skill-dir>` is the `orchestrate` skill's **Base
-directory**.
+(`references/multi-issue.md`). Collecting the agents' close-outs is
+`<skill-dir>/../process-review/references/retrospective.md`'s "Asking
+the agents for one", or, with retrospectives off, its "When a retrospective is
+written". `<skill-dir>` is the `orchestrate` skill's **Base directory**.
 
 ## Your own
 
-At Stop, once the agents' close-outs are in, give your own close-out per that
-file's "When a retrospective is written", with `role: orchestrator`, about
-your own run: the triage, the escalations, and the dispatches.
-With retrospectives on, that is
-`"<skill-dir>/../../scripts/write-retrospective.sh" --begin`, followed as it
-prints.
+At Stop, once the agents' close-outs are in, give your own, with
+`role: orchestrator`, about your own run: the triage, the escalations, and the
+dispatches. With retrospectives on, run
+`"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
+prints. With them off, follow `retrospective.md`'s "When a retrospective is
+written".
 
 ## Fold the project's findings into the parent
 
