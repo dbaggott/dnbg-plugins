@@ -561,8 +561,8 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
     run_hook_handoff "$v" "$v"
     [ "$output" = "$DEFAULT_PAYLOAD" ] || { echo "value '$v' changed the output"; false; }
   done
-  run_hook_handoff 0000000000150000 junk
-  [[ "$output" == *"**main-session handoff size** is 150000 tokens"* ]]
+  run_hook_handoff 0000000000140000 junk
+  [[ "$output" == *"**main-session handoff size** is 140000 tokens"* ]]
   [[ "$output" == *"**dispatched handoff size** is 150000 tokens"* ]]
 }
 
