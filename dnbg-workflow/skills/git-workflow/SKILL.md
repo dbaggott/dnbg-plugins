@@ -114,7 +114,7 @@ these defaults unless a `dnbg-workflow` note at session start names others:
 
 - the **main-session handoff size**, 200K tokens. It assumes a session with a
   1M-token context window;
-- the **dispatched handoff size**, 100K tokens, which whoever dispatched an
+- the **dispatched handoff size**, 150K tokens, which whoever dispatched an
   implementer applies to it, as `orchestrate` does to its authors.
 
 Right after `gh pr ready`, before arming any watch:
