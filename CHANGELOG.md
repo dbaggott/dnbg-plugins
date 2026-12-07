@@ -10,6 +10,14 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.31 — 2026-12-07
+
+An issue's non-goals now have a definition: work left for later, not constraints
+or permanent rejections. `issue-workflow` writes them that way, and the design
+review of a tracking issue blocks on one that, with no reason given, limits how
+the work is done or rules something out for good.
+
+
 ## dnbg-workflow 2026.12.30 — 2026-12-07
 
 `orchestrate` now hands a ready PR from its author to a fresh shepherd at 150K
