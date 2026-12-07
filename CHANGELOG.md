@@ -10,6 +10,17 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.32 — 2026-12-07
+
+Marking a PR ready is now one script, `mark-ready.sh`, which also prints the
+review watch's first call, so an author that starts its watch in a later turn no
+longer has to remember when the PR went ready.
+
+With retrospectives on, agents write theirs in one call, from questions a script
+they already run has printed, instead of four or five. The questions and the
+usage figures are the same.
+
+
 ## dnbg-workflow 2026.12.31 — 2026-12-07
 
 An issue's non-goals now have a definition: work left for later, not constraints
