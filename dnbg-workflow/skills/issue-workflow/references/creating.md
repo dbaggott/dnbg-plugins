@@ -84,6 +84,20 @@ The single highest-value section. At creation time there is almost always a clea
 - **Every acceptance criterion must be runnable at the end of *this* issue.** Litmus: "can this be checked against the merge commit of this issue alone?" A criterion needing a route, schema, or operation that another issue introduces is unrunnable here, and becomes either a test nobody can write or a checkbox ticked by inspection. Move it to the issue that supplies the missing piece, and leave a pointer so the coverage doesn't read as dropped. The corollary, for an invariant two issues share: **assert it in whichever issue introduces the operation that could break it**, not in the one that states it. Writing it into the issue that *owns* the invariant reads as thorough and is exactly the trap — that issue usually can't run it, so the guard ships untested in the issue carrying the actual risk.
 - **A criterion met by a recorded run names what invalidates the run.** An eval or a live exercise is met by a run recorded on the PR, and "at the merge commit" leaves every later commit asking whether to run it again. Name the paths whose change can void it and, in a sentence, the behavior the run proves: "one passing run of the `<x>` eval, recorded on the PR, proving the stop, one feedback round, and the resumption; re-run after a change under `tests/evals/<x>/` or the skills it loads, unless the PR's record shows the change leaves that behavior as it was". A commit touching none of the paths leaves the run standing, and so does one under them that the author's record on the PR shows leaves the named behavior as it was (`references/resolving.md`). Where the clause names paths alone, any change under them voids the run.
 
+### Non-goals are work left for later
+
+List one only where a resolver might otherwise take the work on. A non-goal is
+neither a constraint nor a rejection: the resolver may change the code or
+formats it involves, but delivering it is a change of scope.
+
+- **Name the work left out, not something that must stay as it is**: "Merging
+  two versions of a dotfile", not "The merge screen stays as it is".
+- **A lasting "we won't" is a decision**, recorded with its reason.
+- **A limit on how the work is done is a requirement or a decision**, and goes
+  in only when the operator asked for it or a stated reason needs it.
+  Compatibility with existing formats or behavior is the one most often
+  invented.
+
 ### Is this one issue or a project?
 
 Before writing the body, check whether the direction is a project, which
