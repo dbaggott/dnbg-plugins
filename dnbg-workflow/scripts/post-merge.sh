@@ -54,6 +54,8 @@ set -euo pipefail
 unset GH_TOKEN
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=./lib-checkout.sh
+. "$HERE/lib-checkout.sh"
 
 fail() { echo "result=ERROR reason=$1"; exit 0; }
 
@@ -75,15 +77,10 @@ retrospective() {
   "$HERE/write-retrospective.sh" --begin
 }
 
-# The main worktree is the first entry git lists.
-MAIN=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p') || true
+MAIN=$(main_worktree) || true
 [ -n "$MAIN" ] || fail not-a-checkout
-ORIGIN=$(git -C "$MAIN" remote get-url origin 2>/dev/null) || fail not-a-checkout
-# https://github.com/o/r(.git), ssh://git@github.com/o/r.git, git@github.com:o/r.git
-ORIGIN=${ORIGIN%.git}; ORIGIN=${ORIGIN%/}
-ORIGIN_NAME=${ORIGIN##*/}; ORIGIN=${ORIGIN%/*}; ORIGIN_OWNER=${ORIGIN##*[/:]}
-lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
-[ "$(lower "$ORIGIN_OWNER/$ORIGIN_NAME")" = "$(lower "$REPO")" ] || fail wrong-repo
+rc=0; origin_is "$MAIN" "$REPO" || rc=$?
+case $rc in 0) ;; 2) fail not-a-checkout ;; *) fail wrong-repo ;; esac
 
 PRJSON=$(gh pr view "$PR" --repo "$REPO" --json state,autoMergeRequest,headRefName,headRefOid,isCrossRepository 2>/dev/null) || fail pr-query
 # A separator that is not whitespace, since `read` folds adjacent whitespace
@@ -106,16 +103,8 @@ IFS=$'\t' read -r DEFAULT REWRITES DELETE_ON_MERGE <<< "$SETTINGS"
 
 FAILED=()
 
-# The worktree: every entry after the main one, as `<path>\t<branch ref>\t<prunable 0|1>`.
 WT=""; WT_GONE=0
-while IFS=$'\t' read -r path ref gone; do
-  [ "$ref" = "refs/heads/$BRANCH" ] || continue
-  WT=$path; WT_GONE=$gone
-done < <(git -C "$MAIN" worktree list --porcelain | awk '
-  /^worktree / { if (n++) print p "\t" r "\t" g; p = substr($0, 10); r = ""; g = 0 }
-  /^branch /   { r = substr($0, 8) }
-  /^prunable/  { g = 1 }
-  END          { if (n > 1) print p "\t" r "\t" g }' | tail -n +2)
+IFS=$'\t' read -r WT_GONE WT < <(worktree_on "$MAIN" "$BRANCH") || true
 if [ -z "$WT" ]; then
   echo "step=worktree result=absent path=none"
 elif [ "$WT_GONE" = 1 ]; then

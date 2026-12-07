@@ -1,6 +1,6 @@
 ---
 name: git-workflow
-description: How to change any tracked file in a covered repo — worktree, draft PR, review rounds, merge handoff, post-merge cleanup. Load before you edit, write, or modify any tracked file in a covered repo (application code, skills, plugins, docs, configs, tests — anything that would show up in `git status`), and when opening a PR (including pairing PRs across repos for one multi-repo change), marking one ready, watching for or addressing review feedback, taking a ready PR to merge ("take <PR URL> to merge"), or cleaning up after a merge. The trigger is a tracked file changing, not the user's choice of words.
+description: How to change any tracked file in a covered repo — worktree, draft PR, review rounds, merge handoff, post-merge cleanup. Load before you edit, write, or modify any tracked file in a covered repo (application code, skills, plugins, docs, configs, tests — anything that would show up in `git status`), and when opening a PR (including pairing PRs across repos for one multi-repo change), marking one ready, watching for or addressing review feedback, or cleaning up after a merge. The trigger is a tracked file changing, not the user's choice of words. Skip for taking over a ready PR another session implemented, which is `shepherd`.
 ---
 
 # Git workflow
@@ -108,7 +108,7 @@ push from a worktree is refused, read `references/push-credentials.md`.
 
 Every request after ready re-reads the context the implementation built, so an
 implementer at its handoff size or more hands the PR to a fresh context, the
-**shepherd**, which takes it from ready to merge per `references/shepherd.md`.
+**shepherd**, which takes it from ready to merge with the `shepherd` skill.
 Below it, the implementer carries on to merge itself. There are two sizes,
 these defaults unless a `dnbg-workflow` note at session start names others:
 
@@ -153,9 +153,8 @@ Right after `mark-ready.sh`, before arming any watch:
   close out for claim to ready and end, as item 1 above does, or to carry on to
   the watch, per `references/review-rounds.md` step 2.
 
-A shepherd started with `take <PR URL> to merge`, with or without `and start
-its reviewer`, reads `references/shepherd.md`
-and nothing of this flow before it.
+A session started with `take <PR URL> to merge` follows the `shepherd` skill,
+not this flow.
 
 ## Know the repo's default branch
 
