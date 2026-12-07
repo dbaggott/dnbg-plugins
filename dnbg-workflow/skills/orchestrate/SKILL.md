@@ -233,8 +233,8 @@ more, ask the operator for the order of the rest first.
 Whichever agent arms the first watch takes its `since` by its own rule, so no
 prompt carries one: an author told to carry on by `git-workflow`'s
 `references/review-rounds.md`, "Watching for the first review", step 1, and a
-shepherd by `git-workflow`'s `references/shepherd.md`, step 1. Each rule's time
-precedes the pause, so nothing the reviewer posts meanwhile is lost. From the
+shepherd by `shepherd-start.sh`. Each rule's time precedes the pause, so
+nothing the reviewer posts meanwhile is lost. From the
 shepherd's dispatch on, every event below and in this skill's references that
 is the author's after ready (its merge handoff, its reminder that the PR is
 still open, its final report, its PR closing unmerged, its questions, the

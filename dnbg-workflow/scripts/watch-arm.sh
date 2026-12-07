@@ -23,10 +23,8 @@
 # AUTHOR. The watch starts at the PR's head with `since` at this script's own
 # clock, so it covers what happens from here on, and with no verdict handled, so
 # a verdict standing at head wakes it at once. What came before is one read,
-# printed above the line as `── next ──`: the round since the PR went to review,
-# which is the first `ready_for_review` event when the PR was opened as a draft
-# and its creation otherwise. The first, so a PR sent back to draft keeps what
-# was posted before. That read repeats whatever was already handled; it misses
+# printed above the line as `── next ──`: the round since the PR first went to
+# review (lib-arm.sh). That read repeats whatever was already handled; it misses
 # nothing posted since review began. `since` is not the head commit's date: a
 # review landing on an old head after the watch died, followed by a push made
 # for another reason, would then predate `since` with its verdict no longer at
@@ -56,6 +54,8 @@ unset GH_TOKEN
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=./lib-role.sh
 . "$HERE/lib-role.sh"
+# shellcheck source=./lib-arm.sh
+. "$HERE/lib-arm.sh"
 # shellcheck source=./lib-approval.sh
 . "$HERE/lib-approval.sh"
 
@@ -82,8 +82,6 @@ case $ROUND_DIR in /*|'') ;; *) ROUND_DIR="$PWD/$ROUND_DIR" ;; esac
 result() { echo "result=$*"; exit 0; }
 [ "$bad" = 1 ] && result ERROR reason=bad-args
 
-shq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-
 if [ -z "$SLUG" ]; then
   SLUG=$(role_login "$ROLE" "$REPO")
   [ -n "$SLUG" ] || result ERROR reason=role
@@ -93,10 +91,7 @@ fi
 QUERY='query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      headRefOid isDraft createdAt
-      timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT], first: 1) {
-        nodes { __typename ... on ReadyForReviewEvent { createdAt } }
-      }
+      headRefOid isDraft '"$READY_FIELDS"'
       reviews(last: 100) {
         nodes { state submittedAt body author { login } commit { oid } }
       }
@@ -106,9 +101,8 @@ QUERY='query($owner: String!, $name: String!, $number: Int!) {
 J=$(gh api graphql -F owner="${REPO%%/*}" -F name="${REPO#*/}" -F number="$PR" \
       -f query="$QUERY" 2>/dev/null) || result ERROR reason=pr-view
 
-# One record, unit-separated, so an empty field keeps its place. The ready time:
-# a first event that is a conversion to draft means the PR was opened ready.
-FIELDS=$(printf '%s' "$J" | jq -r --arg slug "${SLUG%\[bot\]}" '
+# One record, unit-separated, so an empty field keeps its place.
+FIELDS=$(printf '%s' "$J" | jq -r --arg slug "${SLUG%\[bot\]}" "$READY_JQ"'
   .data.repository.pullRequest as $p
   | ($p.reviews.nodes // [])
   | map(select(((.author.login // "") | rtrimstr("[bot]")) == $slug)
@@ -116,8 +110,7 @@ FIELDS=$(printf '%s' "$J" | jq -r --arg slug "${SLUG%\[bot\]}" '
   | last as $v
   | [ $p.headRefOid // "",
       ($p.isDraft | tostring),
-      (($p.timelineItems.nodes // [])[0] as $e
-       | if $e.__typename == "ReadyForReviewEvent" then $e.createdAt else $p.createdAt end // ""),
+      ($p | first_ready),
       (if $v == null then ""
        else ((($v.body // "") | [scan("<!-- reviewed-sha: ([0-9a-f]{40}) -->")] | last | .[0]?)
              // $v.commit.oid // "") end),

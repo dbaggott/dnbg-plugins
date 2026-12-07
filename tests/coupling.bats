@@ -1418,7 +1418,7 @@ tree_agents() {  # -> each agent definition's path
 # handled is written once, and the PR flow and the spec review both cite it.
 @test "the PR flow, the shepherd and the spec review handle a spawned reviewer through one reference" {
   local s="$ROOT/dnbg-workflow/skills" f
-  for f in git-workflow/references/review-rounds.md git-workflow/references/shepherd.md \
+  for f in git-workflow/references/review-rounds.md shepherd/SKILL.md \
            issue-workflow/references/spec-review-rounds.md; do
     grep -qF 'references/spawned-reviewer.md' "$s/$f" || { echo "$f no longer cites spawned-reviewer.md"; false; }
   done

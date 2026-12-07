@@ -196,9 +196,9 @@ shepherd() {
   [ "$P" -eq 0 ] || it="They resolve"
   [ "$N" -le 1 ] || are="which are"
   if [ "$P" -eq 0 ]; then
-    echo "Take ${PRS[0]} to merge, as its shepherd, and auto-handle any reviewer feedback."
+    echo "Take ${PRS[0]} to merge, as its shepherd with the \`dnbg-workflow:shepherd\` skill, and auto-handle any reviewer feedback."
   else
-    echo "Take these sibling PRs to merge, in this order, as their shepherd, and auto-handle any reviewer feedback."
+    echo "Take these sibling PRs to merge, in this order, as their shepherd with the \`dnbg-workflow:shepherd\` skill, and auto-handle any reviewer feedback."
   fi
   [ "$N" -eq 0 ] || echo "$it $ISSUE_LIST, $are already claimed under your session id."
   if [ "$P" -eq 0 ]; then

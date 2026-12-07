@@ -62,6 +62,7 @@ repo you're standing in:
 | Skill | Acts on | Declines when |
 | --- | --- | --- |
 | `git-workflow` | the repo whose tracked file you're changing | that repo's `origin` host isn't `github.com` |
+| `shepherd` | a pull request you name by URL | the host **in the PR URL** isn't `github.com` |
 | `issue-workflow` | the repo the issue lives in | the host **in the issue URL** isn't `github.com` — or, for a bare issue number, that repo's `origin` |
 | `issue-reviewer` | the repo the issues under review live in | the host **in the issue URL** isn't `github.com` — or, for a bare issue number, that repo's `origin` |
 | `orchestrate` | the repo the issue lives in | the host **in the issue URL** isn't `github.com` |

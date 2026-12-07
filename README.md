@@ -89,6 +89,7 @@ It finishes with one list of every setting, what it is now and how to change it,
 | Skill | Plugin | Forge | For |
 | --- | --- | --- | --- |
 | `git-workflow` | `dnbg-workflow` | GitHub only | Worktree, draft PR, review, merge and cleanup, end to end |
+| `shepherd` | `dnbg-workflow` | GitHub only | Taking a ready PR another session implemented through review to merge |
 | `issue-workflow` | `dnbg-workflow` | GitHub only | Writing issues that survive a cold handoff; claiming and resolving one |
 | `issue-reviewer` | `dnbg-workflow` | GitHub only | Reviewing an issue body as a spec, in rounds, before anyone picks it up |
 | `reviewer` | `dnbg-workflow` | GitHub only | Reviewing a pushed PR under an independent GitHub App identity |

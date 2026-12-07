@@ -115,7 +115,7 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
 
 @test "shepherd: one PR, with and without a worktree and an issue" {
   prompt shepherd --pr=$P --branch=b --worktree=/w --issue=$A
-  has "Take $P to merge, as its shepherd, and auto-handle any reviewer feedback."
+  has "Take $P to merge, as its shepherd with the \`dnbg-workflow:shepherd\` skill, and auto-handle any reviewer feedback."
   has "It resolves $A, which is already claimed under your session id."
   has "Its branch is b, and its worktree is at /w; continue there."
   prompt shepherd --pr=$P --branch=b
@@ -130,7 +130,7 @@ has() { grep -qxF -- "$1" <<<"$output" || { echo "missing: $1"; echo "$output"; 
 
 @test "shepherd: siblings in the order given, each with its own branch and worktree" {
   prompt shepherd --pr=$Q --branch=b --pr=$P --branch=c --worktree=/w --issue=$A
-  has "Take these sibling PRs to merge, in this order, as their shepherd, and auto-handle any reviewer feedback."
+  has "Take these sibling PRs to merge, in this order, as their shepherd with the \`dnbg-workflow:shepherd\` skill, and auto-handle any reviewer feedback."
   has "They resolve $A, which is already claimed under your session id."
   [[ "$output" == *"- $Q: branch b"$'\n'"- $P: branch c, worktree /w"$'\n'* ]]
 }

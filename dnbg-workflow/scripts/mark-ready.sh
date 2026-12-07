@@ -36,6 +36,8 @@ set -euo pipefail
 unset GH_TOKEN
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=./lib-arm.sh
+. "$HERE/lib-arm.sh"
 
 fail() { echo "result=ERROR reason=$1"; exit 0; }
 
@@ -57,8 +59,6 @@ case "$ROUND_DIR" in '') fail bad-args ;; /*) ;; *) ROUND_DIR="$PWD/$ROUND_DIR" 
 FORGE="${FORGE:-github}"
 [ "$FORGE" = github ] || fail unsupported-forge
 
-shq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 MARKED=""
 DRAFT=$(gh pr view "$PR" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null) || fail pr-view
@@ -76,8 +76,7 @@ READ=$(gh pr view "$PR" --repo "$REPO" --json headRefOid,commits \
 HEAD=${BASH_REMATCH[1]}
 [ -n "$MARKED" ] || SINCE=${BASH_REMATCH[2]}
 
-printf '── arm ──\n"%s/watch-pr.sh" %s %s %s %s "" --role=author --round-dir=%s --last-verdict=\n' \
-  "$HERE" "$REPO" "$PR" "$HEAD" "$SINCE" "$(shq "$ROUND_DIR")"
+print_first_arm "$HERE" "$REPO" "$PR" "$HEAD" "$SINCE" "$ROUND_DIR"
 if [ "$RETROSPECTIVE" = 1 ]; then
   printf '── retrospective ──\n'
   "$HERE/write-retrospective.sh" --begin
