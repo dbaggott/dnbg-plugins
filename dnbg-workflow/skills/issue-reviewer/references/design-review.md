@@ -84,9 +84,11 @@ posting. This adds checks to each pass, and changes what the round comment says.
   that is theirs — recorded as settled. Blocking: everything downstream applies it
   as decided.
 - **Every non-goal is work left for later**, per `issue-workflow`'s
-  `references/creating.md`, "Non-goals are work left for later". Blocking when
-  one limits how the work is done or rejects something for good: the children
-  design around a rule that carries no reason and that nobody may have chosen.
+  `references/creating.md`, "Non-goals are work left for later". One
+  that limits how the work is done, or rejects something for good, is blocking
+  when it gives no reason: the children design around a rule nobody may have
+  chosen. With a reason, or once the decision log has its acceptance row, it is
+  an observation.
 - **The candidate decomposition, if present, covers every requirement not
   retired** — each such `R#` appears in some row's `Covers`, or carries an
   end-to-end or deferred marking.
