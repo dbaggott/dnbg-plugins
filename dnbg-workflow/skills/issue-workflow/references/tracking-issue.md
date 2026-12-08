@@ -78,6 +78,10 @@ An entry that no longer holds stays where it is, marked:
 decision's text never mentions, so state it in terms that let them tell whether
 a new case falls inside it.
 
+**The design's core rule is a decision**, the first one in a new design, and each
+exception to it is a decision whose "Because" says why the problem requires it.
+Find both by answering `references/design-check.md` before writing the rest.
+
 ## Open questions
 
 ```markdown

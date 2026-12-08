@@ -285,6 +285,9 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
      error paths that swallow exceptions.
    - **Security**: SQL/command injection, hardcoded secrets, auth bypasses,
      unchecked user input, secrets logged.
+   - **Design**: answer
+     `<skill-dir>/../issue-workflow/references/design-check.md` for the change.
+     It also says which design findings are blocking.
    - **Test coverage**: does the change have tests? Do existing tests cover the
      new code paths?
    - **Style and clarity**: only when it materially affects readability. Don't
@@ -297,7 +300,8 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
 
 6. **Eyes out for complexity.** If you're re-reviewing and bugs keep getting
    discovered cycle after cycle, check for a deeper unaddressed problem. Call out
-   the structural issue rather than letting symptoms get patched one at a time.
+   the structural issue rather than letting symptoms get patched one at a time:
+   per `design-check.md`, findings with one cause are one finding.
 
 ## Post the review
 
@@ -381,6 +385,7 @@ approval's run, are not notes.
   regression, new behavior with no test, or something it made wrong elsewhere —
   a flipped default leaves a documented command wrong in a file the diff never
   touched;
+- a design finding `design-check.md` makes blocking, however large the fix;
 - a serious pre-existing bug in code you read, when the fix is local and needs
   no new design.
 
@@ -390,7 +395,7 @@ description records or says is pending, is graded per
 
 **Not this PR is** a small pre-existing bug that isn't serious, when no round is
 otherwise due, and any fix that is larger or needs its own design, however
-related to the PR.
+related to the PR, unless the previous list names it.
 
 **Code comments and the PR description clear a higher bar.** A comment is Fix
 before merge only when it actively misleads *and* the code beside it doesn't

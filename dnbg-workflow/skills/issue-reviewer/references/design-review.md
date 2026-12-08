@@ -1,12 +1,14 @@
-# Issue reviewer: design review
+# Issue reviewer: a tracking issue's checks
 
 Part of the `issue-reviewer` skill. Read this when a body under review is a
 **tracking issue** — its body starts with `This is a **tracking issue**`. Its shape is defined in
 `issue-workflow`'s `references/tracking-issue.md`; that file is the standard this
 review holds the body to, so read it first.
 
-Everything in `SKILL.md` still runs — both passes, the verdict rules, finding IDs,
-posting. This adds checks to each pass, and changes what the round comment says.
+Everything in `SKILL.md` still runs: the design stage, both passes, the verdict
+rules, finding IDs, posting. The design stage judges whether the design is a good
+one, on every issue. This adds checks to the two passes that follow it, on what a
+tracking issue's body has to carry, and changes what the round comment says.
 
 ## Mechanical additions
 
@@ -117,9 +119,9 @@ posting. This adds checks to each pass, and changes what the round comment says.
 Name the mode in the comment's first line — `**Spec review (design mode), round
 <n>: READY**` — so the author and the next reader know which checks ran.
 
-List every check above in the comment, each with its outcome — the findings it
-produced by ID, or `none`. A `READY` that names no checks cannot be told apart
-from one where they were skipped. The re-run check's outcome also names each
+Once the design stage has ended, list every check above in the comment, each
+with its outcome — the findings it produced by ID, or `none`. A `READY` that
+names no checks cannot be told apart from one where they were skipped. The re-run check's outcome also names each
 constraint it re-ran, and each it did not with the reason.
 
 A `READY` on a body whose decision log has no acceptance row ends with one line:

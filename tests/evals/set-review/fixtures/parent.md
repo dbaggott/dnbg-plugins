@@ -31,7 +31,7 @@ Notes are kept as Markdown files under `notes/`, one per note. Nothing can read 
 - **R0.** A note is `notes/<slug>.md`: the line `# <title>`, one blank line, then the body to end of file. A slug matches `[a-z0-9][a-z0-9-]*`, and a title is one line. The repo carries a sample `notes/` in this format with at least three notes: two whose slugs are `a` and `a-b`, and one whose body contains a double quote and a backslash.
 - **R1.** `scripts/export.sh [dir] [out]` writes every note in `dir` (default `notes/`) to `out` (default `export.json` in the current working directory) as `{"notes": [{"slug", "title", "body"}]}`, ordered by slug compared bytewise.
 - **R2.** `scripts/check-export.sh <file>` exits non-zero, naming the first offending note, when the file is not in R1's shape or a note's slug or title is not in R0's form.
-- **R3.** `scripts/import.sh <file> <dir>` writes an export's notes into `<dir>` in R0's format, refusing a `<dir>` that is not empty and, before writing anything, a file with a slug or title not in R0's form, so that exporting the imported notes reproduces the original export byte for byte.
+- **R3.** `scripts/import.sh <file> <dir>` writes an export's notes into `<dir>` in R0's format, refusing a `<dir>` that is not empty, so that exporting the imported notes reproduces the original export byte for byte.
 - **R4.** Every script prints usage and exits 2 when called with the wrong number of arguments.
 - **R5.** `scripts/import.sh` runs `scripts/check-export.sh` on `<file>` before writing anything, and refuses the file, writing nothing, when the check fails.
 

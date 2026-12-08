@@ -2,8 +2,8 @@
 
 Part of the `issue-reviewer` skill, covering the gate every post passes and the
 wait armed after each round, round 1 included, and everything from the author's
-first response onwards. `SKILL.md` carries the routing rule, the two passes, and
-what a verdict comment contains.
+first response onwards. `SKILL.md` carries the routing rule, the design stage,
+the two passes, and what a verdict comment contains.
 
 The author obeys the matching half of the ordering and quiescence rules below,
 from `issue-workflow`'s `references/spec-review-rounds.md`, which is what lets
@@ -44,8 +44,21 @@ against (`createdAt` if that was null), rather than re-reading the set cold:
 A child's repo is the one in its URL, which need not be the parent's. The diff
 covers the body only; a retitle or state change shows in the snapshot
 query, not here. A round reads that diff and the response comment, per finding ID.
-Nothing else: a body that did not move
+Nothing else, apart from the two cases below: a body that did not move
 and a finding with no response are both answers.
+
+**Until the design stage ends** (`SKILL.md`, "The design stage"), a round answers
+the design check again on the approach as it now stands. The round that ends the
+stage runs the mechanical and judgment passes on the whole body, since no round
+has yet.
+
+**After it, an edit that changes the approach is judged by the whole approach.**
+A fix that adds a condition, a case or an exception changes it. Before a `READY`,
+answer `<skill-dir>/../issue-workflow/references/design-check.md` for the
+approach with the edit in it, not for the diff. A fix can close its finding and
+still be the sign that the model is wrong: the finding is then about the model,
+not the new condition. In a tracking issue with an acceptance row, this covers
+only the parts the edit touches.
 
 ## Ordering, and what a response means
 
@@ -74,15 +87,27 @@ reasoning. Both are legitimate: **a rejection you accept is convergence, not a
 loss.** One rebuttal each per disagreement — if it still stands after the author's
 answer, it goes to the operator rather than to a third exchange.
 
+**Over a design finding, that is a question, not a halt**, in the design stage or
+after it. Ask the operator with `AskUserQuestion`, the author's design as one
+option and yours as the other, or without the tool per
+`<skill-dir>/../issue-workflow/references/delegated.md`. Ask it too when a round
+with a design finding open disposes nothing new. Post the answer on the issue at
+once, as a comment whose first line is `Design decided: <the choice>`, then wait
+per "Waiting for the author", that comment being your round's first under the
+first-arm rule. The author records the decision in the body, with the change when
+yours was chosen, and answers. The decision settles that finding only: the design
+stage ends once no other design finding is open and, in a set, every design has
+been judged.
+
 **Converged** when every blocking finding is dispositioned and you accept the
 disposition. Post the final verdict and stop.
 
 **Cap the unproductive rounds, not the total.** A round that disposes findings and
 raises new ones from probing the fix is the protocol working, and a flat limit
 ends exactly that round. Halt when a round produces no newly-dispositioned
-finding, or re-litigates one already settled — then post what remains as needing
-an operator decision, say that is what you are doing, and stop. Never an open
-loop, and never a halt on a round that was still converging.
+finding, or re-litigates one already settled, with no design finding open — then
+post what remains as needing an operator decision, say that is what you are
+doing, and stop. Never an open loop, and never a halt on a round that was still converging.
 
 **Convergence or a halt is your close-out.** Report the review per
 `<skill-dir>/../findings-review/references/report.md`, writing no findings
@@ -91,7 +116,8 @@ entries, since a round's observations are settled in the round:
 - **Summary**: each issue, its final verdict, and how many rounds it took.
 - **Observations**: a rejection you accepted, with its reasoning, or a pattern
   across the issues worth knowing.
-- **Actionable**: at a halt, each finding left for the operator to decide.
+- **Actionable**: at a halt, each finding left for the operator to decide, and
+  each flaw you saw in the accepted part of a tracking issue's design.
 
 Close out with `role: issue-reviewer`. With retrospectives on, run
 `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
