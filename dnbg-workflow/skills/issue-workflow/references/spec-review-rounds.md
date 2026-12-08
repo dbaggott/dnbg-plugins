@@ -126,7 +126,8 @@ then reads the comments, and goes by the first of these that fits:
 One comment per issue, carrying a verdict — `READY` or `CHANGES REQUESTED` — the
 `lastEditedAt` it was reviewed against, and findings with IDs: `<issue>-B<n>`
 blocking, `<issue>-O<n>` observations. `CHANGES REQUESTED` means at least one
-blocking finding; observations do not block a `READY`.
+blocking finding, on that issue or on one its design waits on; observations do
+not block a `READY`.
 
 Check that published `lastEditedAt` against your body's current value, read
 with this query, since `gh issue view --json` does not expose the field:
@@ -167,6 +168,12 @@ what you claimed, and report a fix missing that is not. Both go up as the author
 A finding answered with neither is undispositioned, and a round of those is what
 halts the review.
 
+**Before adding a condition to answer a finding**, follow
+`references/design-check.md`, "Fixing a finding".
+
+**A `CHANGES REQUESTED` with no finding on that issue needs no answer.** It is
+waiting on the issue its comment names (`issue-reviewer`, "The design stage").
+
 **A fix goes in the spec.** The Overview changes only when the design it
 describes does, or when the finding is about the Overview itself.
 
@@ -205,7 +212,8 @@ comment is invisible to the handoff.
 That end is your close-out, on the author's side. Report the review per
 `<skill-dir>/../findings-review/references/report.md`, writing no findings
 entries, since a round's observations are settled in the round: Summary names
-each issue and its final verdict, and Actionable, at a halt, what is left for
+each issue and its final verdict, and says what changed in its Overview since
+the operator approved it, or that nothing did; Actionable names, at a halt, what is left for
 the operator. Close out with `role: spec-author` and the issue's URL, or the
 parent's for a set, as `issue:`. With retrospectives on, run
 `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it

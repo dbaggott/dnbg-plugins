@@ -6,8 +6,8 @@ description: Review a GitHub issue as a spec — whether its body is correct, se
 # Issue reviewer
 
 You are reviewing an **issue as a spec**: the artifact is the issue body, and the
-question is whether someone who reads only that body can resolve it correctly. No
-code is written here.
+question is whether its design is a good one, and then whether someone who reads
+only that body can resolve it correctly. No code is written here.
 
 ## Which review is being asked for
 
@@ -19,12 +19,12 @@ job goes undone.
 | --- | --- | --- |
 | "review the issue body", "review this issue as a spec", "is this ready to pick up", "review these issues as a set", "review the plan" | the issue itself | here |
 | "be the reviewer on issue N", "you review issue 74", "watch for PRs on this issue", "review the work resolving this" | the PRs that resolve it, against its acceptance criteria | `reviewer`, `references/issue-mode.md` |
-| any ask in the first row, on a body starting `This is a **tracking issue**` | the issue itself, plus what a design has to carry | here, adding `references/design-review.md` |
+| any ask in the first row, on a body starting `This is a **tracking issue**` | the issue itself, plus what a tracking issue's body has to carry | here, adding `references/design-review.md` |
 
-**The design row keys on the body, not the phrasing.** Read the body before
-choosing it: "review this issue" on a tracking issue gets the design checks, and
-"review the design" on a plain issue does not. In a set, it applies to the
-tracking issue alone.
+**The tracking-issue row keys on the body, not the phrasing.** Read the body before
+choosing it: "review this issue" on a tracking issue gets that file's checks, and
+"review the design" on a plain issue does not. In a set, they apply to the
+tracking issue alone. Every issue's design is judged, in "The design stage".
 
 **Choosing between the first two rows, route on the phrasing, not on the
 repository's state.** "No PRs yet, so they
@@ -101,7 +101,34 @@ the post on.
 **A null `lastEditedAt` is a reading, not a missing field** — the body has never
 been edited. Treat it as "has not moved", and use `createdAt` when you need an age.
 
-## The mechanical pass comes first
+## The design stage
+
+A review is this stage, then the mechanical and judgment passes, which start
+when it ends. Load the coding standards of the repo the issue lives in, as the
+always-on "Coding standards stack" rule has you do for code, then answer
+`<skill-dir>/../issue-workflow/references/design-check.md` for the issue's
+approach, reading the tree as that file says.
+
+**The stage ends when you pass the design or the operator decides it.** Pass it
+when the check leaves no blocking finding, and go on to the two passes in the
+same round. Until then a round is `CHANGES REQUESTED`, carries design findings
+only, and stops there: don't run the passes on a body about to be redesigned.
+
+- **A body that leaves the approach open on purpose** has no design to judge yet.
+  Say so in the round comment and go on; the check runs at pickup.
+- **In a set, the parent's design comes first, then the children's**, once the
+  parent's passes. The stage ends for the set as a whole. Until it does, an issue
+  with no design finding of its own is `CHANGES REQUESTED` too, and its comment
+  names the issue it is waiting on and says it needs no answer.
+- **A tracking issue with an acceptance row has had its design decided**
+  (`issue-workflow`'s `references/tracking-issue.md`, "Acceptance"). Judge only
+  the parts changed since. A flaw you see elsewhere in it is an observation, and
+  goes under Actionable in your close-out.
+
+`references/rounds.md` covers the stage in later rounds, and a disagreement over
+the design.
+
+## The mechanical pass
 
 Issue bodies have no CI, so stray markup, unresolvable URLs, and cited anchors
 that do not exist all reach the reader intact, and get missed when they share
@@ -156,9 +183,6 @@ Per issue:
 - **Do the load-bearing premises hold?** The mechanical pass established that the
   anchors exist; this asks whether the claim *about* them is true. Check the
   assumptions against the tree, not just the citations.
-- **Is the approach the right one?** A problem can be real and correctly diagnosed
-  while the proposed direction is costlier, less safe, or worse aligned with the
-  code than an alternative.
 - **Can a cold resolver finish it?** They have the body and nothing else. Do they
   know what to build, which decisions are already made, and how to tell when they
   are done? Acceptance criteria that cannot be checked are not acceptance criteria.
@@ -216,12 +240,15 @@ round without ending it.
 
 **Every finding is blocking or an observation**: if you would be content to see it
 resolved as it stands, it is an observation. A `READY` may carry observations; a
-blocking finding is what `CHANGES REQUESTED` means.
+blocking finding is what `CHANGES REQUESTED` means, on that issue or, in the
+design stage, on the one it is waiting on.
 
 **Every blocking finding names the cost to a cold resolver** — what they would
-build wrong, waste, or miss — **or to the operator reading the Overview**: what
-they could not tell about the design, or would believe wrongly. A finding that
-cannot name one is an observation.
+build wrong, waste, or miss — **to the operator reading the Overview**: what
+they could not tell about the design, or would believe wrongly — **or to the
+codebase**, as `design-check.md`, "What makes a design finding blocking", defines
+it. A finding that cannot name one is an observation. A clearly specified poor
+design costs the first two nothing and is still blocking.
 
 **An Overview that is missing, does not convey the design, or contradicts the
 spec is blocking**, except where `creating.md` exempts the issue, or
@@ -251,7 +278,8 @@ The author's side of the same protocol is `issue-workflow`'s
 
 One comment per issue per round, never one per finding, with the detail folded
 into a `<details>` block. It carries, in order: the verdict, the `lastEditedAt`
-the review was made against, the blocking findings by ID, then the observations.
+the review was made against, the blocking findings by ID, then the observations,
+then, in a round that ran the design check, your answer to each of its parts.
 The verdict is the first line, written `**Spec review, round <n>: <verdict>**`, with
 `Set review` in a set's round and the design-mode form in
 `references/design-review.md`. `orchestrate`'s ready set reads the latest one to

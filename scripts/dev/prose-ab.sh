@@ -70,6 +70,12 @@
 #       --allow-tools Bash /tmp/trim.patch
 #       Whether filing an issue with no reviewer bot set up ends on
 #       `reviewer-setup`. Its read of the reviewer role needs no git.
+# The design cases build a repository and grant no tool, so they take --scaffold
+# alone:
+#   scripts/dev/prose-ab.sh --case design-special-cases --scaffold /tmp/trim.patch
+#       Whether a spec review blocks a correct but poor design, as
+#       `design-second-owner` and `design-patched-fix` also ask.
+#       `design-sound` asks whether a sound one passes.
 #
 # The arms run one after the other; -j is the runner's concurrency within an
 # arm. Output, last:

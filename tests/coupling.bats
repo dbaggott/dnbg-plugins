@@ -1626,6 +1626,22 @@ closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it name
   done
 }
 
+# One design check, in one file: a site that stops citing it stops asking the
+# question, and a second copy of the question is a second owner of it.
+@test "every place a design is written, judged or fixed cites the one design check" {
+  local skills="$ROOT/dnbg-workflow/skills" f bad=0 copies
+  for f in issue-workflow/references/{creating,resolving,spec-review-rounds,tracking-issue}.md \
+           issue-reviewer/SKILL.md issue-reviewer/references/rounds.md \
+           git-workflow/SKILL.md git-workflow/references/review-findings.md \
+           reviewer/SKILL.md; do
+    grep -q 'design-check\.md' "$skills/$f" || { echo "$f no longer cites design-check.md"; bad=1; }
+  done
+  copies=$(grep -rl 'simple and principled' "$skills")
+  [ "$copies" = "$skills/issue-workflow/references/design-check.md" ] || {
+    echo "the design question belongs in design-check.md alone, found in: $copies"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
 # `verdict=` is answered in three places — pr-verdict.sh, watch-pr.sh's
 # level-triggered check, and the round packet — but only the first two can hold a
 # copy of the RULE. The packet delegates, so the set stays pinned by the test

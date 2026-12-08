@@ -36,7 +36,7 @@ This pass is mandatory and applies to **every** issue, including a fully-researc
 
 - **Misidentified problem** — the reported symptom is real but the stated cause is wrong.
 - **Symptom, not root cause** — the proposed fix papers over a downstream effect; the real defect is upstream and will resurface.
-- **Wrong approach** — the problem is real and correctly diagnosed, but the proposed direction is costlier, less safe, or less aligned with the code than an alternative.
+- **Wrong approach** — the problem is real and correctly diagnosed, but the proposed direction is costlier, less safe, or less aligned with the code than an alternative. Answer `references/design-check.md` for the approach to find out.
 - **False premise** — the issue assumes a behavior, constraint, or code structure that doesn't actually hold. Verify the load-bearing *assumptions* against the tree, not just the anchors: that anchors exist is the freshness probe's job; whether the claim *about* them holds is this one's.
 
 The output is a position: the issue is sound and you'll implement it, or it has a problem you can name. When you find a problem, surface it to the operator — don't silently re-route (the operator may know something the body doesn't, and the divergence is itself a design decision; see below) and don't faithfully implement what you believe is wrong. Without `AskUserQuestion`, raise it per `references/delegated.md`.
@@ -46,7 +46,7 @@ The output is a position: the issue is sound and you'll implement it, or it has 
 Issues arrive at two depths, and what the resolver owes differs by depth:
 
 - **Grounded** — the research is done and the approach is articulated against real code (a verified "Proposed approach"). Once the critical review above passes, implement that approach; don't treat a settled direction as one option among many or redesign it for taste.
-- **Under-researched** — the issue names a real problem or goal, perhaps with implementation hints, but no code-grounded proposal. Here *you* are doing the design the creator didn't: investigating the code, weighing options, and forming the approach. That approach is a new decision, not a restatement of the issue.
+- **Under-researched** — the issue names a real problem or goal, perhaps with implementation hints, but no code-grounded proposal. Here *you* are doing the design the creator didn't: investigating the code, weighing options, and forming the approach. That approach is a new decision, not a restatement of the issue, so answer `references/design-check.md` for it before proposing it.
 
 **When you do the design, get buy-in before implementing it.** Make the operator aware of the situation — which depth the issue is, what the critical review found, and the approach you propose — and get approval before writing code. The same gate fires when the critical review re-routes a grounded issue: diverging from the stated direction is a design decision the creator never made, so it needs sign-off. Frame the ask as a recommendation with the alternatives and your reasoning, not an open question. Without `AskUserQuestion`, that ask, with any critical-review concern, is the question in `references/delegated.md`: post it and stop before writing code, as the already-claimed and failed-freshness-probe cases do.
 
@@ -65,7 +65,7 @@ The buy-in gates above fire *before* code — at pickup, on an under-researched 
 This applies to any PR. Without an issue, the agreed design is whatever you
 and the operator settled on in chat.
 
-A **substantive** design change is one that departs from the issue's described approach, alters an external contract or interface, or otherwise changes what a reviewer or manual tester would evaluate. Routine implementation choices are not this; don't announce every decision. The litmus: *would the operator be surprised to learn this at review time?*
+A **substantive** design change is one that departs from the issue's described approach, alters an external contract or interface, or otherwise changes what a reviewer or manual tester would evaluate. Routine implementation choices are not this; don't announce every decision. The litmus: *would the operator be surprised to learn this at review time?* Answer `references/design-check.md` for the design as changed.
 
 Where the issue spells out an interface (the calls, flags, variables, exit codes or outputs its callers see) or says which side computes a value, these changes to it are departures whatever the litmus suggests:
 
@@ -74,3 +74,5 @@ Where the issue spells out an interface (the calls, flags, variables, exit codes
 - **Moving where a value is computed**, such as deriving inside a script a value the issue had its callers pass as a flag.
 
 **Surface a substantive change clearly in chat before you move the PR out of draft** — state what changed from the agreed/issue design and why. The draft→ready transition (the `git-workflow` send-to-review picker) is the gate: it's the moment the operator's attention, the reviewer's, and manual testing all turn to the work, so the notification must come *before* that ask, not be folded silently into the send-to-review step. Recording it in the PR body too (per `git-workflow`'s "surface gaps" rule) is necessary but not sufficient — the PR body is read at review time, which is exactly the latency being removed; the chat notification before send-to-review is what's additional. Without `AskUserQuestion`, the change is a question rather than a report: before building it, post it as a `Delegated question:` per `references/delegated.md`, with the design as it stands as one option and the change as another, and end the turn on it. One recognised only after it is built is still that question, posted on its own with the built state as one of its options; it never joins the send-to-review question or stays a note in the PR description.
+
+**A substantive change that a PR review asks for goes to the operator before it is built**, even when they chose to have review rounds handled automatically, and an "auto-handle the review" given in advance does not answer it. Ask with `AskUserQuestion`, with the agreed design as one option and the reviewer's as the other, in the same call as the findings picker when that fires. Without the tool, it is the `Delegated question:` above. When the agreed design stands, decline the finding in its thread on the operator's instruction.
