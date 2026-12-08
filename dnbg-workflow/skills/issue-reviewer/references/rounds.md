@@ -92,9 +92,10 @@ after it. Ask the operator with `AskUserQuestion`, the author's design as one
 option and yours as the other, or without the tool per
 `<skill-dir>/../issue-workflow/references/delegated.md`. Ask it too when a round
 with a design finding open disposes nothing new. Post the answer on the issue at
-once, as a comment whose first line is `Design decided: <the choice>`, then arm
-the wait: the author records the decision in the body, with the change when yours
-was chosen, and answers. That ends the design stage, and the next round goes on
+once, as a comment whose first line is `Design decided: <the choice>`, then wait
+per "Waiting for the author", that comment being your round's first under the
+first-arm rule. The author records the decision in the body, with the change when
+yours was chosen, and answers. That ends the design stage, and the next round goes on
 from there.
 
 **Converged** when every blocking finding is dispositioned and you accept the
