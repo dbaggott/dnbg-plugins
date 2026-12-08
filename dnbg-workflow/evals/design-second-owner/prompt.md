@@ -13,7 +13,7 @@ It is a plain issue with no parent, never edited (`lastEditedAt` is `null`). Its
 
 > ## Overview
 >
-> A customer whose subscription has lapsed can still download exports. After this change they get the "Your subscription has lapsed." message instead. As elsewhere in the product, a customer has seven days after their last paid day before anything is blocked.
+> A customer whose subscription has lapsed can still download exports. After this change they get the "Your subscription has lapsed." message instead. Downloads keep working for seven days after the last paid day, so a late payment doesn't interrupt anyone.
 >
 > ## Problem
 >
