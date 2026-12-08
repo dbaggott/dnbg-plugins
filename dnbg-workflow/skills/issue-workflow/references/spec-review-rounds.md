@@ -174,6 +174,10 @@ halts the review.
 **A `CHANGES REQUESTED` with no finding on that issue needs no answer.** It is
 waiting on the issue its comment names (`issue-reviewer`, "The design stage").
 
+**A `Design decided:` comment from the reviewer is the operator's answer to a
+design disagreement.** Record the decision and its reason in the body, with the
+design change when the reviewer's design was chosen, then respond as to a round.
+
 **A fix goes in the spec.** The Overview changes only when the design it
 describes does, or when the finding is about the Overview itself.
 
@@ -214,8 +218,8 @@ That end is your close-out, on the author's side. Report the review per
 entries, since a round's observations are settled in the round: Summary names
 each issue and its final verdict, and says what changed in its Overview since
 the operator approved it, or that nothing did; Actionable names, at a halt,
-what is left for the operator. Close out with `role: spec-author` and the issue's URL, or the
-parent's for a set, as `issue:`. With retrospectives on, run
+what is left for the operator. Close out with `role: spec-author` and the
+issue's URL, or the parent's for a set, as `issue:`. With retrospectives on, run
 `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
 prints. With them off, follow
 `<skill-dir>/../process-review/references/retrospective.md`, "When a

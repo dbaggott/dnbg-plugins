@@ -123,7 +123,9 @@ only, and stops there: don't run the passes on a body about to be redesigned.
 - **A tracking issue with an acceptance row has had its design decided**
   (`issue-workflow`'s `references/tracking-issue.md`, "Acceptance"). Judge only
   the parts changed since. A flaw you see elsewhere in it is an observation, and
-  goes under Actionable in your close-out.
+  goes under Actionable in your close-out. It never waits on its children: run
+  the two passes on it in the first round, since a `CHANGES REQUESTED` there
+  stops `orchestrate` dispatching any child.
 
 `references/rounds.md` covers the stage in later rounds, and a disagreement over
 the design.

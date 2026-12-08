@@ -78,7 +78,8 @@ external contract, a change to user-visible behavior, and a discovery the
 issue's author could not have known about, because answering it is a new
 decision rather than a lookup. The author's stop at an operator check before
 review or at an operator step always escalates too: the issue reserves each for
-the operator, and no design answers it.
+the operator, and no design answers it. So does a design change a PR review asks
+for, and a reviewer's question over a disputed design.
 
 A departure the author reports as already built goes through this same list as
 if it had asked first: being built makes nothing answerable. A question that

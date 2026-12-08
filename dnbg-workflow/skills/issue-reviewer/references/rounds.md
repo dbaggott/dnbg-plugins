@@ -87,13 +87,15 @@ reasoning. Both are legitimate: **a rejection you accept is convergence, not a
 loss.** One rebuttal each per disagreement — if it still stands after the author's
 answer, it goes to the operator rather than to a third exchange.
 
-**In the design stage, that is a question, not a halt.** Ask the operator with
-`AskUserQuestion`, the author's design as one option and yours as the other, or
-without the tool per `<skill-dir>/../issue-workflow/references/delegated.md`. Ask
-it too when a design-stage round disposes nothing new. The answer ends the stage:
-record it in your next round, which runs the two passes, on the body as it stands
-when the author's design was chosen, and once the author has edited it when yours
-was.
+**Over a design finding, that is a question, not a halt**, in the design stage or
+after it. Ask the operator with `AskUserQuestion`, the author's design as one
+option and yours as the other, or without the tool per
+`<skill-dir>/../issue-workflow/references/delegated.md`. Ask it too when a round
+with a design finding open disposes nothing new. Post the answer on the issue at
+once, as a comment whose first line is `Design decided: <the choice>`, then arm
+the wait: the author records the decision in the body, with the change when yours
+was chosen, and answers. That ends the design stage, and the next round goes on
+from there.
 
 **Converged** when every blocking finding is dispositioned and you accept the
 disposition. Post the final verdict and stop.
@@ -101,9 +103,9 @@ disposition. Post the final verdict and stop.
 **Cap the unproductive rounds, not the total.** A round that disposes findings and
 raises new ones from probing the fix is the protocol working, and a flat limit
 ends exactly that round. Halt when a round produces no newly-dispositioned
-finding, or re-litigates one already settled, outside the design stage — then
-post what remains as needing an operator decision, say that is what you are doing, and stop. Never an open
-loop, and never a halt on a round that was still converging.
+finding, or re-litigates one already settled, with no design finding open — then
+post what remains as needing an operator decision, say that is what you are
+doing, and stop. Never an open loop, and never a halt on a round that was still converging.
 
 **Convergence or a halt is your close-out.** Report the review per
 `<skill-dir>/../findings-review/references/report.md`, writing no findings
