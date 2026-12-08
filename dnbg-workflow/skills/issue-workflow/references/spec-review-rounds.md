@@ -213,8 +213,8 @@ That end is your close-out, on the author's side. Report the review per
 `<skill-dir>/../findings-review/references/report.md`, writing no findings
 entries, since a round's observations are settled in the round: Summary names
 each issue and its final verdict, and says what changed in its Overview since
-the operator approved it, or that nothing did; Actionable names, at a halt, what is left for
-the operator. Close out with `role: spec-author` and the issue's URL, or the
+the operator approved it, or that nothing did; Actionable names, at a halt,
+what is left for the operator. Close out with `role: spec-author` and the issue's URL, or the
 parent's for a set, as `issue:`. With retrospectives on, run
 `"<skill-dir>/../../scripts/write-retrospective.sh" --begin` and follow what it
 prints. With them off, follow

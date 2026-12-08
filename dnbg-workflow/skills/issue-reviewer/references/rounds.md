@@ -2,8 +2,8 @@
 
 Part of the `issue-reviewer` skill, covering the gate every post passes and the
 wait armed after each round, round 1 included, and everything from the author's
-first response onwards. `SKILL.md` carries the routing rule, the design stage, the two passes, and
-what a verdict comment contains.
+first response onwards. `SKILL.md` carries the routing rule, the design stage,
+the two passes, and what a verdict comment contains.
 
 The author obeys the matching half of the ordering and quiescence rules below,
 from `issue-workflow`'s `references/spec-review-rounds.md`, which is what lets
@@ -101,8 +101,8 @@ disposition. Post the final verdict and stop.
 **Cap the unproductive rounds, not the total.** A round that disposes findings and
 raises new ones from probing the fix is the protocol working, and a flat limit
 ends exactly that round. Halt when a round produces no newly-dispositioned
-finding, or re-litigates one already settled, outside the design stage — then post what remains as needing
-an operator decision, say that is what you are doing, and stop. Never an open
+finding, or re-litigates one already settled, outside the design stage — then
+post what remains as needing an operator decision, say that is what you are doing, and stop. Never an open
 loop, and never a halt on a round that was still converging.
 
 **Convergence or a halt is your close-out.** Report the review per
