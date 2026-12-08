@@ -47,8 +47,9 @@ Without both, it is an observation. "The author justified it" does not remove
 the cost: a reason counts when the problem requires the exception, not when the
 chosen model does.
 
-An objection the operator has already decided, as the issue's body or its
-decision log records, is settled: raise it again only as an observation.
+An objection the operator has already decided is settled: raise it again only as
+an observation. The issue's body or its decision log records the decision, or
+the PR description when there is no issue.
 
 Structure that was already poor is blocking when the change makes it worse or
 works around it. Otherwise it is an observation naming a possible follow-up.
