@@ -35,7 +35,7 @@ An issue is written by a fallible author, the same as code — and it earns the 
 This pass is mandatory and applies to **every** issue, including a fully-researched one with a verified "Proposed approach" — a confident, well-anchored body can still be confidently wrong, and a clean freshness probe is no substitute for it. It is not a rubber stamp: "passes review" is a conclusion you reached by actually probing the body, not the default you fall to when nothing jumps out. Probe for:
 
 - **Misidentified problem** — the reported symptom is real but the stated cause is wrong.
-- **Symptom, not root cause** — the proposed fix papers over a downstream effect; the real defect is upstream and will resurface.
+- **Symptom, not root cause** — the proposed fix papers over a downstream effect; the real defect is upstream and will resurface. When the issue reports a bug, answer this with `references/design-check.md`, "Fixing a bug".
 - **Wrong approach** — the problem is real and correctly diagnosed, but the proposed direction is costlier, less safe, or less aligned with the code than an alternative. Answer `references/design-check.md` for the approach to find out.
 - **False premise** — the issue assumes a behavior, constraint, or code structure that doesn't actually hold. Verify the load-bearing *assumptions* against the tree, not just the anchors: that anchors exist is the freshness probe's job; whether the claim *about* them holds is this one's.
 

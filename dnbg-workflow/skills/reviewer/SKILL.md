@@ -298,10 +298,20 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
    length, a file count — a `grep -c` before and after settles it, and a number
    isn't a matter of taste.
 
-6. **Eyes out for complexity.** If you're re-reviewing and bugs keep getting
-   discovered cycle after cycle, check for a deeper unaddressed problem. Call out
-   the structural issue rather than letting symptoms get patched one at a time:
-   per `design-check.md`, findings with one cause are one finding.
+6. **Eyes out for patch fixes.** Hold every bug fix in the PR to
+   `<skill-dir>/../issue-workflow/references/design-check.md`, "Fixing a bug",
+   which says which bugs it covers. Read the commits for it:
+   `gh pr view <n> --repo <repo> --json commits --jq '.commits[] | .oid, .messageHeadline, .messageBody'`.
+   - On any review, the first included, a fix for a bug in its scope whose
+     written answer is in neither its commit body nor the reply to the finding
+     is Fix before merge, answered by the written answer.
+   - On re-review, a fix commit that introduces a new finding is its signal (b):
+     the local fix is presumed wrong, so ask for the model change or the
+     author's written case that the model is sound, rather than asserting the
+     two findings share a cause.
+   - Bugs that keep turning up cycle after cycle point at a deeper problem: call
+     out the structural issue rather than letting symptoms be patched one at a
+     time, since findings with one cause are one finding.
 
 ## Post the review
 
