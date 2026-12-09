@@ -169,7 +169,7 @@ A finding answered with neither is undispositioned, and a round of those is what
 halts the review.
 
 **Before adding a condition to answer a finding**, follow
-`references/design-check.md`, "Fixing a finding".
+`references/design-check.md`, "Fixing a bug".
 
 **A `CHANGES REQUESTED` with no finding on that issue needs no answer.** It is
 waiting on the issue its comment names (`issue-reviewer`, "The design stage").

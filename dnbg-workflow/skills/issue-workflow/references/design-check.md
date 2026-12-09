@@ -59,7 +59,34 @@ structure is Not this PR.
 
 **Findings with one cause are one finding, about the cause.**
 
-## Fixing a finding
+## Fixing a bug
 
-On a spec or a PR, before adding a condition, ask why the design did not already
-cover the case. When the model is the cause, change the model.
+Before adding a condition, ask why the design did not already cover the case.
+When the model is the cause, change the model.
+
+**Scope.** A bug here is a defect in behaviour that existed before your branch,
+whatever reported it (a bug issue, the operator, CI failing on code the branch
+did not write), or a review finding on a spec or on pushed work. Breakage in the
+branch's own unfinished code (a test failing mid-implementation, a lint error,
+the branch's own pre-push code review) takes only the sentence above, unless
+your fix for one such break caused another: that is signal (b) in check 4, and
+the whole section applies.
+
+Before writing the fix, answer these, and write the answer where the fix is
+recorded: the commit body, or the reply to the finding.
+
+1. **What the fix adds.** A condition, guard, special case, retry or fallback is
+   an exception to the design's core rule: answer part 2 of the question for it,
+   why the problem itself requires it or the model that removes it.
+2. **The class, not the instance.** State the cause in general terms, then
+   search for siblings that share it: other callers, inputs, parallel paths. A
+   sibling found means a design problem even on a first report. The fix covers
+   the cause, or names the siblings it leaves.
+3. **The structural alternative.** Name the best fix that changes the model
+   before choosing, and why the local fix wins if it does. When it does, that
+   is one sentence.
+4. **The two signals.** Read the history of the lines you are changing (`git
+   log -L` or blame, for earlier fix commits) and the earlier findings on this
+   PR or issue. When (a) earlier bugs hit the same area, or (b) an earlier fix
+   caused this bug, a local fix is presumed wrong: change the model, or say in
+   writing why the model is sound.

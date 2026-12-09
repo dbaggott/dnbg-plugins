@@ -41,7 +41,7 @@ Picking "Auto-handle all rounds" makes auto-handling sticky for the rest of this
 
 **Has findings, operator already opted in (picked "Auto-handle all rounds" earlier this session).** Don't re-ask. Address the findings, push the fix, and leave the watch running or re-arm from its printed line as printed, per `references/review-rounds.md`, and repeat. Mention briefly what you addressed and that you're watching for the next review, but don't wait for the operator to approve each round — that's what the opt-in covered.
 
-**Before fixing any finding, under either option**, follow `<skill-dir>/../issue-workflow/references/design-check.md`, "Fixing a finding". A finding that asks for a design other than the agreed one goes to the operator first, auto-handling or not, per `<skill-dir>/../issue-workflow/references/resolving.md`, "Surface design changes that emerge mid-implementation".
+**Before fixing any finding, under either option**, follow `<skill-dir>/../issue-workflow/references/design-check.md`, "Fixing a bug". A finding that asks for a design other than the agreed one goes to the operator first, auto-handling or not, per `<skill-dir>/../issue-workflow/references/resolving.md`, "Surface design changes that emerge mid-implementation".
 
 If at any point the operator says "stop" / "pause" / "let me drive", drop the auto-handling and revert to picker behavior for subsequent rounds.
 

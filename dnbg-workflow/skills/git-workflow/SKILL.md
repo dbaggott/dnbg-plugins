@@ -46,7 +46,7 @@ applies on any forge.
    When your prompt names a branch to stack on, read `references/stacked-branch.md` before this step's calls, on a worktree or PR you continue too: it changes this step, step 7's ranges, step 8, and what step 9 keeps in the description. The same file carries what to tell the operator about merging a PR in a GitHub stack, which `references/merge.md` sends you to, and the rebase when a stacked PR's base moved or a PR was stacked on yours, which `references/merge-wait.md` sends you to.
 
    In a sandboxed Claude Code session, read `references/sandbox.md` before this step's calls, on a worktree you take over or continue too.
-5. Make changes in the worktree.
+5. Make changes in the worktree. Before fixing a bug in behaviour that predates the branch (a bug issue, an operator report, CI failing on code the branch did not write), or a break that your own earlier fix caused, follow `<skill-dir>/../issue-workflow/references/design-check.md`, "Fixing a bug".
 6. Commit.
 7. **Self-review the branch, and address what it finds** — before pushing. When the issue declares an operator check before review, that check comes first and moves the push and the draft PR ahead of this step: read `references/operator-check.md`.
    - **First, start the repo's slower test suite in the background**, once per PR, per `references/local-checks.md`, which also says which checks are the fast ones below. No later step waits for it.
