@@ -93,9 +93,9 @@ Code's update cache key, so no fragment means no version bump, which means
 nobody who already installed the plugin ever receives your change. The failure
 is silent and can sit for months. Add
 `changelog.d/<plugin-name>/<short-slug>.md`; see
-[`changelog.d/README.md`](changelog.d/README.md). If you believe your change has
-no user-visible effect, say so in the PR and the `no-changelog` label can be
-applied — you cannot set labels from a fork.
+[`changelog.d/README.md`](changelog.d/README.md). If your change has no
+user-visible effect, end one commit's message with a `No-changelog: <why users
+see no change>` trailer instead.
 
 **You can run CI's checks locally.** From the repo root:
 
@@ -109,6 +109,8 @@ claude plugin validate . --strict
 claude plugin test dnbg-comforts            # the hooks module's own tests
 actionlint                                  # brew install actionlint
 docs/media/check-render.sh                  # README demos; a hook reword stales one
+.github/test-release-scripts.sh             # the release scripts
+.github/changelog-check.sh origin/main "$(gh api user --jq .login)"   # the changelog rules
 ```
 
 `scripts/dev/test.sh` runs CI's bats command with a junit report added, passing

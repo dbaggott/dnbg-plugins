@@ -87,15 +87,19 @@ than assuming them. The **CI** is a different matter, since a fork inherits
 - **`ci.yml`** works anywhere. It runs shellcheck and validates the JSON. Whether
   its `ci-required` umbrella actually *blocks* merges is your branch-protection
   setting, not something this repo can decide for you.
-- **`release.yml`** needs a GitHub App, because a required status check
+- **`release-pr.yml`** needs a GitHub App, because a required status check
   and `GITHUB_TOKEN` are mutually exclusive here (see the comment at the top of
   that file). **It disables itself in a fork** — the job is guarded on an
   `RELEASE_APP_ID` variable you won't have, so it skips silently instead of
   failing on a missing credential. Versions stop auto-bumping and you can bump
   `plugin.json` by hand, or wire up your own App and set `RELEASE_APP_ID`
   (repository variable) plus `RELEASE_APP_PRIVATE_KEY` (repository secret).
+  `release_author` in `.github/release.conf`, and the login `ci.yml` names,
+  are then your App's bot login.
+- **`release.yml`** tags and publishes a plugin whose version a release PR
+  moved, with `GITHUB_TOKEN`.
 
-If you don't want automated versioning at all, delete that workflow.
+If you don't want automated versioning at all, delete both workflows.
 
 ## Regenerating the README demos
 
