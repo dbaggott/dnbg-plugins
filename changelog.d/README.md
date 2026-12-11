@@ -1,8 +1,8 @@
 # Changelog fragments
 
 One file per pull request, describing what changed for a **user of the plugin**.
-The release workflow folds them into `CHANGELOG.md` and the GitHub Release, then
-deletes them.
+The release PR that `release-pr.yml` opens folds them into `CHANGELOG.md` and
+deletes them, and `release.yml` publishes each section as its GitHub Release.
 
 ```
 changelog.d/<plugin-name>/<short-slug>.md
