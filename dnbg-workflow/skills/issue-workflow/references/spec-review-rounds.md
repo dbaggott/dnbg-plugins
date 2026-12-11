@@ -235,8 +235,7 @@ other issue is plain.
 - **A set under a tracking issue**, once every issue in it reads `READY`. "The
   set is `READY`. In a fresh session: `orchestrate <parent URL>`. This session
   has nothing further to do."
-- **A plain issue.** "Ready to pick up. In a fresh session: `resolve <URL>`, or
-  `orchestrate <URL>` to have an author and a reviewer dispatched for you."
+- **A plain issue.** "Ready to pick up. In a fresh session: `resolve <URL>`."
 - **A tracking issue whose decision log already has its acceptance row.** The
   round re-checked a change, acceptance stands, and no new stage starts here.
 - **A tracking issue whose round ran in design mode**, as the round comment's
