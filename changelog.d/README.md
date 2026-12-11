@@ -22,12 +22,22 @@ version is Claude Code's update cache key, so no bump means no update, and the
 change sits on `main` invisible to existing installs until some later release of
 that plugin happens to carry it along.
 
-CI enforces it: the changelog step in `ci.yml`'s `lint` job fails any PR that
-touches a plugin's directory without adding a fragment.
+CI enforces it: `.github/changelog-check.sh`, in `ci.yml`'s `lint` job, fails
+any PR that touches a plugin's directory without adding, moving or editing one
+of that plugin's fragments.
 
-**The escape hatch is the `no-changelog` label**, for changes with genuinely no
+A pull request that adds a plugin adds its first section to `CHANGELOG.md` by
+hand, `## <plugin-name> <version> — <date>` below the `<!-- releases below -->`
+line, and no fragment; merging it releases that version.
+
+**The escape hatch is a commit trailer**, for changes with genuinely no
 user-visible effect — a comment fix inside a skill, a CI tweak that happens to
-touch a plugin directory.
+touch a plugin directory. End one of the PR's commit messages with it, in the
+block of trailers after a blank line:
+
+```
+No-changelog: <why users see no change>
+```
 
 ## Format
 
@@ -56,8 +66,8 @@ Every entry answers one of these:
   roughly how much.
 - **A guarantee you can now rely on** — a case that used to be undefined.
 
-A change answering none of these may belong under `no-changelog` instead — but
-that label is what stops the release, so read "Fragments drive releases" above
+A change answering none of these may take a `No-changelog:` trailer instead — but
+that trailer is what stops the release, so read "Fragments drive releases" above
 before reaching for it. Difficulty writing the entry is not evidence there is
 nothing to say: a refactor that shrinks a skill reads as internal and is **Cost**.
 

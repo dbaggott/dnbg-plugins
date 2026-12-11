@@ -14,5 +14,6 @@ changelog.d/<plugin-name>/<short-slug>.md — changelog.d/README.md covers what
 goes in one. **A plugin with no fragments is not released at all**, so the
 change reaches nobody who already installed it.
 
-For changes with genuinely no user-visible effect, label the PR `no-changelog`.
+For changes with genuinely no user-visible effect, end one commit's message
+with a `No-changelog: <why users see no change>` trailer instead.
 -->

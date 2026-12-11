@@ -82,8 +82,9 @@ on whatever you installed until you update deliberately.
 
 Calendar versioning, `YYYY.M.N` — year, month, and the Nth release of *that
 plugin* in that month. Each plugin carries its own counter, so releasing one
-doesn't move the others. `.github/workflows/release.yml` computes it
-after every merge to `main`, so authors never touch a version in a PR. Run
+doesn't move the others. The release PR that `.github/workflows/release-pr.yml`
+opens after a merge to `main` computes it, so authors never touch a version in
+a PR. Run
 `claude plugin list` to see what you have installed.
 
 Semver would be fictional here: the plugins ship rules and skills, not an API,
@@ -106,5 +107,6 @@ whose author forgot a fragment does not ship, and nothing breaks except that the
 version doesn't move. [`CONTRIBUTING.md`](../CONTRIBUTING.md) covers writing
 one, and [`changelog.d/README.md`](../changelog.d/README.md) covers the format.
 
-Each merge to `main` releases whatever is pending. If GitHub fails to start that
-run, start one by hand with `gh workflow run release.yml`.
+Each merge to `main` releases whatever is pending, once `main`'s CI has passed
+on it: the release PR merges itself, and its merge publishes. If GitHub fails
+to start that run, start one by hand with `gh workflow run release-pr.yml`.
