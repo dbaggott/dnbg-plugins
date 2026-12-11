@@ -107,6 +107,9 @@ whose author forgot a fragment does not ship, and nothing breaks except that the
 version doesn't move. [`CONTRIBUTING.md`](../CONTRIBUTING.md) covers writing
 one, and [`changelog.d/README.md`](../changelog.d/README.md) covers the format.
 
-Each merge to `main` releases whatever is pending, once `main`'s CI has passed
-on it: the release PR merges itself, and its merge publishes. If GitHub fails
-to start that run, start one by hand with `gh workflow run release-pr.yml`.
+Each merge to `main` releases whatever is pending, once CI has passed on it,
+either on the merged PR, when that run tested the same code, or on `main`: the
+release PR merges itself, and its merge publishes. If another PR merges first,
+that run releases nothing and closes its release PR, and the run the second
+merge started releases both. If GitHub fails to start a run, start one by hand
+with `gh workflow run release-pr.yml`.
