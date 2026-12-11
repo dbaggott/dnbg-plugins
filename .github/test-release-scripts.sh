@@ -545,8 +545,9 @@ cat >"$sandbox/bin/gh" <<'STUB'
 echo "$*" >>"$GH_LOG"
 case "$1 $2" in
   "api repos/"*) echo "${GH_PULLS:-[]}" ;;
+  "api --paginate") echo "${GH_TIMELINE:-[]}" ;;
   "run list") echo "${GH_RUN:-}" ;;
-  "pr create") eval "${GH_ON_CREATE:-}" ;;
+  "pr create") eval "${GH_ON_CREATE:-}" && [[ ${GH_CREATE:-ok} == ok ]] ;;
   "pr merge") [[ ${GH_MERGE:-refuse} == ok ]] ;;
   "pr checks") echo "${GH_FAILED:-}" ;;
   "pr view") echo "${GH_STATE:-OPEN}" ;;
@@ -591,8 +592,12 @@ merge7() {
   commit "$1" -m "PR 7's change (#7)"
   git -C "$1" rev-parse HEAD
 }
-pr_json() { printf '[{"number": 7, "merge_commit_sha": "%s", "head": {"sha": "%s"}}]' "$1" "$2"; }
-export GH_RUN="completed success https://run.example/7"
+# Takes the commit PR 7 merged as, its head and its author.
+pr_json() {
+  printf '[{"number": 7, "merge_commit_sha": "%s", "head": {"sha": "%s"}, "user": {"login": "%s"}}]' "$1" "$2" "${3:-someone}"
+}
+export GH_RUN="completed success 2026-03-09T10:00:00Z https://run.example/7"
+retargeted() { printf '[{"event": "base_ref_changed", "created_at": "%s"}]' "$1"; }
 
 repo=$(new_repo file 1.2.3)
 add_origin "$repo" >/dev/null
@@ -606,6 +611,16 @@ check "  … but not when the run failed" with_env GH_PULLS="$(pr_json "$c" "$he
 check "  … saying so" err_has "is completed failure"
 check "  … nor with no PR merged as it" with_env GH_PULLS="$(pr_json other "$head")" fails covered "$repo" "$c"
 check "  … saying so" err_has "no PR merged as $c"
+check "  … nor when its author is the release author's" with_env GH_PULLS="$(pr_json "$c" "$head" "repo-dbaggott[bot]")" fails covered "$repo" "$c"
+check "  … saying so" err_has "is by repo-dbaggott[bot]"
+check "  … nor when another PR has its head" \
+  with_env GH_PULLS="[$(pr_json "$c" "$head" | jq -c '.[0]'), {\"number\": 8, \"head\": {\"sha\": \"$head\"}}]" fails covered "$repo" "$c"
+check "  … saying so" err_has "is also the head of #8"
+check "  … nor when its base changed after its run" \
+  with_env GH_PULLS="$(pr_json "$c" "$head")" GH_TIMELINE="$(retargeted 2026-03-09T11:00:00Z)" fails covered "$repo" "$c"
+check "  … saying so" err_has "base changed at 2026-03-09T11:00:00Z"
+check "  … but still when it changed before" \
+  with_env GH_PULLS="$(pr_json "$c" "$head")" GH_TIMELINE="$(retargeted 2026-03-09T09:00:00Z)" covered "$repo" "$c"
 
 repo=$(new_repo file 1.2.3)
 add_origin "$repo" >/dev/null
@@ -678,6 +693,15 @@ planned_release
 check "the close failed on a PR that merged meanwhile: merged" \
   with_env GH_FAILED=ci-required GH_CLOSE=fail GH_STATE=MERGED release_merge "$repo"
 check "  … and says so" out_has "Merged: auto: release 1.2.3 -> 1.2.4"
+
+planned_release
+check "an error once the PR opened: closed and failed" \
+  with_env GH_ON_CREATE="mv $origin $origin.gone" fails release_merge "$repo"
+check "  … closing it" gh_called "pr close auto-release/1-1"
+
+planned_release
+check "opening the PR failed: failed" with_env GH_CREATE=fail fails release_merge "$repo"
+check "  … deleting the branch it pushed" test -z "$(git -C "$origin" branch --list 'auto-release/*')"
 
 if ((failures)); then
   echo "$failures failed"
