@@ -10,6 +10,13 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.39 — 2026-12-11
+
+After a plain issue's spec review converges, the next-step prompt now offers
+only `resolve <URL>` instead of also suggesting `orchestrate <URL>`. You can
+still `orchestrate` a plain issue.
+
+
 ## dnbg-workflow 2026.12.38 — 2026-12-09
 
 An agent fixing a bug now asks whether the bug points at a design problem before
