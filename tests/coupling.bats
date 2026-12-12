@@ -1627,7 +1627,7 @@ closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it name
 }
 
 # One design check, in one file: a site that stops citing it stops asking the
-# question, and a second copy of the question is a second owner of it.
+# question, and a second copy of the design question is a second owner of it.
 @test "every place a design is written, judged or fixed cites the one design check" {
   local skills="$ROOT/dnbg-workflow/skills" f bad=0 copies
   for f in issue-workflow/references/{creating,resolving,spec-review-rounds,tracking-issue}.md \
@@ -1639,6 +1639,29 @@ closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it name
   copies=$(grep -rl 'simple and principled' "$skills")
   [ "$copies" = "$skills/issue-workflow/references/design-check.md" ] || {
     echo "the design question belongs in design-check.md alone, found in: $copies"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
+# The finding question is stated where each finding is raised or answered,
+# because a pointer to it went unread; design-check.md owns it and says how to
+# answer it. The copies are one wording: each site carries it word for word, and
+# no file carries a reworded one.
+@test "every site that raises or answers a finding states the finding question in the same words" {
+  local skills="$ROOT/dnbg-workflow/skills" f bad=0
+  local q='For every finding, the first question is whether it points towards a way the design can be improved'
+  flat() { tr -s ' \n' '  ' < "$1"; }
+  for f in issue-workflow/references/{design-check,resolving,spec-review-rounds}.md \
+           git-workflow/SKILL.md git-workflow/references/{review-findings,watch-results}.md \
+           issue-reviewer/SKILL.md issue-reviewer/references/rounds.md \
+           reviewer/SKILL.md; do
+    flat "$skills/$f" | grep -qF "$q" || { echo "$f does not state the finding question"; bad=1; }
+    flat "$skills/$f" | grep -qF 'Answering a finding' || [ "$f" = issue-workflow/references/design-check.md ] ||
+      { echo "$f does not cite \"Answering a finding\""; bad=1; }
+  done
+  while IFS= read -r f; do
+    flat "$f" | grep -o 'first question is whether[a-z ]*' | grep -vqxF "${q#For every finding, the }" &&
+      { echo "$f carries a reworded finding question"; bad=1; }
+  done < <(grep -rl 'first question' "$skills")
   [ "$bad" -eq 0 ]
 }
 

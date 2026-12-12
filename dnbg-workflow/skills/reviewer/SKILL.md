@@ -298,20 +298,24 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
    length, a file count — a `grep -c` before and after settles it, and a number
    isn't a matter of taste.
 
-6. **Eyes out for patch fixes.** Hold every bug fix in the PR to
-   `<skill-dir>/../issue-workflow/references/design-check.md`, "Fixing a bug",
-   which says which bugs it covers. Read the commits for it:
+6. **Findings and their answers.** For every finding, the first question is whether it points towards a way the design can be improved. Answer it per
+   `<skill-dir>/../issue-workflow/references/design-check.md`, "Answering a
+   finding", for each finding before you post it, and hold the author's answers
+   to the same section. Read the commits for them:
    `gh pr view <n> --repo <repo> --json commits --jq '.commits[] | .oid, .messageHeadline, .messageBody'`.
-   - On any review, the first included, a fix for a bug in its scope whose
-     written answer is in neither its commit body nor the reply to the finding
-     is Fix before merge, answered by the written answer.
-   - On re-review, a fix commit that introduces a new finding is its signal (b):
+   - When a finding points at the design, post it about the design, with the
+     design change as its fix. Don't offer a narrow fix beside it as an equal
+     option; offer one only as a labelled interim that names the follow-up.
+   - When a finding lands where an earlier one on this PR did (the same
+     function, flow or rule), say so in it: that is the section's signal (a).
+   - An answered finding whose `Design:` line is missing, or is a `none` that
+     names no cause, is Fix before merge, answered by the line. That holds
+     wherever the line is recorded: a reply, a commit body, or the PR
+     description for a self-review decline.
+   - On re-review, a fix commit that introduces a new finding is signal (b):
      the local fix is presumed wrong, so ask for the model change or the
-     author's written case that the model is sound, rather than asserting the
-     two findings share a cause.
-   - Bugs that keep turning up cycle after cycle point at a deeper problem: call
-     out the structural issue rather than letting symptoms be patched one at a
-     time, since findings with one cause are one finding.
+     author's case that the model is sound, rather than asserting the two
+     findings share a cause.
 
 ## Post the review
 
@@ -412,7 +416,8 @@ before merge only when it actively misleads *and* the code beside it doesn't
 make the error obvious, so a reader is likely to make a real mistake from it.
 The description is only for a statement that misleads in a way that could
 cause a later problem; a missing detail, or an error that changes nothing
-anyone does, is cut.
+anyone does, is cut. A `Design:` line in it is not held to this bar: it is the
+answer to its finding, graded per step 6.
 
 **Once a blocker holds the merge, lower the bar.** The round is already paid
 for, so add what you would otherwise cut or defer: small pre-existing bugs,
