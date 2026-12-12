@@ -240,6 +240,17 @@ otherwise it is filed against nothing. In a tracking set:
 REQUESTED`.** A third option leaves the author nothing to act on, stalling the
 round without ending it.
 
+**For every finding, the first question is whether it points towards a way the
+design can be improved.** Answer it per
+`<skill-dir>/../issue-workflow/references/design-check.md`, "Answering a
+finding", before you post the finding. When it points at the design, post it
+about the design, with the design change as its fix, and don't offer a narrow
+fix beside it as an equal option; offer one only as a labelled interim that
+names the follow-up. When it lands where an earlier finding on this issue did
+(the same requirement, section or flow), say so in it, and once the repeats
+share a cause, post one finding about the cause instead of another about its
+symptom.
+
 **Every finding is blocking or an observation**: if you would be content to see it
 resolved as it stands, it is an observation. A `READY` may carry observations; a
 blocking finding is what `CHANGES REQUESTED` means, on that issue or, in the

@@ -165,11 +165,14 @@ what you claimed, and report a fix missing that is not. Both go up as the author
 - **Rejected, with reasoning** — a legitimate outcome, not a stalling move. A
   reviewer who accepts the reasoning converges on it.
 
+Either one carries the finding's `Design:` line.
+
 A finding answered with neither is undispositioned, and a round of those is what
 halts the review.
 
-**Before adding a condition to answer a finding**, follow
-`references/design-check.md`, "Fixing a bug".
+**For every finding, the first question is whether it points towards a way the
+design can be improved**, before you choose between the two: answer it per
+`references/design-check.md`, "Answering a finding".
 
 **A `CHANGES REQUESTED` with no finding on that issue needs no answer.** It is
 waiting on the issue its comment names (`issue-reviewer`, "The design stage").

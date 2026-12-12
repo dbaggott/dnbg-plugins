@@ -97,7 +97,8 @@ or `shape` means that source went blind, which is not a quiet round.
   is a no-op; it only fires in the ambiguous case.
 - **Prior verdict `--request-changes`**: the PR stays blocked until a fresh
   review lands (a top-level comment doesn't dismiss it). `--approve` if the new
-  diff fixes the findings; `--request-changes` again if not. If the new commits
+  diff answers the findings, as `references/responding.md`'s "Resolving inline
+  findings" defines it; `--request-changes` again if not. If the new commits
   are no-op substance that didn't address the findings, leave it — the PR stays
   correctly blocked. On the unmoved-HEAD trigger there is no new diff: a finding
   answered without a commit — a description fix you have checked

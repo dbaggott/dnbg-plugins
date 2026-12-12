@@ -2,7 +2,7 @@
 
 Part of the `issue-workflow` skill, and shared by every skill that writes,
 reviews or builds a design: they cite this file for the check, for what makes a
-design finding blocking, and for how a bug or a finding is fixed.
+design finding blocking, and for how a finding is answered.
 
 ## The question
 
@@ -13,9 +13,12 @@ A yes or no is not an answer. The answer is these parts, in order:
 1. **The core rule**: what the design does, in a sentence or two. Needing the
    second one is itself something to justify.
 2. **Every exception to it**: each place where the core rule, applied plainly,
-   would give a different answer from the design's. A limit on scope or a
-   difference in format is not one. For each, say why the problem itself
-   requires it, or name the model that would remove it.
+   would give a different answer from the design's, whatever its shape: a
+   condition or guard, and also a clause, list entry, cap or timeout,
+   carve-out or added class. A limit on scope, which says which cases the rule
+   covers at all, or a difference in format is not one. For each, say why the
+   problem itself requires it, judged at the cause rather than the symptom, or
+   name the model that would remove it.
 3. **Ownership**: who owns each decision and each fact. Each has one owner, and
    it is the right one.
 4. **Reuse**: what the app already has for this, and whether the design extends
@@ -59,38 +62,58 @@ structure is Not this PR.
 
 **Findings with one cause are one finding, about the cause.**
 
-## Fixing a bug
+## Answering a finding
 
-Before adding a condition, ask why the design did not already cover the case.
+For every finding, the first question is whether it points towards a way the
+design can be improved.
+
+Ask it before choosing how to answer the finding, and answer it at the cause:
+"the parser didn't handle an empty list" restates the bug; it is not a cause.
 When the model is the cause, change the model.
 
-**Scope.** A bug here is either of:
+**Scope.** Every finding, whatever raised it: the branch's self-review (the
+standards pass and the code-review tool), a PR review, a spec review, CI failing
+on code the branch did not write, a bug issue, or the operator. And whatever its
+answer: fixed, taken, or declined. A test or lint failure in what the branch
+wrote, before or after the push, is not a finding, unless your fix for one such
+break caused another: that is signal (b) in check 4, and the whole section
+applies.
 
-- a defect in behaviour that existed before your branch, whatever reported it:
-  a bug issue, the operator, CI failing on code the branch did not write;
-- a review finding on a spec or on pushed work, new code included.
+**Declining is answered too.** "The issue rules it out" does not end the
+question. When a finding points at a better design than the agreed one, that is
+a design change for the operator, per `references/resolving.md`, "Surface design
+changes that emerge mid-implementation".
 
-Breakage in the branch's own unfinished code (a test failing mid-implementation, a lint error,
-the branch's own pre-push code review) takes only the sentence above, unless
-your fix for one such break caused another: that is signal (b) in check 4, and
-the whole section applies.
+**The written answer is one line per finding:**
 
-Before writing the fix, answer these, and write the answer where the fix is
-recorded: the commit body, or the reply to the finding. On a spec, the reply.
+```
+Design: <the improvement, and what was done with it>
+Design: none — <why the cause is local>
+```
 
-1. **What the fix adds.** A condition, guard, special case, retry or fallback is
-   an exception to the design's core rule: answer part 2 of the question for it,
-   why the problem itself requires it or the model that removes it.
+It goes where that finding's answer is recorded: the reply to the finding when
+it has one, as a review finding does; otherwise the body of the commit that
+fixes it, one line per finding the commit fixes; or, for a finding declined
+without a reply, the PR description, beside the decline and its reason. A `none`
+names the cause; one that does not is no answer. Siblings a fix leaves are named
+in its line.
+
+**How to answer it.** These four checks find the answer; they are not written
+out.
+
+1. **What the answer adds.** Anything it adds to cover a case the core rule
+   gets wrong is an exception, whatever its shape: answer part 2 of the
+   question for it.
 2. **The class, not the instance.** State the cause in general terms, then
    search for siblings that share it: other callers, inputs, parallel paths,
    or on a spec, other sections resting on the same assumption. A
    sibling found means a design problem even on a first report. The fix covers
    the cause, or names the siblings it leaves.
 3. **The structural alternative.** Name the best fix that changes the model
-   before choosing, and why the local fix wins if it does. When it does, that
-   is one sentence.
+   before choosing, and why the local fix wins if it does.
 4. **The two signals.** Read the history of the lines you are changing (`git
    log -L` or blame, for earlier fix commits) and the earlier findings on this
-   PR or issue; a spec has only the second, its earlier review rounds. When (a) earlier bugs hit the same area, or (b) an earlier fix
-   caused this bug, a local fix is presumed wrong: change the model, or say in
-   writing why the model is sound.
+   PR or issue; a spec has only the second, its earlier review rounds. When (a)
+   earlier defects or design findings hit the same area, or (b) an earlier fix
+   caused this finding, a local fix is presumed wrong: change the model, or say why the
+   model is sound in the `Design:` line.
