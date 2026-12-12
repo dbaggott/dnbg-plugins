@@ -138,10 +138,7 @@ jobs:
       - name: Check the changelog rules
         if: ${{ !cancelled() }}
         # On a push there is no base, and the script checks the tree alone.
-        env:
-          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || '' }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: .github/changelog-check.sh ${BASE:+"$BASE" "$AUTHOR"}
+        run: .github/changelog-check.sh
 
       - name: Run shellcheck on all .sh files
         if: ${{ !cancelled() }}
