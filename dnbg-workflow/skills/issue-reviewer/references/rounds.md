@@ -47,11 +47,10 @@ query, not here. A round reads that diff and the response comment, per finding I
 Nothing else, apart from the two cases below: a body that did not move
 and a finding with no response are both answers.
 
-**For every finding, the first question is whether it points towards a way the design can be improved**, and each response answers it in a `Design:` line, per
+**For every finding, the first question is whether it points towards a way the
+design can be improved**, and each response answers it in a `Design:` line, per
 `<skill-dir>/../issue-workflow/references/design-check.md`, "Answering a
-finding". A response with no `Design:` line, or a `none` that names no cause,
-is a blocking finding,
-answered by the line.
+finding".
 
 **Until the design stage ends** (`SKILL.md`, "The design stage"), a round answers
 the design check again on the approach as it now stands. The round that ends the
@@ -89,7 +88,8 @@ and post a verdict.
 ## Dispositioning, convergence, and the halt
 
 A finding is **dispositioned** when the author has fixed it or rejected it with
-reasoning. Both are legitimate: **a rejection you accept is convergence, not a
+reasoning, either one with a `Design:` line that names the improvement or the
+cause. Both are legitimate: **a rejection you accept is convergence, not a
 loss.** One rebuttal each per disagreement — if it still stands after the author's
 answer, it goes to the operator rather than to a third exchange.
 

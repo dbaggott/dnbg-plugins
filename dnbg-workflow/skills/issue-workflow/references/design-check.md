@@ -64,18 +64,20 @@ structure is Not this PR.
 
 ## Answering a finding
 
-For every finding, the first question is whether it points towards a way the design can be improved.
+For every finding, the first question is whether it points towards a way the
+design can be improved.
 
 Ask it before choosing how to answer the finding, and answer it at the cause:
-"the setup path doesn't clear the record" is the bug restated, not a cause. When
-the model is the cause, change the model.
+"the parser didn't handle an empty list" restates the bug; it is not a cause.
+When the model is the cause, change the model.
 
 **Scope.** Every finding, whatever raised it: the branch's self-review (the
 standards pass and the code-review tool), a PR review, a spec review, CI failing
 on code the branch did not write, a bug issue, or the operator. And whatever its
-answer: fixed, taken, or declined. A test or lint failure met while writing the
-branch is not a finding, unless your fix for one such break caused another:
-that is signal (b) in check 4, and the whole section applies.
+answer: fixed, taken, or declined. A test or lint failure in what the branch
+wrote, before or after the push, is not a finding, unless your fix for one such
+break caused another: that is signal (b) in check 4, and the whole section
+applies.
 
 **Declining is answered too.** "The issue rules it out" does not end the
 question. When a finding points at a better design than the agreed one, that is
@@ -89,18 +91,19 @@ Design: <the improvement, and what was done with it>
 Design: none — <why the cause is local>
 ```
 
-It goes where that finding's answer is recorded: the reply to the finding; for a
-self-review fix, the commit body, one line per finding the commit fixes; for a
-self-review decline, the PR description, beside the decline and its reason. A
-`none` names the cause; one that does not is no answer.
+It goes where that finding's answer is recorded: the reply to the finding when
+it has one, as a review finding does; otherwise the body of the commit that
+fixes it, one line per finding the commit fixes; or, for a finding declined
+without a reply, the PR description, beside the decline and its reason. A `none`
+names the cause; one that does not is no answer. Siblings a fix leaves are named
+in its line.
 
 **How to answer it.** These four checks find the answer; they are not written
 out.
 
-1. **What the answer adds.** A condition, guard, special case, retry or fallback,
-   and a clause, list entry, cap or timeout, carve-out or added class that
-   exists to cover a case the core rule gets wrong, is an exception to the
-   design's core rule: answer part 2 of the question for it.
+1. **What the answer adds.** Anything it adds to cover a case the core rule
+   gets wrong is an exception, whatever its shape: answer part 2 of the
+   question for it.
 2. **The class, not the instance.** State the cause in general terms, then
    search for siblings that share it: other callers, inputs, parallel paths,
    or on a spec, other sections resting on the same assumption. A
@@ -111,6 +114,6 @@ out.
 4. **The two signals.** Read the history of the lines you are changing (`git
    log -L` or blame, for earlier fix commits) and the earlier findings on this
    PR or issue; a spec has only the second, its earlier review rounds. When (a)
-   earlier findings hit the same area, or (b) an earlier fix caused this
-   finding, a local fix is presumed wrong: change the model, or say why the
+   earlier defects or design findings hit the same area, or (b) an earlier fix
+   caused this finding, a local fix is presumed wrong: change the model, or say why the
    model is sound in the `Design:` line.

@@ -298,7 +298,8 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
    length, a file count — a `grep -c` before and after settles it, and a number
    isn't a matter of taste.
 
-6. **Findings and their answers.** For every finding, the first question is whether it points towards a way the design can be improved. Answer it per
+6. **Findings and their answers.** For every finding, the first question is
+   whether it points towards a way the design can be improved. Answer it per
    `<skill-dir>/../issue-workflow/references/design-check.md`, "Answering a
    finding", for each finding before you post it, and hold the author's answers
    to the same section. Read the commits for them:
@@ -306,8 +307,10 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
    - When a finding points at the design, post it about the design, with the
      design change as its fix. Don't offer a narrow fix beside it as an equal
      option; offer one only as a labelled interim that names the follow-up.
-   - When a finding lands where an earlier one on this PR did (the same
-     function, flow or rule), say so in it: that is the section's signal (a).
+   - When a defect or design finding lands where an earlier one on this PR did
+     (the same function, flow or rule), say so in it: that is the section's
+     signal (a). Once the repeats share a cause, post one finding about the
+     cause instead of another about its symptom.
    - An answered finding whose `Design:` line is missing, or is a `none` that
      names no cause, is Fix before merge, answered by the line. That holds
      wherever the line is recorded: a reply, a commit body, or the PR

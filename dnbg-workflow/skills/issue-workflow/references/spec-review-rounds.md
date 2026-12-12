@@ -170,7 +170,8 @@ Either one carries the finding's `Design:` line.
 A finding answered with neither is undispositioned, and a round of those is what
 halts the review.
 
-**For every finding, the first question is whether it points towards a way the design can be improved**, before you choose between the two: answer it per
+**For every finding, the first question is whether it points towards a way the
+design can be improved**, before you choose between the two: answer it per
 `references/design-check.md`, "Answering a finding".
 
 **A `CHANGES REQUESTED` with no finding on that issue needs no answer.** It is

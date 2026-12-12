@@ -1659,9 +1659,10 @@ closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it name
       { echo "$f does not cite \"Answering a finding\""; bad=1; }
   done
   while IFS= read -r f; do
-    flat "$f" | grep -o 'first question is whether[a-z ]*' | grep -vqxF "${q#For every finding, the }" &&
+    [ "$(flat "$f" | grep -o 'first question is whether' | wc -l)" -eq \
+      "$(flat "$f" | grep -oF "$q" | wc -l)" ] ||
       { echo "$f carries a reworded finding question"; bad=1; }
-  done < <(grep -rl 'first question' "$skills")
+  done < <(find "$skills" -name '*.md')
   [ "$bad" -eq 0 ]
 }
 
