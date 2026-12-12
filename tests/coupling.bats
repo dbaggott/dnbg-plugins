@@ -1653,7 +1653,7 @@ closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it name
   for f in issue-workflow/references/{design-check,resolving,spec-review-rounds}.md \
            git-workflow/SKILL.md git-workflow/references/{review-findings,watch-results}.md \
            issue-reviewer/SKILL.md issue-reviewer/references/rounds.md \
-           reviewer/SKILL.md; do
+           reviewer/SKILL.md reviewer/references/responding.md; do
     flat "$skills/$f" | grep -qF "$q" || { echo "$f does not state the finding question"; bad=1; }
     flat "$skills/$f" | grep -qF 'Answering a finding' || [ "$f" = issue-workflow/references/design-check.md ] ||
       { echo "$f does not cite \"Answering a finding\""; bad=1; }

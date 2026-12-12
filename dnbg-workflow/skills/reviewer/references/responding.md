@@ -24,7 +24,8 @@ of the commands below runs behind the resolver:
 ```
 
 - **A reply on one of the bot's inline threads** — if the new diff or the reply
-  answers the finding, resolve the thread (below). If it rebuts your point and
+  answers the finding, as "Resolving inline findings" defines it, resolve the
+  thread (below). If it rebuts your point and
   you're convinced, say so briefly and resolve. Reply in-thread with
   `gh api repos/<repo>/pulls/<n>/comments -f body="…" -F in_reply_to=<comment_id> --jq .user.login`
   — the printed login is the same identity check the review POST gets.
@@ -53,6 +54,13 @@ of the commands below runs behind the resolver:
   otherwise idle.
 
 ## Resolving inline findings
+
+For every finding, the first question is whether it points towards a way the
+design can be improved, and a finding is **answered** only when its answer
+carries the `Design:` line that names the improvement or the cause, per
+`<skill-dir>/../issue-workflow/references/design-check.md`, "Answering a
+finding". A fix or reply without one leaves the finding open, its thread
+unresolved, whatever else it says.
 
 When an inline finding the bot raised earlier has been answered — by the new
 HEAD's diff, the author's clarification, or external evidence (a linked PR, a
