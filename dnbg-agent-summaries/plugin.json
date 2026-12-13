@@ -1,0 +1,11 @@
+{
+  "name": "dnbg-agent-summaries",
+  "version": "2026.12.1",
+  "description": "Keep the summary files agents write (research, design proposals, issue drafts) in one directory with a status field, and sweep the stale ones into an archive. No hooks, no forge.",
+  "author": {
+    "name": "Dan Baggott",
+    "url": "https://github.com/dbaggott"
+  },
+  "homepage": "https://github.com/dbaggott/dnbg-plugins",
+  "repository": "https://github.com/dbaggott/dnbg-plugins"
+}

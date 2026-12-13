@@ -1,0 +1,1 @@
+- Installs on Google Antigravity's CLI, `agy`, from a root `plugin.json`.

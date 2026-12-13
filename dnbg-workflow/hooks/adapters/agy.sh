@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# agy's hook adapter. The root hooks.json, generated from hook-list.json, runs
+# every dnbg hook through it, from the plugin root:
+#
+#   agy.sh check <name>                       run the check checks/<name>.sh
+#   agy.sh run <script> main|dispatched       run a session-start script, in
+#                                             that kind of conversation only
+#
+# Either way it first records that the hook ran, in the session's state
+# directory (lib-harness.sh). A check reads the DNBG_HOOK_* variables
+# hooks/adapters/claude.sh documents, filled here from agy's stdin.
+#
+# agy blocks a call only on `{"decision":"deny","reason":…}` on stdout with
+# exit 0. Any other exit lets the call through and the model never sees why,
+# so this adapter always exits 0, and a check that fails is a deny with a
+# reason. Allowing prints nothing: an explicit `allow` would also skip the
+# user's permission prompt.
+
+HOOKS=$(cd "$(dirname "$0")/.." && pwd)
+export DNBG_HARNESS=agy
+# The hook scripts read the plugin root from Claude's variable.
+export CLAUDE_PLUGIN_ROOT="${PLUGIN_ROOT:-$(cd "$HOOKS/.." && pwd)}"
+# shellcheck source=../../scripts/lib-harness.sh
+. "$HOOKS/../scripts/lib-harness.sh"
+
+deny() {  # <reason>
+  jq -n -c --arg r "$1" '{decision: "deny", reason: $r}'
+  exit 0
+}
+
+MODE=${1:-}; NAME=${2:-}
+case "$MODE:$NAME" in
+  check:*/*|run:*/*|check:|run:) echo "agy.sh: bad hook name '$NAME'" >&2; exit 0 ;;
+  check:*|run:*) ;;
+  *) echo "usage: agy.sh check <name> | agy.sh run <script> main|dispatched" >&2; exit 0 ;;
+esac
+
+# Without jq nothing can be parsed, and every hook lets the call through, as on
+# Claude; the session-start preflight says so (inject-rules.sh).
+command -v jq >/dev/null 2>&1 || exit 0
+
+INPUT=$(cat)
+SESSION=$(printf '%s' "$INPUT" | jq -r '.conversationId // empty' 2>/dev/null)
+DISPATCHED=$(harness_hook_dispatched "$INPUT" 2>/dev/null) || DISPATCHED=0
+
+if [ "$MODE" = run ]; then
+  case "${3:-}:$DISPATCHED" in
+    main:0|dispatched:1) ;;
+    *) exit 0 ;;
+  esac
+  harness_record_hook "$SESSION" "${NAME%.sh}"
+  OUT=$(printf '%s' "$INPUT" | "$HOOKS/$NAME" 2>/dev/null) || true
+  # A Claude hook script prints its context as plain text, or as JSON with the
+  # model's context under hookSpecificOutput.additionalContext and the user's
+  # notice as systemMessage. agy injects steps: a system message the model
+  # reads, and one with an empty text and user_markdown that only the user sees.
+  printf '%s' "$OUT" | jq -R -s -c '
+    (try fromjson catch null) as $j
+    | (if ($j | type) == "object" then
+         [($j.hookSpecificOutput.additionalContext // ""), ($j.systemMessage // "")]
+       else [., ""] end) as [$model, $user]
+    | [ (select($model != "") | {systemMessage: {systemMessage: $model}}),
+        (select($user != "")
+         | {systemMessage: {systemMessage: "", metadata: {user_markdown: $user}}}) ]
+    | select(length > 0) | {injectSteps: .}'
+  exit 0
+fi
+
+# One jq call, its fields NUL-separated, since a command can hold newlines. A
+# shell call runs in its own `Cwd`, which can differ from the session's.
+FIELDS=()
+while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | jq -j '
+  [.hookEventName, .toolCall.name, .toolCall.args.CommandLine,
+   (.toolCall.args.TargetFile // .toolCall.args.AbsolutePath // .toolCall.args.Path),
+   (.toolCall.args.Cwd // .cwd)]
+  | map((. // "") | tostring + "\u0000") | add' 2>/dev/null)
+[ "${#FIELDS[@]}" -eq 5 ] || deny "dnbg's $NAME hook could not read agy's hook input, so this call is blocked. Update dnbg."
+
+case "${FIELDS[0]}" in
+  PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
+  PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
+  *) DNBG_HOOK_EVENT= ;;
+esac
+DNBG_HOOK_CAPABILITY=
+for capability in shell file-edit question notify; do
+  case "|$(harness_tool "$capability")|" in
+    *"|${FIELDS[1]}|"*) DNBG_HOOK_CAPABILITY=$capability; break ;;
+  esac
+done
+DNBG_HOOK_COMMAND=${FIELDS[2]}
+DNBG_HOOK_FILE=${FIELDS[3]}
+DNBG_HOOK_CWD=${FIELDS[4]}
+DNBG_HOOK_SESSION=$SESSION
+DNBG_HOOK_PROMPT=
+DNBG_HOOK_DISPATCHED=$DISPATCHED
+export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
+  DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED
+
+harness_record_hook "$SESSION" "$NAME"
+
+STATUS=0
+ERRORS=$(mktemp 2>/dev/null) || ERRORS=/dev/null
+REASON=$("$HOOKS/checks/$NAME.sh" 2>"$ERRORS") || STATUS=$?
+DETAIL=$(tail -n 5 "$ERRORS" 2>/dev/null)
+[ "$ERRORS" = /dev/null ] || rm -f "$ERRORS"
+case "$STATUS" in
+  0) exit 0 ;;
+  "$DNBG_DENY") deny "$REASON" ;;
+  *) deny "dnbg's $NAME check failed (exit $STATUS), so this call is blocked rather than let through unchecked: ${DETAIL:-no output}" ;;
+esac

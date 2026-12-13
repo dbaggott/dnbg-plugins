@@ -1,0 +1,1 @@
+- Runs on Google Antigravity's CLI, `agy`, in progress: a root `plugin.json` and `hooks.json` for agy, its hook adapter, which blocks through agy's JSON deny, and its capability block.

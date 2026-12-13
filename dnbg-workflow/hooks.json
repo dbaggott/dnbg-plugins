@@ -1,0 +1,58 @@
+{
+  "dnbg-workflow": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/adapters/agy.sh run inject-rules.sh main",
+        "timeout": 10
+      },
+      {
+        "type": "command",
+        "command": "./hooks/adapters/agy.sh run role-fallback-notice.sh main",
+        "timeout": 10
+      },
+      {
+        "type": "command",
+        "command": "./hooks/adapters/agy.sh run setup-nudge.sh main",
+        "timeout": 10
+      },
+      {
+        "type": "command",
+        "command": "./hooks/adapters/agy.sh run inject-rules-subagent.sh dispatched",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/adapters/agy.sh check check-worktree",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/adapters/agy.sh check record-call",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "./hooks/adapters/agy.sh check check-issue-create",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "./hooks/adapters/agy.sh check check-retrospectives",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
