@@ -12,7 +12,7 @@ set -e
 # shellcheck source=./lib.sh
 . "$(dirname "$0")/lib.sh"
 
-retrospectives_enabled && exit 0
+option_on retrospectives && exit 0
 
 INPUT=$(cat)
 TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')

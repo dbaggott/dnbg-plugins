@@ -37,15 +37,15 @@ role_env() {  # <role> <field> — the value of DNBG_<ROLE>_<field>, or empty
   printf '%s' "${!var:-}"
 }
 
-# DNBG_<ROLE>_CONFIG_DIR, else $XDG_CONFIG_HOME/dnbg/<role>, else
-# ~/.config/dnbg/<role>. A leading `~` or `~/` in the variable is $HOME; any
+# DNBG_<ROLE>_CONFIG_DIR, else $XDG_CONFIG_HOME/dnbg-plugins/<role>, else
+# ~/.config/dnbg-plugins/<role>. A leading `~` or `~/` in the variable is $HOME; any
 # other `~` form (`~alice/x`) fails, printing nothing, and the caller reports
 # role_config_dir_refusal. bootstrap.py's default_config_dir applies the same
 # rule, so the two never read different directories.
 role_config_dir() {  # <role>
   local dir; dir=$(role_env "$1" CONFIG_DIR)
   if [ -z "$dir" ]; then
-    printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/dnbg/$1"; return
+    printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/dnbg-plugins/$1"; return
   fi
   case "$dir" in
     \~|\~/*) dir="$HOME${dir#\~}" ;;

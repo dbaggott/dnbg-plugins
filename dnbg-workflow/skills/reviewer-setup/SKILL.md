@@ -40,7 +40,7 @@ and must work.
   `python3`, `openssl`, `jq`, and `curl` available (the setup and review
   helpers need them).
 - A role whose credentials already exist (default
-  `~/.config/dnbg/<role>/config.json`) is set up; the bootstrap skips it unless
+  `~/.config/dnbg-plugins/<role>/config.json`) is set up; the bootstrap skips it unless
   you name it. Naming it in `--roles` is refused: `--adopt <role>=<slug>`
   connects this machine to the same App again, replacing its key here, and a
   new App for the role, after deleting the old one or beside it, takes
@@ -231,8 +231,8 @@ didn't land, or a connected App was never installed there: complete it at
 
 ## What got stored
 
-In each role's config dir: `$XDG_CONFIG_HOME/dnbg/<role>/` when
-`XDG_CONFIG_HOME` is set, else `~/.config/dnbg/<role>/`. Override it with
+In each role's config dir: `$XDG_CONFIG_HOME/dnbg-plugins/<role>/` when
+`XDG_CONFIG_HOME` is set, else `~/.config/dnbg-plugins/<role>/`. Override it with
 `DNBG_<ROLE>_CONFIG_DIR` (the role name upper-cased), an absolute path or one
 starting with `~/`, exported before the bootstrap and every later role call:
 

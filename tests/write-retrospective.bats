@@ -24,7 +24,7 @@ setup() {
   unset GH_TOKEN GITHUB_TOKEN
   export XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/xdg"; mkdir -p "$XDG_CONFIG_HOME"
   export HOME="$BATS_TEST_TMPDIR/home"; mkdir -p "$HOME"
-  unset XDG_DATA_HOME DNBG_RETROSPECTIVE_DIR DNBG_DATA_DIR
+  unset XDG_DATA_HOME DNBG_WORKFLOW_RETROSPECTIVE_DIR DNBG_WORKFLOW_DATA_DIR
   export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/config"
   export CLAUDE_CODE_SESSION_ID="$ID"
   local project="$CLAUDE_CONFIG_DIR/projects/-Users-someone-git-repo"
@@ -54,7 +54,7 @@ EOF
   printf '%s\n' '## Slowed or blocked' '' '- `claim-issue.sh`: slow.' '' \
     '## Skill wrong or missing' '' 'Nothing.' '' '## Worked around' '' 'Nothing.' '' \
     '## Wished to ask' '' 'Nothing.' '' '## Read but not used' '' 'Nothing.' > "$BODY"
-  ROOT="$HOME/.local/share/dnbg/retrospectives"
+  ROOT="$HOME/.local/share/dnbg-plugins/retrospectives"
 }
 
 path_of() {  # <result line> -> its path= value
@@ -198,7 +198,7 @@ EOF
 @test "without --root the file goes under the retrospective directory in force" {
   run "$WRITE" "$SELF_NONCE" --role=author --issue="$ISSUE" --body="$BODY"
   [[ $(path_of "$output") == "$ROOT/acme/widgets/"* ]]
-  DNBG_RETROSPECTIVE_DIR='~/mine' run "$WRITE" "$SELF_NONCE" --role=author --issue="$ISSUE" --body="$BODY"
+  DNBG_WORKFLOW_RETROSPECTIVE_DIR='~/mine' run "$WRITE" "$SELF_NONCE" --role=author --issue="$ISSUE" --body="$BODY"
   [[ $(path_of "$output") == "$HOME/mine/acme/widgets/"* ]]
 }
 

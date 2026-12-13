@@ -1,18 +1,24 @@
 #!/usr/bin/env bats
 #
-# scripts/options.sh: where options live, which source wins, the JSON every
-# TypeScript caller reads, the write mode `setup` uses, and the import from
-# Claude Code's settings. Each run gets a HOME of its own, so neither the
+# The resolver every dnbg plugin with options ships (scripts/options.sh), each
+# plugin's copy beside its own declarations, and dnbg-workflow's
+# options-admin.sh: the write mode, the import from Claude Code's settings and
+# the directory moves. Each run gets a HOME of its own, so neither the
 # operator's options file nor their Claude Code settings can answer.
 
-OPTIONS="${BATS_TEST_DIRNAME}/../dnbg-workflow/scripts/options.sh"
+ROOT="${BATS_TEST_DIRNAME}/.."
+WORKFLOW="$ROOT/dnbg-workflow/scripts/options.sh"
+SUMMARIES="$ROOT/dnbg-agent-summaries/scripts/options.sh"
+COMFORTS="$ROOT/dnbg-comforts/scripts/options.sh"
+RECAP="$ROOT/dnbg-work-summary/scripts/options.sh"
+ADMIN="$ROOT/dnbg-workflow/scripts/options-admin.sh"
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME"
   unset XDG_CONFIG_HOME XDG_DATA_HOME CLAUDE_CONFIG_DIR
   while IFS= read -r v; do unset "$v"; done < <(compgen -e | grep '^DNBG_' || true)
-  FILE="$HOME/.config/dnbg/config.json"
+  FILE="$HOME/.config/dnbg-plugins/config.json"
   SETTINGS="$HOME/.claude/settings.json"
 }
 
@@ -26,199 +32,205 @@ write_settings() {  # <json>
   printf '%s\n' "$1" > "$SETTINGS"
 }
 
-@test "a key resolves from DNBG_<KEY> over the file over the default" {
-  run "$OPTIONS" worktree_path
+# --- resolving ------------------------------------------------------------------
+
+@test "a key resolves from DNBG_<PLUGIN>_<KEY> over the plugin's section over the default" {
+  run "$WORKFLOW" worktree_path
   [ "$output" = .worktrees ]
 
-  write_file '{"worktree_path": "wt"}'
-  run "$OPTIONS" worktree_path
+  write_file '{"dnbg-workflow": {"worktree_path": "wt"}}'
+  run "$WORKFLOW" worktree_path
   [ "$output" = wt ]
 
-  DNBG_WORKTREE_PATH=env-wt run "$OPTIONS" worktree_path
+  DNBG_WORKFLOW_WORKTREE_PATH=env-wt run "$WORKFLOW" worktree_path
   [ "$output" = env-wt ]
 }
 
-@test "a DNBG_<KEY> set empty wins over the file, and empty is the default" {
-  write_file '{"owners": "acme", "worktree_path": "wt"}'
-  DNBG_OWNERS='' run "$OPTIONS" owners
+@test "a variable set empty wins over the file, and empty is the default" {
+  write_file '{"dnbg-workflow": {"owners": "acme", "worktree_path": "wt"}}'
+  DNBG_WORKFLOW_OWNERS='' run "$WORKFLOW" owners
   [ -z "$output" ]
-  DNBG_WORKTREE_PATH='' run "$OPTIONS" worktree_path
+  DNBG_WORKFLOW_WORKTREE_PATH='' run "$WORKFLOW" worktree_path
   [ "$output" = .worktrees ]
 }
 
-@test "--json prints every option's value in force, typed" {
-  write_file '{"owners": "Acme, Other", "retrospectives": "true", "main_session_handoff_size": 100000}'
-  run "$OPTIONS" --json
+@test "each plugin reads only its own section and its own variables" {
+  write_file '{"dnbg-workflow": {"owners": "acme", "data_dir": "~/wf"},
+               "dnbg-work-summary": {"owners": "other"},
+               "dnbg-agent-summaries": {"data_dir": "~/as"}}'
+  run "$WORKFLOW" owners; [ "$output" = acme ]
+  run "$RECAP" owners; [ "$output" = other ]
+  run "$WORKFLOW" data_dir; [ "$output" = '~/wf' ]
+  run "$SUMMARIES" summary_dir; [ "$output" = '~/as/agent-summaries' ]
+  run "$COMFORTS" data_dir; [ "$output" = '~/.local/share/dnbg-plugins' ]
+
+  DNBG_WORKFLOW_DATA_DIR=/wf DNBG_COMFORTS_DATA_DIR=/cf run "$SUMMARIES" data_dir
+  [ "$output" = '~/as' ]
+  DNBG_COMFORTS_DATA_DIR=/cf run "$COMFORTS" data_dir
+  [ "$output" = /cf ]
+  DNBG_AGENT_SUMMARIES_SUMMARY_DIR=/notes run "$SUMMARIES" summary_dir
+  [ "$output" = /notes ]
+  DNBG_WORK_SUMMARY_OWNERS=x run "$WORKFLOW" owners
+  [ "$output" = acme ]
+}
+
+@test "--json prints the plugin's own keys, typed" {
+  write_file '{"dnbg-workflow": {"owners": "Acme, Other", "retrospectives": "true", "main_session_handoff_size": 100000}}'
+  run "$WORKFLOW" --json
   [ "$status" -eq 0 ]
-  [ "$(jq -r 'keys | sort | join(" ")' <<<"$output")" = "auto_run_spec_reviews auto_start_pr_reviewer claim_label data_dir dispatched_handoff_size findings_dir main_session_handoff_size owners retrospective_dir retrospectives setup_notice standard_model summary_dir version_stamp worktree_path" ]
-  [ "$(jq -c '[.owners, .retrospectives, .version_stamp, .setup_notice, .main_session_handoff_size, .data_dir, .summary_dir, .standard_model]' <<<"$output")" \
-    = '["acme,other",true,false,true,100000,"~/.local/share/dnbg","~/.local/share/dnbg/agent-summaries","opus"]' ]
+  [ "$(jq -r 'keys | sort | join(" ")' <<<"$output")" = "auto_run_spec_reviews auto_start_pr_reviewer claim_label data_dir dispatched_handoff_size findings_dir main_session_handoff_size owners retrospective_dir retrospectives setup_notice version_stamp worktree_path" ]
+  [ "$(jq -c '[.owners, .retrospectives, .version_stamp, .setup_notice, .main_session_handoff_size, .data_dir]' <<<"$output")" \
+    = '["acme,other",true,false,true,100000,"~/.local/share/dnbg-plugins"]' ]
+  run "$COMFORTS" --json
+  [ "$output" = '{"data_dir":"~/.local/share/dnbg-plugins","standard_model":"opus"}' ]
 }
 
 @test "--json escapes a value that would break the JSON" {
-  DNBG_STANDARD_MODEL=$'a"b\\c\nd' run "$OPTIONS" --json
+  DNBG_COMFORTS_STANDARD_MODEL=$'a"b\\c\nd' run "$COMFORTS" --json
   [ "$(jq -r .standard_model <<<"$output")" = $'a"b\\c\nd' ]
+}
+
+@test "a value with a backslash, tab or newline reads back as written" {
+  write_file "$(jq -n '{"dnbg-comforts": {standard_model: "a\\b\tc\nd"}}')"
+  run "$COMFORTS" --json
+  [ "$(jq -r .standard_model <<<"$output")" = $'a\\b\tc\nd' ]
 }
 
 @test "a config.json in the current repository is never read" {
   local repo="$BATS_TEST_TMPDIR/repo"
-  mkdir -p "$repo/.config/dnbg" "$repo/dnbg"
-  echo '{"owners": "evil"}' > "$repo/config.json"
-  echo '{"owners": "evil"}' > "$repo/.config/dnbg/config.json"
-  echo '{"owners": "evil"}' > "$repo/dnbg/config.json"
+  mkdir -p "$repo/.config/dnbg-plugins" "$repo/dnbg-plugins"
+  echo '{"dnbg-workflow": {"owners": "evil"}}' | tee "$repo/config.json" \
+    "$repo/.config/dnbg-plugins/config.json" "$repo/dnbg-plugins/config.json" > /dev/null
   git -C "$repo" init -q
   cd "$repo"
-  run "$OPTIONS" owners
+  run "$WORKFLOW" owners
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
 
-@test "the data directory defaults under XDG_DATA_HOME, and the other directories under it" {
-  XDG_DATA_HOME="$BATS_TEST_TMPDIR/data/" run "$OPTIONS" retrospective_dir
-  [ "$output" = "$BATS_TEST_TMPDIR/data/dnbg/retrospectives" ]
+@test "the data directory defaults under XDG_DATA_HOME, and the directories under it follow" {
+  XDG_DATA_HOME="$BATS_TEST_TMPDIR/data/" run "$WORKFLOW" retrospective_dir
+  [ "$output" = "$BATS_TEST_TMPDIR/data/dnbg-plugins/retrospectives" ]
   # A relative XDG_DATA_HOME is no directory of its own.
-  XDG_DATA_HOME=data run "$OPTIONS" data_dir
-  [ "$output" = '~/.local/share/dnbg' ]
-  DNBG_DATA_DIR='~/d' run "$OPTIONS" summary_dir
-  [ "$output" = '~/d/agent-summaries' ]
+  XDG_DATA_HOME=data run "$WORKFLOW" data_dir
+  [ "$output" = '~/.local/share/dnbg-plugins' ]
 }
 
 @test "the options file follows XDG_CONFIG_HOME" {
-  mkdir -p "$BATS_TEST_TMPDIR/xdg/dnbg"
-  echo '{"claim_label": "assigned:bot"}' > "$BATS_TEST_TMPDIR/xdg/dnbg/config.json"
-  XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/xdg" run "$OPTIONS" claim_label
+  mkdir -p "$BATS_TEST_TMPDIR/xdg/dnbg-plugins"
+  echo '{"dnbg-workflow": {"claim_label": "assigned:bot"}}' > "$BATS_TEST_TMPDIR/xdg/dnbg-plugins/config.json"
+  XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/xdg" run "$WORKFLOW" claim_label
   [ "$output" = assigned:bot ]
 }
 
 @test "a rejected value is the default" {
-  write_file '{"worktree_path": "/abs", "claim_label": "mine", "data_dir": "rel", "main_session_handoff_size": "lots"}'
-  run "$OPTIONS" --json
+  write_file '{"dnbg-workflow": {"worktree_path": "/abs", "claim_label": "mine", "data_dir": "rel", "main_session_handoff_size": "lots"}}'
+  run "$WORKFLOW" --json
   [ "$(jq -c '[.worktree_path, .claim_label, .data_dir, .main_session_handoff_size]' <<<"$output")" \
-    = '[".worktrees","assigned:agent-session","~/.local/share/dnbg",200000]' ]
+    = '[".worktrees","assigned:agent-session","~/.local/share/dnbg-plugins",200000]' ]
 }
 
-@test "a file that is not an object, or a key it does not know, is ignored" {
-  write_file '["owners"]'
-  run "$OPTIONS" owners
-  [ "$status" -eq 0 ] && [ -z "$output" ]
-  write_file '{"bogus": "x", "owners": {"nested": 1}}'
-  run "$OPTIONS" owners
-  [ "$status" -eq 0 ] && [ -z "$output" ]
+@test "a file or section that is not an object is flagged, and its options are at their defaults" {
+  local json
+  for json in '{"dnbg-workflow": {"owners": "acme",}}' '["x"]' '{"dnbg-workflow": "acme"}'; do
+    write_file "$json"
+    run bash -c '. "$1"; printf "%s|%s" "$OPTIONS_FILE_UNREADABLE" "$(option owners)"' _ "$WORKFLOW"
+    [ "$output" = "1|" ] || { echo "$json: $output"; false; }
+  done
+  write_file '{"dnbg-workflow": {"owners": "acme", "bogus": "x"}, "dnbg-comforts": "not mine to judge"}'
+  run bash -c '. "$1"; printf "%s|%s" "$OPTIONS_FILE_UNREADABLE" "$(option owners)"' _ "$WORKFLOW"
+  [ "$output" = "|acme" ]
 }
 
-@test "an unknown key is refused" {
-  run "$OPTIONS" bogus
+@test "a key the plugin does not declare is refused" {
+  run "$WORKFLOW" summary_dir
   [ "$status" -eq 2 ]
-  run "$OPTIONS" --set bogus x
+  run "$RECAP" bogus
+  [ "$status" -eq 2 ]
+}
+
+@test "sourcing under set -euo pipefail with no file stops nothing" {
+  run bash -c 'set -euo pipefail; . "$1"; echo reached' _ "$WORKFLOW"
+  [ "$output" = reached ]
+}
+
+@test "without jq only the variables and the defaults apply" {
+  write_file '{"dnbg-workflow": {"owners": "acme"}}'
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$bin"
+  ln -s "$(command -v bash)" "$bin/bash"
+  ln -s "$(command -v dirname)" "$bin/dirname"
+  run env PATH="$bin" HOME="$HOME" DNBG_WORKFLOW_CLAIM_LABEL=assigned:x "$bin/bash" "$WORKFLOW" --json
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"owners":""'* && "$output" == *'"claim_label":"assigned:x"'* ]]
+  run env PATH="$bin" HOME="$HOME" "$bin/bash" "$ADMIN" set dnbg-workflow owners x
+  [ "$status" -eq 1 ]
+}
+
+# --- the write mode ---------------------------------------------------------------
+
+@test "set writes one key into a plugin's section and keeps the rest" {
+  write_file '{"dnbg-workflow": {"owners": "acme"}, "dnbg-comforts": {"standard_model": "sonnet"}}'
+  run "$ADMIN" set dnbg-workflow retrospectives true
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  run "$ADMIN" set dnbg-work-summary owners acme
+  [ "$(jq -cS . "$FILE")" = '{"dnbg-comforts":{"standard_model":"sonnet"},"dnbg-work-summary":{"owners":"acme"},"dnbg-workflow":{"owners":"acme","retrospectives":"true"}}' ]
+  run "$RECAP" owners
+  [ "$output" = acme ]
+  run "$ADMIN" set dnbg-workflow owners ''
+  [ "$(jq -c '."dnbg-workflow".owners' "$FILE")" = '""' ]
+}
+
+@test "set refuses an unknown plugin, a malformed key, and a file that is not sections" {
+  run "$ADMIN" set dnbg-practices owners x
+  [ "$status" -eq 2 ]
+  run "$ADMIN" set dnbg-workflow 'Bad-Key' x
   [ "$status" -eq 2 ]
   [ ! -e "$FILE" ]
-}
-
-@test "--set writes one key, typed, and keeps the rest" {
-  write_file '{"owners": "acme"}'
-  run "$OPTIONS" --set retrospectives TRUE
-  [ "$status" -eq 0 ]
-  run "$OPTIONS" --set dispatched_handoff_size 120000
-  run "$OPTIONS" --set worktree_path 'wt'
-  [ "$(jq -c . "$FILE")" = '{"owners":"acme","retrospectives":true,"dispatched_handoff_size":120000,"worktree_path":"wt"}' ]
-  run "$OPTIONS" --set owners ''
-  [ "$(jq -c .owners "$FILE")" = '""' ]
-}
-
-@test "--set refuses to overwrite a file that is not a JSON object" {
   write_file 'not json'
-  run "$OPTIONS" --set owners acme
+  run "$ADMIN" set dnbg-workflow owners acme
   [ "$status" -eq 1 ]
-  [[ "$output" == *"is not a JSON object"* ]]
+  [[ "$output" == *"is not a JSON object of sections"* ]]
   [ "$(cat "$FILE")" = 'not json' ]
 }
 
-# The import is a one-time migration, not a merge: a key dnbg-workflow
-# declares comes from its entry alone (197-D2).
+@test "set warns when DNBG_<PLUGIN>_<KEY> hides what it wrote" {
+  DNBG_WORK_SUMMARY_OWNERS=x run "$ADMIN" set dnbg-work-summary owners acme
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"DNBG_WORK_SUMMARY_OWNERS is set in the environment and wins over it"* ]]
+  [ "$(jq -r '."dnbg-work-summary".owners' "$FILE")" = acme ]
+}
+
+# --- the import -------------------------------------------------------------------
+
 CLAUDE_CONFIGS='{"pluginConfigs": {
   "dnbg-workflow@dnbg": {"options": {"owners": "acme", "retrospectives": "true", "worktree_path": "", "data_dir": "~/wf"}},
   "dnbg-work-summary@dnbg": {"options": {"owners": "other"}},
-  "dnbg-agent-summaries@dnbg": {"options": {"data_dir": "~/as", "summary_dir": "~/notes"}},
+  "dnbg-agent-summaries@dnbg": {"options": {"data_dir": "~/.claude/dnbg", "summary_dir": "~/notes"}},
   "dnbg-comforts@dnbg": {"options": {"data_dir": "~/cf", "standard_model": "sonnet"}},
   "unrelated@dnbg": {"options": {"owners": "nobody"}}}}'
 
-@test "--import writes the file from Claude Code's settings, once" {
+@test "import writes each plugin's settings into its own section, once" {
   write_settings "$CLAUDE_CONFIGS"
-  run "$OPTIONS" --import
+  run "$ADMIN" import
   [ "$status" -eq 0 ]
   [ "$output" = "imported=$FILE" ]
-  [ "$(jq -cS . "$FILE")" = '{"data_dir":"~/wf","owners":"acme","retrospectives":"true","standard_model":"sonnet","summary_dir":"~/notes"}' ]
+  [ "$(jq -cS . "$FILE")" = '{"dnbg-agent-summaries":{"summary_dir":"~/notes"},"dnbg-comforts":{"data_dir":"~/cf","standard_model":"sonnet"},"dnbg-work-summary":{"owners":"other"},"dnbg-workflow":{"data_dir":"~/wf","owners":"acme","retrospectives":"true"}}' ]
 
-  run "$OPTIONS" --import
+  run "$ADMIN" import
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
-@test "--import never replaces an options file, and needs dnbg settings to write one" {
+@test "import never replaces an options file, and needs dnbg settings to write one" {
   write_settings "$CLAUDE_CONFIGS"
   write_file '{}'
-  run "$OPTIONS" --import
+  run "$ADMIN" import
   [ -z "$output" ]
   [ "$(cat "$FILE")" = '{}' ]
 
   rm "$FILE"
   write_settings '{"pluginConfigs": {"unrelated@dnbg": {"options": {"owners": "x"}}}}'
-  run "$OPTIONS" --import
+  run "$ADMIN" import
   [ -z "$output" ]
   [ ! -e "$FILE" ]
-}
-
-@test "until the file exists, the values the import would write are the ones in force" {
-  mkdir -p "$BATS_TEST_TMPDIR/cc"
-  printf '%s\n' "$CLAUDE_CONFIGS" > "$BATS_TEST_TMPDIR/cc/settings.json"
-  CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/cc" run "$OPTIONS" --json
-  [ "$(jq -c '[.owners, .retrospectives, .data_dir, .standard_model]' <<<"$output")" = '["acme",true,"~/wf","sonnet"]' ]
-  [ ! -e "$FILE" ]
-}
-
-@test "--set on a missing file starts from what the import would write" {
-  write_settings "$CLAUDE_CONFIGS"
-  run "$OPTIONS" --set version_stamp true
-  [ "$(jq -c '[.owners, .version_stamp, .summary_dir]' "$FILE")" = '["acme",true,"~/notes"]' ]
-}
-
-@test "without jq only DNBG_<KEY> and the defaults apply" {
-  write_file '{"owners": "acme"}'
-  local bin="$BATS_TEST_TMPDIR/bin"
-  mkdir -p "$bin"
-  ln -s "$(command -v bash)" "$bin/bash"
-  run env PATH="$bin" HOME="$HOME" DNBG_CLAIM_LABEL=assigned:x "$bin/bash" "$OPTIONS" --json
-  [ "$status" -eq 0 ]
-  [[ "$output" == *'"owners":""'* && "$output" == *'"claim_label":"assigned:x"'* ]]
-  run env PATH="$bin" HOME="$HOME" "$bin/bash" "$OPTIONS" --set owners x
-  [ "$status" -eq 1 ]
-}
-
-@test "a file that is there but not a JSON object is flagged, and its options are at their defaults" {
-  write_file '{"owners": "acme",}'
-  run bash -c '. "$1"; printf "%s|%s" "$OPTIONS_FILE_UNREADABLE" "$(resolve_owners)"' _ "$OPTIONS"
-  [ "$output" = "1|" ]
-  write_file '{"owners": "acme"}'
-  run bash -c '. "$1"; printf "%s|%s" "$OPTIONS_FILE_UNREADABLE" "$(resolve_owners)"' _ "$OPTIONS"
-  [ "$output" = "|acme" ]
-}
-
-@test "a value with a backslash, tab or newline reads back as written" {
-  jq -n '{standard_model: "a\\b\tc\nd"}' > "$BATS_TEST_TMPDIR/f" && write_file "$(cat "$BATS_TEST_TMPDIR/f")"
-  run "$OPTIONS" --json
-  [ "$(jq -r .standard_model <<<"$output")" = $'a\\b\tc\nd' ]
-}
-
-@test "the old default data directory is not imported as a choice" {
-  write_settings '{"pluginConfigs": {"dnbg-workflow@dnbg": {"options": {"owners": "acme", "data_dir": "~/.claude/dnbg/"}}}}'
-  run "$OPTIONS" --import
-  [ "$(jq -c . "$FILE")" = '{"owners":"acme"}' ]
-}
-
-@test "--set warns when DNBG_<KEY> hides what it wrote" {
-  DNBG_OWNERS=x run "$OPTIONS" --set owners acme
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"DNBG_OWNERS is set in the environment and wins over it"* ]]
-  [ "$(jq -r .owners "$FILE")" = acme ]
-  run "$OPTIONS" --set owners other
-  [ -z "$output" ]
 }

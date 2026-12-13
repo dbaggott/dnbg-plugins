@@ -116,7 +116,7 @@ setup() {
 }
 
 @test "a configured role whose key command fails is an error, never the operator" {
-  local dir="$XDG_CONFIG_HOME/dnbg/author"; mkdir -p "$dir"; chmod 700 "$dir"
+  local dir="$XDG_CONFIG_HOME/dnbg-plugins/author"; mkdir -p "$dir"; chmod 700 "$dir"
   echo '{"app_id":"7","slug":"agent-author-t","private_key_command":"exit 3"}' > "$dir/config.json"
   chmod 600 "$dir/config.json"
   run "$AS" author acme/r -- touch "$BATS_TEST_TMPDIR/ran"
@@ -136,7 +136,7 @@ setup() {
 
 @test "two roles configured with one App fail every call" {
   configure_role reviewer 42 agent-reviewer-t
-  export DNBG_AUTHOR_CONFIG_DIR="$XDG_CONFIG_HOME/dnbg/reviewer"
+  export DNBG_AUTHOR_CONFIG_DIR="$XDG_CONFIG_HOME/dnbg-plugins/reviewer"
   run "$AS" reviewer acme/r -- touch "$BATS_TEST_TMPDIR/ran"
   [ "$status" -eq 125 ]
   [[ "$output" == *"reason=shared-identity"* ]]
@@ -147,7 +147,7 @@ setup() {
 
 @test "a config dir under ~/ is read from \$HOME" {
   configure_role reviewer 42 agent-reviewer-t
-  export HOME="$BATS_TEST_TMPDIR" DNBG_REVIEWER_CONFIG_DIR='~/xdg/dnbg/reviewer'
+  export HOME="$BATS_TEST_TMPDIR" DNBG_REVIEWER_CONFIG_DIR='~/xdg/dnbg-plugins/reviewer'
   run "$AS" --login reviewer acme/r
   [ "$output" = "result=OK login=agent-reviewer-t fallback=none" ]
 }
@@ -248,7 +248,7 @@ setup() {
   run "$AS" --roles acme/r
   [ "$output" = "result=ERROR reason=bad-args" ]
   configure_role author 7 agent-author-t
-  export DNBG_ORCHESTRATOR_CONFIG_DIR="$XDG_CONFIG_HOME/dnbg/author"
+  export DNBG_ORCHESTRATOR_CONFIG_DIR="$XDG_CONFIG_HOME/dnbg-plugins/author"
   run --separate-stderr "$AS" --roles
   [ "$output" = "result=ERROR reason=shared-identity" ]
   unset DNBG_ORCHESTRATOR_CONFIG_DIR
@@ -301,7 +301,7 @@ setup() {
 
 @test "the notice reports two roles sharing one App" {
   configure_role author 7 agent-author-t
-  export DNBG_ORCHESTRATOR_CONFIG_DIR="$XDG_CONFIG_HOME/dnbg/author"
+  export DNBG_ORCHESTRATOR_CONFIG_DIR="$XDG_CONFIG_HOME/dnbg-plugins/author"
   run "$TREE/hooks/role-fallback-notice.sh"
   [[ "$output" == *"two roles share one GitHub App"* ]]
 }

@@ -18,7 +18,7 @@
 #   check=dispatched-handoff-size value=<tokens>
 #   check=plugins state=<ok|unknown> self=<plugin@marketplace|none> installed=<plugin,…|none>
 #   check=auto-update state=<on|off|unknown> [marketplace=<name>]
-#   check=summary-dir state=<ok|absent|unknown> [value=<path>]
+#   check=plugin-options plugin=<name> state=<ok|unknown> [values=<json>]
 #   result=OK setup=<complete|incomplete> open=<check,…|none>
 #   result=ERROR reason=bad-args
 #
@@ -30,7 +30,8 @@
 # `plugins` without Claude Code's record of installs, `auto-update` without
 # `jq`, at `self=none` or with no entry for the marketplace. `retrospectives`,
 # `version-stamp`, `auto-run-spec-reviews`, `auto-start-pr-reviewer`,
-# `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and `summary-dir` are never open.
+# `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and
+# `plugin-options` are never open.
 #
 # The `claude-code` floor is `dnbg-comforts`' higher one while that plugin is
 # installed for the user or for this project, which is `CLAUDE_PROJECT_DIR` or
@@ -53,8 +54,11 @@
 # `plugins/known_marketplaces.json` and `extraKnownMarketplaces` in the user's
 # `settings.json`. It is `on` when either entry has `autoUpdate` true, unless
 # `DISABLE_AUTOUPDATER` is set without `FORCE_AUTOUPDATE_PLUGINS=1`, which stops
-# plugin updates whatever the entries say. `summary-dir` is where
-# `dnbg-agent-summaries` writes, `absent` when that plugin is not installed.
+# plugin updates whatever the entries say. `plugin-options` is a line for each
+# of `dnbg-agent-summaries`, `dnbg-comforts` and `dnbg-work-summary` that is
+# installed, with the options its own copy of the resolver prints, read from
+# its user-scope install, else its first; `unknown` when that cannot be run,
+# as for a release from before the options file.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -63,14 +67,16 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 TOOLS="jq git gh python3 openssl curl"
 SIBLING_PLUGINS="dnbg-practices dnbg-work-summary dnbg-agent-summaries"
+# The plugins besides this one that have options of their own.
+OPTION_PLUGINS="dnbg-agent-summaries dnbg-comforts dnbg-work-summary"
 # The floors docs/requirements.md states; tests/coupling.bats holds them equal.
 CLAUDE_CODE_FLOOR=2.1.207
 COMFORTS_FLOOR=2.1.299
 
 [ $# -eq 0 ] || { echo "result=ERROR reason=bad-args"; exit 0; }
 
-on_or_off() {  # <command>...
-  if "$@"; then echo on; else echo off; fi
+on_or_off() {  # <true|false>
+  if [ "$1" = true ]; then echo on; else echo off; fi
 }
 
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -136,7 +142,7 @@ else
 fi
 
 # Commas alone name nobody.
-OWNERS=$(resolve_owners)
+OWNERS=$(option owners)
 if [ -n "${OWNERS//,/}" ]; then
   echo "check=owners state=set value=$OWNERS"
 else
@@ -159,13 +165,13 @@ else
   esac
 fi
 
-echo "check=retrospectives state=$(on_or_off retrospectives_enabled)"
-echo "check=version-stamp state=$(on_or_off version_stamp_enabled)"
-echo "check=auto-run-spec-reviews state=$(on_or_off auto_run_spec_reviews_enabled)"
-echo "check=auto-start-pr-reviewer state=$(on_or_off auto_start_pr_reviewer_enabled)"
-echo "check=setup-notice state=$(on_or_off setup_notice_enabled)"
-echo "check=main-session-handoff-size value=$(main_session_handoff_size)"
-echo "check=dispatched-handoff-size value=$(dispatched_handoff_size)"
+echo "check=retrospectives state=$(on_or_off "$(option retrospectives)")"
+echo "check=version-stamp state=$(on_or_off "$(option version_stamp)")"
+echo "check=auto-run-spec-reviews state=$(on_or_off "$(option auto_run_spec_reviews)")"
+echo "check=auto-start-pr-reviewer state=$(on_or_off "$(option auto_start_pr_reviewer)")"
+echo "check=setup-notice state=$(on_or_off "$(option setup_notice)")"
+echo "check=main-session-handoff-size value=$(option main_session_handoff_size)"
+echo "check=dispatched-handoff-size value=$(option dispatched_handoff_size)"
 
 # Each entry reads `true` or `false` by its `autoUpdate`, and nothing when the
 # file holds no entry for the marketplace or cannot be read.
@@ -185,7 +191,6 @@ auto_update_line() {  # <marketplace>
     echo "check=auto-update state=off marketplace=$1"
   fi
 }
-SUMMARY_DIR_LINE="check=summary-dir state=unknown"
 if has jq && KEYS=$(jq -r '.plugins | keys[]' "$RECORD" 2>/dev/null); then
   ROOT=$(cd "$HERE/.." && pwd)
   SELF=$(jq -r --arg a "$ROOT" --arg b "$(cd "$ROOT" && pwd -P)" '
@@ -203,15 +208,22 @@ if has jq && KEYS=$(jq -r '.plugins | keys[]' "$RECORD" 2>/dev/null); then
     echo "check=auto-update state=unknown"
   fi
 
-  case ",$INSTALLED," in
-    *,dnbg-agent-summaries,*) SUMMARY_DIR_LINE="check=summary-dir state=ok value=$(resolve_summary_dir)" ;;
-    *) SUMMARY_DIR_LINE="check=summary-dir state=absent" ;;
-  esac
+  # Each installed plugin's options, as its own copy of the resolver gives them.
+  for plugin in $OPTION_PLUGINS; do
+    grep -q "^$plugin@" <<<"$KEYS" || continue
+    AT=$(jq -r --arg p "$plugin" '
+      first(.plugins | to_entries[] | select(.key | startswith($p + "@")) | .value
+            | (map(select(.scope == "user")) + .)[0].installPath // empty)' "$RECORD" 2>/dev/null || true)
+    if VALUES=$("$AT/scripts/options.sh" --json 2>/dev/null) && [ -n "$AT" ] && [ -n "$VALUES" ]; then
+      echo "check=plugin-options plugin=$plugin state=ok values=$VALUES"
+    else
+      echo "check=plugin-options plugin=$plugin state=unknown"
+    fi
+  done
 else
   echo "check=plugins state=unknown self=none installed=none"
   echo "check=auto-update state=unknown"
 fi
-echo "$SUMMARY_DIR_LINE"
 
 if [ -z "$OPEN" ]; then
   echo "result=OK setup=complete open=none"

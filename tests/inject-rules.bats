@@ -26,7 +26,7 @@ run_hook_retrospectives() {  # [option-value]
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" "$HOOK"
   else
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      DNBG_RETROSPECTIVES="$1" "$HOOK"
+      DNBG_WORKFLOW_RETROSPECTIVES="$1" "$HOOK"
   fi
 }
 
@@ -324,7 +324,7 @@ run_hook_retrospectives() {  # [option-value]
 
 @test "says nothing when the retrospective directory is set to its default" {
   stub_path jq git gh
-  run_hook_configured '' '' '~/.local/share/dnbg/retrospectives/'
+  run_hook_configured '' '' '~/.local/share/dnbg-plugins/retrospectives/'
   [ "$output" = "$DEFAULT_PAYLOAD" ]
 }
 
@@ -335,7 +335,7 @@ run_hook_retrospectives() {  # [option-value]
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *'`retros`'* ]]
   [[ "$output" == *"neither an absolute path"* ]]
-  [[ "$output" == *'`~/.local/share/dnbg/retrospectives`'* ]]
+  [[ "$output" == *'`~/.local/share/dnbg-plugins/retrospectives`'* ]]
   [[ "$output" != *"configuration overrides"* ]]
 }
 
@@ -350,7 +350,7 @@ run_hook_retrospectives() {  # [option-value]
 
 @test "says nothing when the findings directory is set to its default" {
   stub_path jq git gh
-  run_hook_configured '' '' '' '~/.local/share/dnbg/findings/'
+  run_hook_configured '' '' '' '~/.local/share/dnbg-plugins/findings/'
   [ "$output" = "$DEFAULT_PAYLOAD" ]
 }
 
@@ -361,7 +361,7 @@ run_hook_retrospectives() {  # [option-value]
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *'`findings`'* ]]
   [[ "$output" == *"neither an absolute path"* ]]
-  [[ "$output" == *'`~/.local/share/dnbg/findings`'* ]]
+  [[ "$output" == *'`~/.local/share/dnbg-plugins/findings`'* ]]
   [[ "$output" != *"configuration overrides"* ]]
 }
 
@@ -379,7 +379,7 @@ run_hook_retrospectives() {  # [option-value]
   [ "$status" -eq 0 ]
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *'`dnbg`'* ]]
-  [[ "$output" == *'`~/.local/share/dnbg`'* ]]
+  [[ "$output" == *'`~/.local/share/dnbg-plugins`'* ]]
   [[ "$output" != *"configuration overrides"* ]]
 }
 
@@ -389,45 +389,22 @@ run_hook_retrospectives() {  # [option-value]
   [[ "$output" == *'Using `~/dnbg/retrospectives` instead'* ]]
 }
 
-@test "announces a configured summary directory, and reports a rejected one" {
-  stub_path jq git gh
-  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" DNBG_SUMMARY_DIR='~/notes/' "$HOOK"
-  [[ "$output" == *'**Summary files live in `~/notes/`**'* ]]
-  [[ "$output" != *"Retrospectives live under"* ]]
-  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" DNBG_SUMMARY_DIR='notes' "$HOOK"
-  [[ "$output" == *"INVALID configuration"* ]]
-  [[ "$output" == *'Using `~/.local/share/dnbg/agent-summaries` instead'* ]]
-}
-
 @test "a data directory moved by XDG_DATA_HOME is announced, though it is the default" {
-  # The skills spell out ~/.local/share/dnbg, which is not where this session
+  # The skills spell out ~/.local/share/dnbg-plugins, which is not where this session
   # writes.
   stub_path jq git gh
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" XDG_DATA_HOME=/srv/data "$HOOK"
-  [[ "$output" == *'`/srv/data/dnbg/retrospectives/<owner>/<repo>/`'* ]]
-  [[ "$output" == *'`/srv/data/dnbg/findings/<owner>/<repo>/`'* ]]
-  [[ "$output" == *'`/srv/data/dnbg/agent-summaries/`'* ]]
+  [[ "$output" == *'`/srv/data/dnbg-plugins/retrospectives/<owner>/<repo>/`'* ]]
+  [[ "$output" == *'`/srv/data/dnbg-plugins/findings/<owner>/<repo>/`'* ]]
 }
 
 @test "an options file that is not a JSON object is reported as invalid" {
   stub_path jq git gh
-  mkdir -p "$TMP/.config/dnbg"
-  echo '{"owners": "acme",}' > "$TMP/.config/dnbg/config.json"
+  mkdir -p "$TMP/.config/dnbg-plugins"
+  echo '{"dnbg-workflow": {"owners": "acme",}}' > "$TMP/.config/dnbg-plugins/config.json"
   run_hook
   [[ "$output" == *"INVALID configuration"* ]]
-  [[ "$output" == *"\`$TMP/.config/dnbg/config.json\` is not a JSON object"* ]]
-  [[ "$output" != *"## dnbg options"* ]]
-}
-
-@test "names the owners while they name anyone, from the options file" {
-  stub_path jq git gh
-  mkdir -p "$TMP/.config/dnbg"
-  echo '{"owners": "Acme-Corp, other"}' > "$TMP/.config/dnbg/config.json"
-  run_hook
-  [[ "$output" == *$'## dnbg options\n\n`owners` is `acme-corp,other`.'* ]]
-  echo '{"owners": " , "}' > "$TMP/.config/dnbg/config.json"
-  run_hook
-  [ "$output" = "$DEFAULT_PAYLOAD" ]
+  [[ "$output" == *"\`$TMP/.config/dnbg-plugins/config.json\` is not a JSON object with"* ]]
 }
 
 @test "announces only the knob that moved" {
@@ -514,7 +491,7 @@ run_hook_auto_spec() {  # [option-value]
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" "$HOOK"
   else
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      DNBG_AUTO_RUN_SPEC_REVIEWS="$1" "$HOOK"
+      DNBG_WORKFLOW_AUTO_RUN_SPEC_REVIEWS="$1" "$HOOK"
   fi
 }
 
@@ -541,7 +518,7 @@ run_hook_auto_spec() {  # [option-value]
 @test "stays silent with the option on when the rules file is missing" {
   stub_path jq git gh
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$TMP/nonexistent" \
-    DNBG_AUTO_RUN_SPEC_REVIEWS=true "$HOOK"
+    DNBG_WORKFLOW_AUTO_RUN_SPEC_REVIEWS=true "$HOOK"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
@@ -551,7 +528,7 @@ run_hook_auto_spec() {  # [option-value]
   local v
   for v in true false '' yes; do
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      DNBG_AUTO_START_PR_REVIEWER="$v" "$HOOK"
+      DNBG_WORKFLOW_AUTO_START_PR_REVIEWER="$v" "$HOOK"
     [ "$status" -eq 0 ]
     if [ "$v" = true ]; then
       [[ "$output" == "$DEFAULT_PAYLOAD"*'`auto_start_pr_reviewer` is on'* ]]
@@ -565,8 +542,8 @@ run_hook_auto_spec() {  # [option-value]
 # announced here only; inject-rules-subagent.bats pins the other side.
 run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
   local env=(PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT")
-  [ "$1" = - ] || env+=(DNBG_MAIN_SESSION_HANDOFF_SIZE="$1")
-  [ "$2" = - ] || env+=(DNBG_DISPATCHED_HANDOFF_SIZE="$2")
+  [ "$1" = - ] || env+=(DNBG_WORKFLOW_MAIN_SESSION_HANDOFF_SIZE="$1")
+  [ "$2" = - ] || env+=(DNBG_WORKFLOW_DISPATCHED_HANDOFF_SIZE="$2")
   run env -i "${env[@]}" "$HOOK"
 }
 
@@ -610,7 +587,7 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
 @test "stays silent about handoff sizes when the rules file is missing" {
   stub_path jq git gh
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$TMP/nonexistent" \
-    DNBG_MAIN_SESSION_HANDOFF_SIZE=100000 "$HOOK"
+    DNBG_WORKFLOW_MAIN_SESSION_HANDOFF_SIZE=100000 "$HOOK"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }

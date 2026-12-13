@@ -11,14 +11,17 @@ skill sweeps the ones that are not into `archive/`.
 
 ## The summary directory
 
-The summary directory is `~/.local/share/dnbg/agent-summaries`, unless the
-session-start note "dnbg-workflow: configuration overrides" names another. Expand `~` to your
-home directory. `<summary_dir>` below means this directory.
+The summary directory is what this prints, where `<skill-dir>` is this skill's
+**Base directory**. Expand `~` to your home directory. `<summary_dir>` below
+means this directory.
+
+```bash
+"<skill-dir>/../../scripts/options.sh" summary_dir
+```
 
 ## Writing or updating a summary file
 
-Read `<skill-dir>/references/summary.md`, where `<skill-dir>` is this skill's
-**Base directory**, and follow it. That covers setting a summary's status when
+Read `<skill-dir>/references/summary.md` and follow it. That covers setting a summary's status when
 an issue is filed from it. The sweep below is for when you are asked to clean
 up the directory.
 

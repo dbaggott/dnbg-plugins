@@ -90,15 +90,20 @@ Save it without asking again, and on success go on, showing the user any
 warning it printed:
 
 ```bash
-"<skill-dir>/../../scripts/options.sh" --set owners '<value>'
+"<skill-dir>/../../scripts/options-admin.sh" set dnbg-workflow owners '<value>'
 ```
+
+When a `check=plugin-options plugin=dnbg-work-summary` line has empty `owners`
+in its `values=`, then ask "Search the same accounts in work-summary recaps?",
+and on a yes save the same value with `dnbg-work-summary` in place of
+`dnbg-workflow`.
 
 **When that command fails**, stop the walk. Show the user what it printed,
 then say:
 
 > Saving your accounts failed. Set them yourself: in dnbg's settings file,
-> `~/.config/dnbg/config.json` (under `$XDG_CONFIG_HOME` when you set that),
-> set `"owners"` to `"<value>"`. Tell me when it's done, or what happened if
-> that fails too.
+> `~/.config/dnbg-plugins/config.json` (under `$XDG_CONFIG_HOME` when you set that),
+> set `"owners"` to `"<value>"` in the `"dnbg-workflow"` section. Tell me
+> when it's done, or what happened if that fails too.
 
 Go on only once they answer.

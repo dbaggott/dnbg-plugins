@@ -59,7 +59,7 @@ rows() { jq -c '.sessions[]' "$TWIN"; }
 }
 
 @test "without --root the report goes under the retrospective directory in force" {
-  DNBG_RETROSPECTIVE_DIR="$ROOT/" run "$SWEEP" --since="$DAY" --until="$DAY"
+  DNBG_WORKFLOW_RETROSPECTIVE_DIR="$ROOT/" run "$SWEEP" --since="$DAY" --until="$DAY"
   [[ $output =~ ^result=OK\ report=$ROOT/_usage/ ]]
 }
 

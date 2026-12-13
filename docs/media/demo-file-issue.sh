@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # The recorder's own dnbg options, and the Claude Code settings they are
 # imported from, are kept out of the demo.
-export DNBG_OWNERS=dbaggott XDG_CONFIG_HOME="$ROOT/.no-dnbg-config" CLAUDE_CONFIG_DIR="$ROOT/.no-claude-config"
+export DNBG_WORKFLOW_OWNERS=dbaggott XDG_CONFIG_HOME="$ROOT/.no-dnbg-config" CLAUDE_CONFIG_DIR="$ROOT/.no-claude-config"
 
 say()  { printf '%s\n' "$1"; }
 

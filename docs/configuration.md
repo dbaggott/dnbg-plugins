@@ -1,22 +1,37 @@
 # Configuration
 
 Every dnbg plugin reads its settings from one file,
-`~/.config/dnbg/config.json` (under `$XDG_CONFIG_HOME` when that is set): a
-JSON object with a key per setting, such as `{"owners": "acme-corp"}`. Change a
-setting with `/dnbg-workflow:setup`, or edit the file.
+`~/.config/dnbg-plugins/config.json` (under `$XDG_CONFIG_HOME` when that is
+set): a JSON object with a section per plugin, such as
+`{"dnbg-workflow": {"owners": "acme-corp"}, "dnbg-work-summary": {"owners": "acme-corp"}}`.
+Each plugin reads only its own section, so a setting two plugins both have, such
+as `data_dir`, is set for each apart. Change a setting with
+`/dnbg-workflow:setup`, which offers every installed dnbg plugin's settings, or
+edit the file.
 
-An environment variable `DNBG_<KEY>`, the key upper-cased, wins over the file
-for that key, even when it is set empty. No file inside a repo is read.
+An environment variable `DNBG_<PLUGIN>_<KEY>` wins over the file for that
+setting, even when it is set empty. `<PLUGIN>` is the plugin's name without
+`dnbg-`, and `<KEY>` the setting's, both upper-cased with `-` written `_`:
+`DNBG_WORKFLOW_OWNERS`, `DNBG_AGENT_SUMMARIES_SUMMARY_DIR`. No file inside a
+repo is read.
 
 The hooks read the file each time they run, so a change applies at once. What
 a session is told at its start, such as a worktree path that is not the
 default, changes from the next session.
 
-Releases before this kept the settings in Claude Code's `~/.claude/settings.json`,
-under `pluginConfigs`. The first session after updating copies them into the
-file and says so. A setting `dnbg-workflow` had is taken from it alone: the
-`owners` that `dnbg-work-summary` had, and the `data_dir` that
-`dnbg-agent-summaries` and `dnbg-comforts` had, are not copied.
+**Without `dnbg-workflow` installed**, a plugin still reads its section and its
+variables, but nothing offers its settings: edit the file or set the variable.
+Nothing is copied or moved for it either, as below.
+
+**Updating from a release before the settings file**, the first session that
+`dnbg-workflow` starts copies each plugin's settings from Claude Code's
+`~/.claude/settings.json` into that plugin's section, and says so. It also moves
+`~/.config/dnbg`, where the bots' settings were kept, to
+`~/.config/dnbg-plugins`, and `~/.claude/dnbg`, where dnbg kept its files, to
+`~/.local/share/dnbg-plugins` (`$XDG_DATA_HOME/dnbg-plugins` when that is set).
+Each old directory is left as a link to the new one, so whatever still names it
+keeps working. When both an old directory and its new one hold files, nothing
+moves and each session start says so until you merge them.
 
 ## Settings
 
@@ -27,10 +42,10 @@ and `. _ - /`.
 
 | Setting | Default | Controls |
 | --- | --- | --- |
-| `owners` | empty | GitHub orgs and logins, comma-separated, whose repos the hooks enforce on, and which a `dnbg-work-summary` recap searches. Empty: nothing is ever blocked, and a recap asks each time. `/dnbg-workflow:setup` asks for it |
+| `owners` | empty | GitHub orgs and logins, comma-separated, whose repos the hooks enforce on. Empty: nothing is ever blocked. `/dnbg-workflow:setup` asks for it |
 | `worktree_path` | `.worktrees` | Directory worktrees are created in. Relative to the repo and inside it |
 | `claim_label` | `assigned:agent-session` | Label that marks an issue as claimed. Must start with `assigned:` |
-| `data_dir` | `~/.local/share/dnbg` (`$XDG_DATA_HOME/dnbg` when that is set) | Directory every dnbg plugin keeps its files under: findings, retrospectives, summary files and transcript copies, each unless set on its own. Absolute or under `~/`. An existing `~/.claude/dnbg`, the default before, is moved to the default and left as a link to it, unless `data_dir` is set |
+| `data_dir` | `~/.local/share/dnbg-plugins` (`$XDG_DATA_HOME/dnbg-plugins` when that is set) | Directory `findings_dir` and `retrospective_dir` sit under when not set on their own. Absolute or under `~/` |
 | `findings_dir` | `<data_dir>/findings` | Where agents write what their reports found about the code. Absolute or under `~/` |
 | `retrospectives` | off | On: each agent writes a file on where the process slowed it when its work ends. Off: it reports in chat only where a skill was wrong or had to be worked around |
 | `retrospective_dir` | `<data_dir>/retrospectives` | Where those files go. Absolute or under `~/` |
@@ -63,19 +78,21 @@ that.
 
 | Setting | Default | Controls |
 | --- | --- | --- |
+| `data_dir` | `~/.local/share/dnbg-plugins` | Directory `summary_dir` sits under when not set on its own. Absolute or under `~/` |
 | `summary_dir` | `<data_dir>/agent-summaries` | Where agents write summary files. Absolute or under `~/` |
 
 ### `dnbg-comforts`
 
 | Setting | Default | Controls |
 | --- | --- | --- |
+| `data_dir` | `~/.local/share/dnbg-plugins` | Directory the transcript copies sit under, as `transcripts/`. Absolute or under `~/` |
 | `standard_model` | `opus` | The model you normally run, as an alias or part of a model id. The band flags any other, and you are told when the saved model changes to another |
-
-Transcript copies go under `<data_dir>/transcripts/`.
 
 ### `dnbg-work-summary`
 
-A recap searches the repos of `dnbg-workflow`'s `owners`.
+| Setting | Default | Controls |
+| --- | --- | --- |
+| `owners` | empty | GitHub orgs and logins, comma-separated, whose repos a recap searches. Empty: it asks each time. Separate from `dnbg-workflow`'s `owners` |
 
 ## Agent roles
 
@@ -92,7 +109,7 @@ with a key of the machine's own.
 [`SECURITY.md`](../SECURITY.md) lists each App's permissions and what a leaked
 key can reach.
 
-Each role reads `~/.config/dnbg/<role>/` (under `$XDG_CONFIG_HOME` when that is
+Each role reads `~/.config/dnbg-plugins/<role>/` (under `$XDG_CONFIG_HOME` when that is
 set). Environment variables override it, with `<ROLE>` as `REVIEWER`, `AUTHOR`
 or `ORCHESTRATOR`:
 
@@ -105,7 +122,7 @@ or `ORCHESTRATOR`:
 ## Role Apps' private keys
 
 `/dnbg-workflow:reviewer-setup` saves each bot's key to
-`~/.config/dnbg/<role>/private-key.pem`, plaintext, mode `0600`. Most installs
+`~/.config/dnbg-plugins/<role>/private-key.pem`, plaintext, mode `0600`. Most installs
 need nothing more.
 
 There are two alternatives. Either one, when set, is used ahead of the file:

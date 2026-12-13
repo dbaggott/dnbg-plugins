@@ -2,13 +2,14 @@
 # SessionStart hook, at startup: tell the user what changed about their dnbg
 # install, and what it still needs.
 #
+#   - dnbg's directories, moved from their old names to `dnbg-plugins`
+#     (`options-admin.sh move`): the config directory, `~/.config/dnbg`, first,
+#     then the data directory, `~/.claude/dnbg`, each with a link left at the old
+#     path for whatever still names it.
 #   - The options file: written from Claude Code's plugin settings when it is
-#     missing (`options.sh --import`), with a line naming it.
-#   - The data directory: `~/.claude/dnbg`, the default before
-#     `~/.local/share/dnbg`, moved to the default in force, with a link left at
-#     the old path for a session still running an older release.
-#   - An options file that cannot be read, which leaves every option at its
-#     default.
+#     missing (`options-admin.sh import`), with a line naming it.
+#   - An options file that cannot be read, which leaves every option in it at
+#     its default.
 #   - While the setup check reads `setup=incomplete`: update Claude Code when the
 #     client is below the floor, and otherwise run the `setup` skill. The
 #     `setup_notice` option turns this one off, since incomplete can be where
@@ -19,48 +20,41 @@
 # way (both observed on v2.1.311). So it costs a session no tokens, and a
 # session with no user is told nothing.
 set -u
-# shellcheck source=../scripts/options.sh
-. "$(dirname "$0")/../scripts/options.sh"
+# shellcheck source=../scripts/options-admin.sh
+. "$(dirname "$0")/../scripts/options-admin.sh"
 
 LINES=()
 
-[ -z "$OPTIONS_FILE_UNREADABLE" ] ||
-  LINES+=("WARNING: dnbg's settings file $(options_file) is not a JSON object, so every setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run /dnbg-workflow:setup.")
+# One line for a `move` result, naming what moved.
+move_line() {  # <what> <result line>
+  local r="$2" old new
+  case "$r" in
+    moved=*) old=${r#moved=}; new=${old#* to=}; old=${old% to=*}
+      LINES+=("NOTICE: dnbg moved $1 from $old to $new, and left $old as a link to it.") ;;
+    unlinked=*) old=${r#unlinked=}; new=${old#* to=}; old=${old% to=*}
+      LINES+=("WARNING: dnbg moved $1 from $old to $new, but could not leave a link at $old. Make one, so whatever still names $old reaches $new.") ;;
+    failed=*) old=${r#failed=}; new=${old#* to=}; old=${old% to=*}
+      LINES+=("WARNING: dnbg could not move $1 from $old to $new. Move them yourself, then leave $old as a link to $new.") ;;
+    both=*) old=${r#both=}; new=${old#* and=}; old=${old% and=*}
+      LINES+=("WARNING: dnbg found $1 in both $old and $new, so it moved neither. It uses $new: move what you want to keep out of $old, then delete $old.") ;;
+  esac
+}
 
-IMPORTED=$("$(dirname "$0")/../scripts/options.sh" --import 2>/dev/null) || IMPORTED=""
+move_line "its settings" "$(move_config_dir)"
+load_options_file
+
+[ -z "$OPTIONS_FILE_UNREADABLE" ] ||
+  LINES+=("WARNING: dnbg could not read its settings file $(options_file), which must be a JSON object with a section per plugin, so every dnbg-workflow setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run /dnbg-workflow:setup.")
+
+IMPORTED=$(import_options 2>/dev/null) || IMPORTED=""
 if [ -n "$IMPORTED" ]; then
   LINES+=("NOTICE: dnbg's settings now live in ${IMPORTED#imported=}, copied from your Claude Code plugin settings. Change them there or with /dnbg-workflow:setup.")
   load_options_file
 fi
 
-# Only the default moves: a `data_dir` the user set, even one the loader
-# rejects, names a place they chose. An existing link at the old path is a
-# move already made, by this hook or by another session starting beside it. An
-# empty directory at the new path holds nothing to keep, so it does not stop
-# the move.
-migrate_data_dir() {
-  local old="$HOME/.claude/dnbg" new
-  [ -z "$(configured_option data_dir)" ] || return 0
-  [ -d "$old" ] && [ ! -L "$old" ] || return 0
-  new=$(default_data_dir)
-  # The default's literal `~`, which is for an agent to expand.
-  # shellcheck disable=SC2088
-  case "$new" in '~/'*) new="$HOME/${new#\~/}" ;; esac
-  [ -d "$new" ] && [ ! -L "$new" ] && rmdir "$new" 2>/dev/null
-  if [ -e "$new" ] || [ -L "$new" ]; then
-    [ -L "$old" ] && return 0
-    LINES+=("WARNING: dnbg found its files in both $old and $new, so it moved neither. It uses $new: move what you want to keep out of $old, then delete $old.")
-  elif ! { mkdir -p "$(dirname "$new")" && mv "$old" "$new"; }; then
-    LINES+=("WARNING: dnbg could not move its files from $old to $new. Move them yourself, then leave $old as a link to $new.")
-  elif ! ln -s "$new" "$old"; then
-    LINES+=("WARNING: dnbg moved its files from $old to $new, but could not leave a link at $old. Make one, so a session on an older release writes into $new.")
-  else
-    LINES+=("NOTICE: dnbg moved its files from $old to $new, and left $old as a link to it.")
-  fi
-}
-migrate_data_dir
+move_line "its files" "$(move_data_dir)"
 
-if setup_notice_enabled; then
+if option_on setup_notice; then
   RESULT=$("$(dirname "$0")/../scripts/setup-check.sh" 2>/dev/null) || RESULT=""
   case "$RESULT" in
     *$'\n'"result=OK setup=incomplete "*)

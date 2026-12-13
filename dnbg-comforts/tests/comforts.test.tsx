@@ -37,13 +37,13 @@ const SUBSCRIPTION: SessionUsage = {
 }
 
 // What the plugin's copy of options.sh prints with nothing configured, unless a
-// test sets one. tests/coupling.bats holds this line to the loader's output.
-const OPTIONS = {"owners":"","worktree_path":".worktrees","claim_label":"assigned:agent-session","data_dir":"~/.local/share/dnbg","retrospective_dir":"~/.local/share/dnbg/retrospectives","findings_dir":"~/.local/share/dnbg/findings","summary_dir":"~/.local/share/dnbg/agent-summaries","retrospectives":false,"version_stamp":false,"auto_run_spec_reviews":false,"auto_start_pr_reviewer":false,"setup_notice":true,"main_session_handoff_size":200000,"dispatched_handoff_size":150000,"standard_model":"opus"}
+// test sets one. tests/coupling.bats holds this line to the resolver's output.
+const OPTIONS = {"data_dir":"~/.local/share/dnbg-plugins","standard_model":"opus"}
 
 type Ran = { exitCode: number; stdout: string; stderr: string }
 const ran = (stdout = ''): Ran => ({ exitCode: 0, stdout, stderr: '' })
 
-// The world's processes: the loader answers with `options`, or fails when they
+// The world's processes: the resolver answers with `options`, or fails when they
 // are null, and any other command goes to `run`, which by default succeeds and
 // prints nothing.
 type Extra = { options?: Partial<typeof OPTIONS> | null; run?: (argv: string[]) => Ran }
@@ -309,12 +309,12 @@ test('before compacting, the transcript is copied under the data directory', asy
 
   await $.classic.PreCompact({ trigger: 'auto', custom_instructions: null, session_id: 's1', transcript_path: '/t/s1.jsonl' })
 
-  expect(runs[0]).toEqual(['mkdir', '-p', `${HOME}/.local/share/dnbg/transcripts/s1`])
+  expect(runs[0]).toEqual(['mkdir', '-p', `${HOME}/.local/share/dnbg-plugins/transcripts/s1`])
   expect(runs[1]?.slice(0, 2)).toEqual(['cp', '/t/s1.jsonl'])
-  expect(runs[1]?.[2]).toMatch(/^\/home\/u\/\.local\/share\/dnbg\/transcripts\/s1\/2026-01-01T00-00-00-000Z\.jsonl$/)
+  expect(runs[1]?.[2]).toMatch(/^\/home\/u\/\.local\/share\/dnbg-plugins\/transcripts\/s1\/2026-01-01T00-00-00-000Z\.jsonl$/)
 })
 
-test('a data directory the loader names is used as it stands', async ($, on) => {
+test('a data directory the resolver names is used as it stands', async ($, on) => {
   const runs: string[][] = []
   world(on, 'claude-opus-5-5', {}, SUBSCRIPTION, { usage: 0 }, { options: { data_dir: '/srv/dnbg' }, run: argv => (runs.push(argv), ran()) })
   on('classic.PreCompact', () => ({}))

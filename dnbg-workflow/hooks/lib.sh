@@ -67,7 +67,7 @@ owner_from_repo_spec() {
 owner_is_covered() {
   local owner list
   owner=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
-  list=$(resolve_owners)
+  list=$(option owners)
   [ -n "$owner" ] && [ -n "$list" ] || return 1
 
   case ",${list}," in

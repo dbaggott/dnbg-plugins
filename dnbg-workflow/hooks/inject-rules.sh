@@ -26,7 +26,7 @@ set -u
 # have each dispatched agent spawn spec reviewers of its own. A subagent keeps
 # the skills' default instead. It rides with the rules file, as the payload does,
 # so a broken install stays silent.
-auto_run_spec_reviews_enabled && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
+option_on auto_run_spec_reviews && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
 
 ## dnbg-workflow: spec reviews run without asking
 
@@ -40,7 +40,7 @@ EOF
 #
 # Here for the same reason: a dispatched author's reviewer is its dispatcher's to
 # start.
-auto_start_pr_reviewer_enabled && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
+option_on auto_start_pr_reviewer && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
 
 ## dnbg-workflow: sending a PR to review starts its reviewer
 
@@ -56,10 +56,10 @@ EOF
 # orchestrator measuring a dispatched author, so a subagent has no use for
 # either value. Silent while both are at their defaults, which the skill text
 # states.
-MAIN_HANDOFF=$(main_session_handoff_size)
-DISPATCHED_HANDOFF=$(dispatched_handoff_size)
-if { [ "$MAIN_HANDOFF" != "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE" ] ||
-     [ "$DISPATCHED_HANDOFF" != "$DEFAULT_DISPATCHED_HANDOFF_SIZE" ]; } &&
+MAIN_HANDOFF=$(option main_session_handoff_size)
+DISPATCHED_HANDOFF=$(option dispatched_handoff_size)
+if { [ "$MAIN_HANDOFF" != "$(option_default main_session_handoff_size)" ] ||
+     [ "$DISPATCHED_HANDOFF" != "$(option_default dispatched_handoff_size)" ]; } &&
    [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ]; then
   cat <<EOF
 
@@ -108,9 +108,9 @@ cannot run either. **Subagents spawned this session do not receive the rules
 above** — `inject-rules-subagent.sh` builds its payload with `jq` too — so state
 the worktree and full-URL rules in the prompt of any subagent you delegate to.
 The dnbg options file cannot be read either, so every option is at its default
-unless a `DNBG_<KEY>` variable sets it. Treat the worktree and issue flows as
-advisory this session and follow them from the skills directly. Install `jq` to
-restore all of it.
+unless a `DNBG_WORKFLOW_<KEY>` variable sets it. Treat the worktree and issue
+flows as advisory this session and follow them from the skills directly.
+Install `jq` to restore all of it.
 EOF
       ;;
     git)

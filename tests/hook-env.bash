@@ -82,9 +82,9 @@ run_hook_at() {  # <hook> [plugin-root]
 
 run_hook_configured_at() {  # <hook> <worktree-path> <claim-label> [retrospective-dir] [findings-dir] [data-dir]
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-    DNBG_WORKTREE_PATH="$2" DNBG_CLAIM_LABEL="$3" \
-    DNBG_RETROSPECTIVE_DIR="${4-}" DNBG_FINDINGS_DIR="${5-}" \
-    DNBG_DATA_DIR="${6-}" "$1"
+    DNBG_WORKFLOW_WORKTREE_PATH="$2" DNBG_WORKFLOW_CLAIM_LABEL="$3" \
+    DNBG_WORKFLOW_RETROSPECTIVE_DIR="${4-}" DNBG_WORKFLOW_FINDINGS_DIR="${5-}" \
+    DNBG_WORKFLOW_DATA_DIR="${6-}" "$1"
 }
 
 # The stamp is opt-in, so every test that expects one has to ask for it — which
@@ -97,5 +97,5 @@ run_hook_configured_at() {  # <hook> <worktree-path> <claim-label> [retrospectiv
 # what does *not* count as a yes go through the same path a real session does.
 run_hook_stamped_at() {  # <hook> [option-value] [plugin-root]
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="${3-$ROOT}" \
-    DNBG_VERSION_STAMP="${2-true}" "$1"
+    DNBG_WORKFLOW_VERSION_STAMP="${2-true}" "$1"
 }

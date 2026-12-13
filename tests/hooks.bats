@@ -58,9 +58,9 @@ edit_payload() {
 # for a second call in the same test — no test does that today, which is exactly
 # when the cheap version of this is worth taking.
 run_hook() {  # <hook-script> <payload>
-  local DNBG_OWNERS="${OWNERS-acme-corp}"
-  local DNBG_WORKTREE_PATH="${WORKTREE_PATH-}"
-  export DNBG_OWNERS DNBG_WORKTREE_PATH
+  local DNBG_WORKFLOW_OWNERS="${OWNERS-acme-corp}"
+  local DNBG_WORKFLOW_WORKTREE_PATH="${WORKTREE_PATH-}"
+  export DNBG_WORKFLOW_OWNERS DNBG_WORKFLOW_WORKTREE_PATH
   printf '%s' "$2" > "$TMP/payload.json"
   run "$HOOKS/$1" < "$TMP/payload.json"
 }
@@ -412,10 +412,10 @@ RETRO='"/p/dnbg-workflow/scripts/write-retrospective.sh"'
 # that never set it.
 run_retro_hook() {  # <command> [retrospectives-option-value]
   if [ "$#" -gt 1 ]; then
-    local DNBG_RETROSPECTIVES="$2"
-    export DNBG_RETROSPECTIVES
+    local DNBG_WORKFLOW_RETROSPECTIVES="$2"
+    export DNBG_WORKFLOW_RETROSPECTIVES
   else
-    unset DNBG_RETROSPECTIVES
+    unset DNBG_WORKFLOW_RETROSPECTIVES
   fi
   run_hook check-retrospectives.sh "$(bash_payload "$1")"
 }
@@ -701,7 +701,7 @@ path_without_jq() {
 # an env var `env` hands over intact — rather than interpolated into a command.
 run_hook_without_jq() {  # <hook-script> <payload>
   path_without_jq
-  run -127 env -i PATH="$STUB" HOME="$TMP" DNBG_OWNERS=acme-corp \
+  run -127 env -i PATH="$STUB" HOME="$TMP" DNBG_WORKFLOW_OWNERS=acme-corp \
     HOOK="$HOOKS/$1" PAYLOAD="$2" bash -c 'printf "%s" "$PAYLOAD" | "$HOOK"'
 }
 

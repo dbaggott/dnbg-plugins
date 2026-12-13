@@ -26,7 +26,7 @@ REPO="$DEMO_ROOT/dnbg-plugins"
 # The option the hooks read. In a real session it comes from the operator's
 # dnbg options file; the recorder's own, and the Claude Code settings it is
 # imported from, are kept out of the demo.
-export DNBG_OWNERS=dbaggott XDG_CONFIG_HOME="$DEMO_ROOT/config" CLAUDE_CONFIG_DIR="$DEMO_ROOT/claude"
+export DNBG_WORKFLOW_OWNERS=dbaggott XDG_CONFIG_HOME="$DEMO_ROOT/config" CLAUDE_CONFIG_DIR="$DEMO_ROOT/claude"
 
 # git's output otherwise answers to whoever is recording — their aliases, their
 # `advice.*`, their `init.defaultBranch`. Pinned at the source rather than in

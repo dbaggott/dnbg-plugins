@@ -241,11 +241,11 @@ App.
 ### Where a key lives
 
 Three sources per role, first hit wins, shown for the reviewer (each role has
-its own `DNBG_<ROLE>_*` set and `~/.config/dnbg/<role>/` directory): the
+its own `DNBG_<ROLE>_*` set and `~/.config/dnbg-plugins/<role>/` directory): the
 `DNBG_REVIEWER_PRIVATE_KEY` environment variable, a command you configure via
 `DNBG_REVIEWER_PRIVATE_KEY_COMMAND` or `private_key_command` in `config.json`
 (any secret manager), or a plaintext PEM at
-`~/.config/dnbg/reviewer/private-key.pem`, mode `0600` in a `0700` directory —
+`~/.config/dnbg-plugins/reviewer/private-key.pem`, mode `0600` in a `0700` directory —
 the default `bootstrap.py` writes.
 [`docs/configuration.md`](docs/configuration.md#role-apps-private-keys)
 covers configuring these.
@@ -264,7 +264,7 @@ until GitHub is told otherwise.
 
 Do these in order, for the exposed role's App, in its settings on GitHub
 (`https://github.com/settings/apps/<slug>`; the slug is in
-`~/.config/dnbg/<role>/config.json`):
+`~/.config/dnbg-plugins/<role>/config.json`):
 
 1. **Generate a replacement key, then delete the exposed one.** That order is
    forced: an App must always have at least one key, so the old one cannot be
@@ -272,7 +272,7 @@ Do these in order, for the exposed role's App, in its settings on GitHub
    Only key *deletion* revokes — rotating the file on your disk does nothing.
 2. **Install the replacement.** `bootstrap.py --adopt <role>=<slug> --key
    <role>=<path to the downloaded PEM>` checks with GitHub that it is that
-   App's key and saves it where the default setup reads it (`~/.config/dnbg/<role>/private-key.pem`,
+   App's key and saves it where the default setup reads it (`~/.config/dnbg-plugins/<role>/private-key.pem`,
    mode `0600`); with the key somewhere else, put it there yourself. Then
    confirm with `as-role.sh <role> <owner>/<repo> -- true`.
 3. **Consider the tokens already minted.** An installation token

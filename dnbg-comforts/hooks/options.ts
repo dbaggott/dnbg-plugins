@@ -1,9 +1,9 @@
 import type { EngineInterface } from 'claude-code'
 
 /**
- * The options in force, from `scripts/options.sh`: this plugin's copy of
- * dnbg-workflow's loader, which owns every source and default, so none is
- * decided here.
+ * The options in force, from `scripts/options.sh`: the resolver every dnbg
+ * plugin with options ships, reading this plugin's own section and the
+ * defaults in `scripts/plugin-options.sh`, so none is decided here.
  */
 export type Options = { standard_model: string; data_dir: string }
 

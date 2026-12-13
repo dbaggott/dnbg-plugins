@@ -17,7 +17,7 @@ setup() {
 context() { echo "{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"usage\":{\"input_tokens\":$1}}}" > "$AGENTS/agent-a1.jsonl"; }
 
 @test "a context at the default size or above goes to a shepherd, and one below carries on" {
-  local size=$DEFAULT_DISPATCHED_HANDOFF_SIZE
+  local size=$(option_default dispatched_handoff_size)
   context $((size + 1))
   run "$HANDOFF" --agent=a1
   [ "$status" -eq 0 ]
@@ -41,7 +41,7 @@ context() { echo "{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"us
 @test "a context that cannot be read goes to a shepherd, with the reason" {
   run "$HANDOFF" --agent=a1
   [ "$status" -eq 0 ]
-  [ "$output" = "result=OK next=SHEPHERD tokens=unknown reason=no-transcript size=$DEFAULT_DISPATCHED_HANDOFF_SIZE" ]
+  [ "$output" = "result=OK next=SHEPHERD tokens=unknown reason=no-transcript size=$(option_default dispatched_handoff_size)" ]
 }
 
 @test "a refused id is an error with no next=" {

@@ -72,7 +72,7 @@ EOF
 }
 
 configure_role() {  # <role> <app-id> <slug>
-  local dir="$XDG_CONFIG_HOME/dnbg/$1"
+  local dir="$XDG_CONFIG_HOME/dnbg-plugins/$1"
   mkdir -p "$dir"; chmod 700 "$dir"
   openssl genrsa -out "$dir/private-key.pem" 2048 2>/dev/null
   chmod 600 "$dir/private-key.pem"

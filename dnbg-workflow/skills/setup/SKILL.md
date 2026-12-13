@@ -23,12 +23,13 @@ Asked to change which repos the workflow applies to, or invoked with `owners`,
 read `references/owners.md` and walk it whether or not `owners` is open, then go
 to step 3.
 
-Asked to change any other setting, set it, then go to step 3. The settings and
-their keys are the tables in
+Asked to change any other setting, of this plugin or of another dnbg plugin a
+`check=plugin-options` line names, set it in that plugin's section, then go to
+step 3. The settings and their keys are the tables in
 https://github.com/dbaggott/dnbg-plugins/blob/main/docs/configuration.md:
 
 ```bash
-"<skill-dir>/../../scripts/options.sh" --set <key> '<value>'
+"<skill-dir>/../../scripts/options-admin.sh" set <plugin> <key> '<value>'
 ```
 
 When it fails, or prints a warning, show the user what it printed and go to
@@ -90,8 +91,11 @@ it before or between:
 > - ✅ **Handoff sizes:** `<tokens>` in your own session, `<tokens>` for
 >   orchestrated authors. A ready PR goes to a fresh session at that size.
 >   Change with `/dnbg-workflow:setup`.
-> - ✅ **Summary files:** `<path>`. Change with
->   `/dnbg-workflow:setup`.
+> - ✅ **Summary files:** `<path>`. Change with `/dnbg-workflow:setup`.
+> - ✅ **Recap accounts:** `<account>` and `<account>`. Change with
+>   `/dnbg-workflow:setup`. *(or: ➖ none, so each recap asks which to search.
+>   Set them with `/dnbg-workflow:setup`.)*
+> - ✅ **Standard model:** `<model>`. Change with `/dnbg-workflow:setup`.
 > - ✅ **Auto-update:** on. *(or: ➖ recommended. Turn it on with `/plugin`,
 >   then **Marketplaces**, **`<marketplace>`**, **Enable auto-update**.)*
 > - ✅ **Incomplete setup notice:** on. Turn it off with
@@ -122,8 +126,10 @@ lines there are, and what each says:
 - **Auto-update** takes its state from the `check=auto-update` line: ✅ at
   `on`, and the ➖ wording at `off` and `unknown`, where `<marketplace>` is the
   line's `marketplace=`, else `dnbg`.
-- **Summary files** appears when the `check=summary-dir` line has a `value=`,
-  which is the path.
+- **Summary files**, **Recap accounts** and **Standard model** each appear
+  when a `check=plugin-options` line for `dnbg-agent-summaries`,
+  `dnbg-work-summary` and `dnbg-comforts` respectively reads `state=ok`, from
+  its `values=`: `summary_dir`, `owners` and `standard_model`.
 - **Incomplete setup notice** appears only while `open` names a check, with its
   state from the `check=setup-notice` line.
 

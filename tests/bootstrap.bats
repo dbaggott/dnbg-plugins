@@ -14,7 +14,7 @@ setup() {
   MANIFESTS="$BATS_TEST_TMPDIR/manifests"; : > "$MANIFESTS"
   PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("localhost", 0)); print(s.getsockname()[1])')
   export HOME="$BATS_TEST_TMPDIR/home"; mkdir -p "$HOME/Downloads"
-  REVIEWER_DIR="$XDG_CONFIG_HOME/dnbg/reviewer"
+  REVIEWER_DIR="$XDG_CONFIG_HOME/dnbg-plugins/reviewer"
 }
 
 # The world file drive.py answers from.
@@ -45,10 +45,10 @@ bootstrap() {
 @test "a chosen subset of roles each gets its own App, in its own config dir" {
   bootstrap --roles reviewer,author
   [ "$status" -eq 0 ]
-  [ "$(jq -r '.slug' "$XDG_CONFIG_HOME/dnbg/reviewer/config.json")" = agent-reviewer-tester ]
-  [ "$(jq -r '.slug' "$XDG_CONFIG_HOME/dnbg/author/config.json")" = agent-author-tester ]
-  [ "$(cat "$XDG_CONFIG_HOME/dnbg/author/private-key.pem")" = "PEM for agent-author-tester" ]
-  [ "$(find -L "$XDG_CONFIG_HOME/dnbg/author" -maxdepth 0 -perm 700 | wc -l)" -eq 1 ]
+  [ "$(jq -r '.slug' "$XDG_CONFIG_HOME/dnbg-plugins/reviewer/config.json")" = agent-reviewer-tester ]
+  [ "$(jq -r '.slug' "$XDG_CONFIG_HOME/dnbg-plugins/author/config.json")" = agent-author-tester ]
+  [ "$(cat "$XDG_CONFIG_HOME/dnbg-plugins/author/private-key.pem")" = "PEM for agent-author-tester" ]
+  [ "$(find -L "$XDG_CONFIG_HOME/dnbg-plugins/author" -maxdepth 0 -perm 700 | wc -l)" -eq 1 ]
 }
 
 @test "each manifest carries its own role's permissions" {
@@ -61,17 +61,17 @@ bootstrap() {
 @test "a role left out is not created" {
   bootstrap --roles author
   [ "$status" -eq 0 ]
-  [ -f "$XDG_CONFIG_HOME/dnbg/author/config.json" ]
-  [ ! -e "$XDG_CONFIG_HOME/dnbg/reviewer" ]
+  [ -f "$XDG_CONFIG_HOME/dnbg-plugins/author/config.json" ]
+  [ ! -e "$XDG_CONFIG_HOME/dnbg-plugins/reviewer" ]
   [ "$(wc -l < "$MANIFESTS")" -eq 1 ]
 }
 
 @test "by default every role not yet set up is created, and the rest skipped" {
-  mkdir -p "$XDG_CONFIG_HOME/dnbg/reviewer"; echo '{"slug":"existing"}' > "$XDG_CONFIG_HOME/dnbg/reviewer/config.json"
+  mkdir -p "$XDG_CONFIG_HOME/dnbg-plugins/reviewer"; echo '{"slug":"existing"}' > "$XDG_CONFIG_HOME/dnbg-plugins/reviewer/config.json"
   bootstrap
   [ "$status" -eq 0 ]
-  [ "$(jq -r .slug "$XDG_CONFIG_HOME/dnbg/reviewer/config.json")" = existing ]
-  [ "$(jq -r .slug "$XDG_CONFIG_HOME/dnbg/author/config.json")" = agent-author-tester ]
+  [ "$(jq -r .slug "$XDG_CONFIG_HOME/dnbg-plugins/reviewer/config.json")" = existing ]
+  [ "$(jq -r .slug "$XDG_CONFIG_HOME/dnbg-plugins/author/config.json")" = agent-author-tester ]
 }
 
 @test "an unknown role is refused before any App is created" {
@@ -91,8 +91,8 @@ bootstrap() {
   export DNBG_REVIEWER_APP_ID=42
   bootstrap
   [ "$status" -eq 0 ]
-  [ ! -e "$XDG_CONFIG_HOME/dnbg/reviewer" ]
-  [ -f "$XDG_CONFIG_HOME/dnbg/author/config.json" ]
+  [ ! -e "$XDG_CONFIG_HOME/dnbg-plugins/reviewer" ]
+  [ -f "$XDG_CONFIG_HOME/dnbg-plugins/author/config.json" ]
 }
 
 @test "a config dir under ~/ is read from \$HOME" {
@@ -156,7 +156,7 @@ PY
   [[ "$output" == *"Not created: author."* ]]
   [[ "$output" != *"Stopped before"* ]]
   [ "$(summary | jq -c 'map([.role, .installed])')" = '[["reviewer",true]]' ]
-  [ ! -e "$XDG_CONFIG_HOME/dnbg/author" ]
+  [ ! -e "$XDG_CONFIG_HOME/dnbg-plugins/author" ]
 }
 
 @test "an App never installed is created all the same, and reported not installed at the timeout" {
@@ -166,7 +166,7 @@ PY
   [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *"Timed out after 10s waiting for author"* ]]
   [ "$(summary | jq -c 'map([.role, .installed])')" = '[["reviewer",true],["author",false]]' ]
-  [ -f "$XDG_CONFIG_HOME/dnbg/author/private-key.pem" ]
+  [ -f "$XDG_CONFIG_HOME/dnbg-plugins/author/private-key.pem" ]
 }
 
 @test "--detect reports a bot of the operator's as yours and the rest as free, and changes nothing" {
@@ -176,7 +176,7 @@ PY
   [ "$(jq -c '.[] | select(.role == "reviewer") | [.state, .slug, .app_id, .owner]' <<<"$output")" = '["yours","agent-reviewer-tester","7","tester"]' ]
   [ "$(jq -c '.[] | select(.role == "author") | [.state, .name]' <<<"$output")" = '["free","agent-author-tester"]' ]
   [ ! -e "$MANIFESTS.opened" ]
-  [ ! -e "$XDG_CONFIG_HOME/dnbg" ]
+  [ ! -e "$XDG_CONFIG_HOME/dnbg-plugins" ]
 }
 
 @test "--detect counts an org in --owners as the operator's" {
@@ -212,7 +212,7 @@ PY
   [ "$(cat "$REVIEWER_DIR/private-key.pem")" = KEY-7 ]
   assert_saved "$REVIEWER_DIR"
   [ "$(jq -c '[.app_id, .slug, .bot_login, .owner_type, .owner]' "$REVIEWER_DIR/config.json")" = '["7","agent-reviewer-tester","agent-reviewer-tester[bot]","user","tester"]' ]
-  [ "$(jq -cS keys "$REVIEWER_DIR/config.json")" = "$(jq -cS keys "$XDG_CONFIG_HOME/dnbg/author/config.json")" ]
+  [ "$(jq -cS keys "$REVIEWER_DIR/config.json")" = "$(jq -cS keys "$XDG_CONFIG_HOME/dnbg-plugins/author/config.json")" ]
   [ -z "$(ls "$HOME/Downloads")" ]
 }
 
@@ -230,7 +230,7 @@ PY
   bootstrap --adopt reviewer=agent-reviewer-tester
   [ "$status" -eq 0 ]
   [ ! -s "$MANIFESTS" ]
-  [ ! -e "$XDG_CONFIG_HOME/dnbg/author" ]
+  [ ! -e "$XDG_CONFIG_HOME/dnbg-plugins/author" ]
 }
 
 @test "a key from the page's file picker is proven and saved" {
@@ -290,7 +290,7 @@ PY
     --key "reviewer=$BATS_TEST_TMPDIR/other.pem" --key "author=$BATS_TEST_TMPDIR/author.pem"
   [ "$status" -eq 1 ]
   [[ "$output" == *"Stopped before: author."* ]]
-  [ ! -e "$XDG_CONFIG_HOME/dnbg/author" ]
+  [ ! -e "$XDG_CONFIG_HOME/dnbg-plugins/author" ]
 }
 
 @test "--adopt is refused for a role whose key comes from its variables" {

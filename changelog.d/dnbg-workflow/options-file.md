@@ -1,9 +1,11 @@
-Settings now live in `~/.config/dnbg/config.json`, one file for every dnbg
-plugin, instead of Claude Code's plugin settings, and `/plugin configure` no
-longer sets them: change one with `/dnbg-workflow:setup` or in the file. A
-`DNBG_<KEY>` environment variable overrides any of them. The first session
-after updating copies the settings you had into the file and says so.
+Settings now live in `~/.config/dnbg-plugins/config.json`, with a section for
+each dnbg plugin, instead of Claude Code's plugin settings, and `/plugin
+configure` no longer sets them: `/dnbg-workflow:setup` offers every installed
+dnbg plugin's settings, or edit the file. A `DNBG_<PLUGIN>_<KEY>` environment
+variable, such as `DNBG_WORKFLOW_OWNERS`, overrides one. The first session
+after updating copies each plugin's settings into its section and says so.
 
-Retrospectives, findings and the other files dnbg keeps now default to
-`~/.local/share/dnbg`. An existing `~/.claude/dnbg` is moved there at the first
-session start and left behind as a link, unless you set `data_dir`.
+dnbg's directories are renamed `dnbg-plugins`. The bots' settings move from
+`~/.config/dnbg` to `~/.config/dnbg-plugins`, and retrospectives and findings
+from `~/.claude/dnbg` to `~/.local/share/dnbg-plugins`. Both moves happen at
+the first session start and leave a link at the old path.

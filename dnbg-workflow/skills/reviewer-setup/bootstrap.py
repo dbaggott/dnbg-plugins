@@ -97,7 +97,7 @@ def default_config_dir(role: str) -> Path:
     env = role_env(role, "CONFIG_DIR")
     if not env:
         base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
-        return base / "dnbg" / role
+        return base / "dnbg-plugins" / role
     if env.startswith("~") and env != "~" and not env.startswith("~/"):
         raise SystemExit(f"the {role} role's {role_env_name(role, 'CONFIG_DIR')} is '{env}': "
                          "a ~user path is not supported; use an absolute path, or one "

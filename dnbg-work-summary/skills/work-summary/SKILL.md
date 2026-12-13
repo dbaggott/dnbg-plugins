@@ -46,9 +46,15 @@ each gather and present shipped first (what's done), then in-progress (what's op
 
 ## 2. Resolve scope + window
 
-**Owner scope** is the dnbg `owners` setting, which the session-start note
-"dnbg options" names. With no such note the setting is unset: ask which org or
-login to search rather than guessing, and run no search before the answer; a
+**Owner scope** is this plugin's `owners` setting, which this prints, where
+`<skill-dir>` is this skill's **Base directory**:
+
+```bash
+"<skill-dir>/../../scripts/options.sh" owners
+```
+
+When it prints nothing, the setting is unset: ask which org or login to search
+rather than guessing, and run no search before the answer; a
 search with no owner filter spans all of GitHub and returns noise. Without
 `AskUserQuestion`, end the turn with that question as your report. Hold the
 answer to a comma-separated list of logins, each of letters, digits, `-` and

@@ -113,7 +113,7 @@ Session comforts, in `dnbg-comforts`, which runs on any forge and needs Claude C
 | Model badge | in the band, any model other than your standard one: red when its family costs more, blue when it costs less, plain for another version of the same family |
 | Saved-model notice | when the model saved for future sessions changes to one other than your standard, says so in a toast and, for 30 seconds, in the band |
 | Update notice | in the band, plugins whose new version is downloaded and waits for a restart |
-| Transcript copy | copies the transcript aside before each compaction, to `~/.local/share/dnbg/transcripts/<session id>/`; the copies are kept until you delete them |
+| Transcript copy | copies the transcript aside before each compaction, to `~/.local/share/dnbg-plugins/transcripts/<session id>/`; the copies are kept until you delete them |
 
 `dnbg-all` installs all five plugins.
 

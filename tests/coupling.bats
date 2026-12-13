@@ -163,20 +163,26 @@ EOF
   fi
 }
 
-# scripts/options.sh is the one loader (D13), and dnbg-comforts, installed
-# without dnbg-workflow as often as with it, ships a copy of it (197-D1). A copy
-# that drifted would be a second set of defaults.
-loader_copy_mismatch() {  # <loader> <copy>
+# scripts/options.sh is one resolver at build time (D13) and a copy in every
+# plugin with options at run time (197-D1, 197-D3). A copy that drifted would
+# resolve its plugin's options by other rules.
+OPTION_PLUGINS="dnbg-workflow dnbg-agent-summaries dnbg-comforts dnbg-work-summary"
+
+loader_copy_mismatch() {  # <source> <copy>
   cmp -s "$1" "$2" || echo "$2 differs from $1: copy it over again"
 }
 
-@test "dnbg-comforts' copy of the loader is byte-identical to dnbg-workflow's" {
-  run loader_copy_mismatch "$ROOT/dnbg-workflow/scripts/options.sh" "$ROOT/dnbg-comforts/scripts/options.sh"
-  [ -z "$output" ] || { echo "$output"; false; }
-  [ -x "$ROOT/dnbg-comforts/scripts/options.sh" ]
+@test "every plugin's copy of the resolver is byte-identical to dnbg-workflow's" {
+  local p mismatches=""
+  for p in $OPTION_PLUGINS; do
+    [ -x "$ROOT/$p/scripts/options.sh" ] || { echo "$p ships no executable scripts/options.sh"; false; }
+    [ -f "$ROOT/$p/scripts/plugin-options.sh" ] || { echo "$p declares no options"; false; }
+    mismatches+=$(loader_copy_mismatch "$ROOT/dnbg-workflow/scripts/options.sh" "$ROOT/$p/scripts/options.sh")
+  done
+  [ -z "$mismatches" ] || { echo "$mismatches"; false; }
 }
 
-@test "a copy of the loader that differs by a byte is caught" {
+@test "a copy of the resolver that differs by a byte is caught" {
   local copy="$BATS_TEST_TMPDIR/options.sh"
   cp "$ROOT/dnbg-workflow/scripts/options.sh" "$copy"
   printf ' ' >> "$copy"
@@ -184,60 +190,83 @@ loader_copy_mismatch() {  # <loader> <copy>
   [[ "$output" == *"differs"* ]]
 }
 
-# What the loader prints with nothing configured, in a HOME of its own.
-unconfigured_options() {
-  env -i PATH="$PATH" HOME="$BATS_TEST_TMPDIR/empty-home" "$ROOT/dnbg-workflow/scripts/options.sh" --json
+@test "each plugin's declarations name that plugin" {
+  local p
+  for p in $OPTION_PLUGINS; do
+    grep -qx "OPTIONS_PLUGIN=$p" "$ROOT/$p/scripts/plugin-options.sh" || { echo "$p names another plugin"; false; }
+  done
 }
 
-# dnbg-comforts' tests stand the loader's answer in for the process, so that
-# answer has to be the one the loader gives.
-@test "dnbg-comforts' tests answer for the loader with its own unconfigured output" {
+# What <plugin>'s copy prints with nothing configured, in a HOME of its own.
+unconfigured_options() {  # <plugin>
+  env -i PATH="$PATH" HOME="$BATS_TEST_TMPDIR/empty-home" "$ROOT/$1/scripts/options.sh" --json
+}
+
+# dnbg-comforts' tests stand the resolver's answer in for the process, so that
+# answer has to be the one its copy gives.
+@test "dnbg-comforts' tests answer for the resolver with its own unconfigured output" {
   local fixture
   fixture=$(sed -n 's/^const OPTIONS = //p' "$ROOT/dnbg-comforts/tests/comforts.test.tsx")
   [ -n "$fixture" ] || { echo "no OPTIONS line in comforts.test.tsx"; false; }
-  [ "$(jq -cS . <<<"$fixture")" = "$(unconfigured_options | jq -cS .)" ] || {
-    echo "comforts.test.tsx: $fixture"; echo "options.sh: $(unconfigured_options)"; false; }
+  [ "$(jq -cS . <<<"$fixture")" = "$(unconfigured_options dnbg-comforts | jq -cS .)" ] || {
+    echo "comforts.test.tsx: $fixture"; echo "options.sh: $(unconfigured_options dnbg-comforts)"; false; }
 }
 
 # The gates that publish, write files or spawn agents are off until asked for:
 # on by default, the next update would turn them on for every install that
 # never asked. The setup notice is the one on.
 @test "an unconfigured install has every opt-in gate off and the setup notice on" {
-  [ "$(unconfigured_options | jq -c '[.version_stamp, .retrospectives, .auto_run_spec_reviews, .auto_start_pr_reviewer, .setup_notice]')" \
+  [ "$(unconfigured_options dnbg-workflow | jq -c '[.version_stamp, .retrospectives, .auto_run_spec_reviews, .auto_start_pr_reviewer, .setup_notice]')" \
     = '[false,false,false,false,true]' ]
 }
 
-# Adding a key is a deliberate decision, and it gets a row in
-# docs/configuration.md.
-@test "every option the loader knows has a row in docs/configuration.md, and no other does" {
-  local keys rows
-  keys=$(unconfigured_options | jq -r 'keys[]' | sort)
-  rows=$(sed -n '/^## Settings/,/^## Agent roles/s/^| `\([a-z_]*\)` | .*/\1/p' "$ROOT/docs/configuration.md" | sort)
-  [ "$keys" = "$rows" ] || { echo "loader: $keys"; echo "docs: $rows"; false; }
+# Adding a key is a deliberate decision, and it gets a row in its plugin's table
+# in docs/configuration.md.
+@test "every option a plugin declares has a row in its table in docs/configuration.md, and no other does" {
+  local p keys rows
+  for p in $OPTION_PLUGINS; do
+    keys=$(unconfigured_options "$p" | jq -r 'keys[]' | sort)
+    rows=$(awk -v h="### \`$p\`" '$0 == h {on = 1; next} /^##/ {on = 0} on' "$ROOT/docs/configuration.md" \
+      | sed -n 's/^| `\([a-z_]*\)` | .*/\1/p' | sort)
+    [ "$keys" = "$rows" ] || { echo "$p declares: $keys"; echo "its table: $rows"; false; }
+  done
 }
 
 # The skills spell the data directory's default out; rules-payload.sh announces
 # a directory only when it differs from what they spell.
-@test "the data directory the skills spell out is the loader's default" {
-  local default spelled
+@test "the data directory the skills spell out is the resolver's default" {
+  local default spelled f
   default=$(env -i PATH="$PATH" HOME=/h bash -c '. "$1"; default_data_dir' _ "$ROOT/dnbg-workflow/scripts/options.sh")
   spelled=$(sed -n "s/^SPELLED_DATA_DIR='\(.*\)'$/\1/p" "$ROOT/dnbg-workflow/hooks/rules-payload.sh")
-  [ "$default" = "$spelled" ] || { echo "loader: $default, rules-payload.sh: $spelled"; false; }
-  local f
-  for f in dnbg-workflow/skills/process-review/SKILL.md dnbg-workflow/skills/findings-review/SKILL.md \
-           dnbg-agent-summaries/skills/summary-review/SKILL.md; do
+  [ "$default" = "$spelled" ] || { echo "resolver: $default, rules-payload.sh: $spelled"; false; }
+  for f in dnbg-workflow/skills/process-review/SKILL.md dnbg-workflow/skills/findings-review/SKILL.md; do
     grep -qF "\`$default/" "$ROOT/$f" || { echo "$f does not spell out $default"; false; }
   done
 }
 
-# Options come from the loader alone: nothing reads Claude Code's plugin
-# options, and no manifest declares any.
-@test "no plugin declares userConfig, and nothing reads Claude Code's plugin options" {
+# A skill outside dnbg-workflow reads its own plugin's options through its own
+# copy, so it works without dnbg-workflow installed (197-D3).
+@test "summary-review and work-summary read their keys through their own copy" {
+  grep -qF '"<skill-dir>/../../scripts/options.sh" summary_dir' "$ROOT/dnbg-agent-summaries/skills/summary-review/SKILL.md"
+  grep -qF '"<skill-dir>/../../scripts/options.sh" owners' "$ROOT/dnbg-work-summary/skills/work-summary/SKILL.md"
+  ! grep -rn 'session-start note\|configuration overrides\|dnbg options' \
+    "$ROOT/dnbg-agent-summaries/skills" "$ROOT/dnbg-work-summary/skills"
+}
+
+# Options come from the resolver alone: nothing reads Claude Code's plugin
+# options, and no manifest declares any. The old directory names stay only in
+# the code that moves them, the tests of it, and the docs that describe the
+# move (197-O2).
+@test "nothing reads Claude Code's plugin options, and the old directory names appear only where the move is" {
   local p hits
   for p in "$ROOT"/dnbg-*/.claude-plugin/plugin.json; do
     [ "$(jq 'has("userConfig")' "$p")" = false ] || { echo "$p declares userConfig"; false; }
   done
   hits=$(cd "$ROOT" && git grep -n 'CLAUDE_PLUGIN_OPTION_\|user_config\.' -- ':!CHANGELOG.md' ':!tests/coupling.bats' || true)
+  [ -z "$hits" ] || { echo "$hits"; false; }
+  hits=$(cd "$ROOT" && git grep -nE '\.claude/dnbg([^-]|$)|config/dnbg([^-]|$)|share/dnbg([^-]|$)' -- \
+    ':!CHANGELOG.md' ':!changelog.d' ':!tests/coupling.bats' ':!tests/setup-nudge.bats' ':!tests/options.bats' \
+    ':!dnbg-workflow/scripts/options-admin.sh' ':!dnbg-workflow/hooks/setup-nudge.sh' ':!docs/configuration.md' || true)
   [ -z "$hits" ] || { echo "$hits"; false; }
 }
 

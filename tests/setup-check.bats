@@ -51,7 +51,7 @@ record_installs() {  # <plugin@marketplace>[=here]...
 
 # Every case ends on exactly one result line, whatever else it asserts.
 # Leading NAME=value arguments are the environment, such as an option's
-# DNBG_<KEY>; the rest go to the script.
+# DNBG_WORKFLOW_<KEY>; the rest go to the script.
 check() {
   local env=()
   while [[ "${1:-}" =~ ^[A-Z_]+= ]]; do env+=("$1"); shift; done
@@ -78,39 +78,38 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   has_line "check=dispatched-handoff-size value=150000"
   has_line "check=plugins state=unknown self=none installed=none"
   has_line "check=auto-update state=unknown"
-  has_line "check=summary-dir state=unknown"
   has_line "result=OK setup=incomplete open=owners,roles"
   has_line "check=auto-start-pr-reviewer state=off"
-  [ "${#lines[@]}" -eq 16 ]
+  [ "${#lines[@]}" -eq 15 ]
 }
 
 @test "owners set, the reviewer configured and the tools present is complete, whatever the optional settings" {
   export DNBG_REVIEWER_APP_ID=42
-  check DNBG_OWNERS='acme-corp, yourname'
+  check DNBG_WORKFLOW_OWNERS='acme-corp, yourname'
   has_line "check=owners state=set value=acme-corp,yourname"
   has_line "check=roles state=ok configured=reviewer fallback=author unconfigured=none"
   has_line "result=OK setup=complete open=none"
-  check DNBG_OWNERS=acme DNBG_RETROSPECTIVES=true DNBG_VERSION_STAMP=true DNBG_AUTO_RUN_SPEC_REVIEWS=true
+  check DNBG_WORKFLOW_OWNERS=acme DNBG_WORKFLOW_RETROSPECTIVES=true DNBG_WORKFLOW_VERSION_STAMP=true DNBG_WORKFLOW_AUTO_RUN_SPEC_REVIEWS=true
   has_line "result=OK setup=complete open=none"
 }
 
 @test "owners is empty as an empty value, an unset one, or separators alone" {
   local arg
-  for arg in 'DNBG_OWNERS=' 'DNBG_OWNERS= , ,' 'DNBG_RETROSPECTIVES=true'; do
+  for arg in 'DNBG_WORKFLOW_OWNERS=' 'DNBG_WORKFLOW_OWNERS= , ,' 'DNBG_WORKFLOW_RETROSPECTIVES=true'; do
     check "$arg"
     has_line "check=owners state=empty"
   done
 }
 
 @test "an optional setting is on for the affirmative alone" {
-  check DNBG_RETROSPECTIVES=true DNBG_VERSION_STAMP=TRUE DNBG_AUTO_RUN_SPEC_REVIEWS=True DNBG_AUTO_START_PR_REVIEWER=true
+  check DNBG_WORKFLOW_RETROSPECTIVES=true DNBG_WORKFLOW_VERSION_STAMP=TRUE DNBG_WORKFLOW_AUTO_RUN_SPEC_REVIEWS=True DNBG_WORKFLOW_AUTO_START_PR_REVIEWER=true
   has_line "check=auto-start-pr-reviewer state=on"
   has_line "check=retrospectives state=on"
   has_line "check=version-stamp state=on"
   has_line "check=auto-run-spec-reviews state=on"
   local v
   for v in false yes ''; do
-    check DNBG_RETROSPECTIVES="$v" DNBG_VERSION_STAMP="$v" DNBG_AUTO_RUN_SPEC_REVIEWS="$v" DNBG_AUTO_START_PR_REVIEWER="$v"
+    check DNBG_WORKFLOW_RETROSPECTIVES="$v" DNBG_WORKFLOW_VERSION_STAMP="$v" DNBG_WORKFLOW_AUTO_RUN_SPEC_REVIEWS="$v" DNBG_WORKFLOW_AUTO_START_PR_REVIEWER="$v"
     has_line "check=auto-start-pr-reviewer state=off"
     has_line "check=retrospectives state=off"
     has_line "check=version-stamp state=off"
@@ -119,12 +118,12 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 }
 
 @test "a handoff size reports the value in force, the default for anything unparseable" {
-  check DNBG_MAIN_SESSION_HANDOFF_SIZE=100000 DNBG_DISPATCHED_HANDOFF_SIZE=0140000
+  check DNBG_WORKFLOW_MAIN_SESSION_HANDOFF_SIZE=100000 DNBG_WORKFLOW_DISPATCHED_HANDOFF_SIZE=0140000
   has_line "check=main-session-handoff-size value=100000"
   has_line "check=dispatched-handoff-size value=140000"
   local v
   for v in '' 200K 0 -1 1.5; do
-    check DNBG_MAIN_SESSION_HANDOFF_SIZE="$v" DNBG_DISPATCHED_HANDOFF_SIZE="$v"
+    check DNBG_WORKFLOW_MAIN_SESSION_HANDOFF_SIZE="$v" DNBG_WORKFLOW_DISPATCHED_HANDOFF_SIZE="$v"
     has_line "check=main-session-handoff-size value=200000"
     has_line "check=dispatched-handoff-size value=150000"
   done
@@ -132,7 +131,7 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 
 @test "a missing tool is named and opens the check" {
   rm "$BIN/python3" "$BIN/curl"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=tools state=missing missing=python3,curl"
   has_line "result=OK setup=incomplete open=tools,roles"
 }
@@ -140,21 +139,20 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 @test "without jq, roles and plugins are unknown rather than open" {
   rm "$BIN/jq"
   record_installs dnbg-workflow@dnbg
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=tools state=missing missing=jq"
   has_line "check=roles state=unknown configured=none fallback=none unconfigured=none"
   has_line "check=plugins state=unknown self=none installed=none"
-  has_line "check=summary-dir state=unknown"
   has_line "result=OK setup=incomplete open=tools"
 }
 
 @test "gh with no stored login opens gh-auth, and no gh leaves it unknown" {
   rm "$GH_LOGIN"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=gh-auth state=none"
   has_line "result=OK setup=incomplete open=gh-auth,roles"
   rm "$BIN/gh"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=gh-auth state=unknown"
   has_line "result=OK setup=incomplete open=tools,roles"
 }
@@ -166,36 +164,36 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
 [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] && exit 0
 exit 1
 STUB
-  GH_TOKEN=ghs_x GITHUB_TOKEN=ghs_y check DNBG_OWNERS=acme
+  GH_TOKEN=ghs_x GITHUB_TOKEN=ghs_y check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=gh-auth state=none"
 }
 
 @test "the client version is compared with the floor field by field" {
   export DNBG_REVIEWER_APP_ID=42
   claude_version "2.1.206 (Claude Code)"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=below version=2.1.206 floor=2.1.207"
   has_line "result=OK setup=incomplete open=claude-code"
   local v
   for v in 2.1.207 2.10.0 3.0.0; do
     claude_version "$v (Claude Code)"
-    check DNBG_OWNERS=acme
+    check DNBG_WORKFLOW_OWNERS=acme
     has_line "check=claude-code state=ok version=$v floor=2.1.207"
   done
   claude_version "1.9.999"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=below version=1.9.999 floor=2.1.207"
 }
 
 @test "the running client's own version wins over a claude on PATH" {
   export DNBG_REVIEWER_APP_ID=42
   claude_version "2.1.311 (Claude Code)"
-  AI_AGENT=claude-code_2-1-197_harness check DNBG_OWNERS=acme
+  AI_AGENT=claude-code_2-1-197_harness check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=below version=2.1.197 floor=2.1.207"
-  AI_AGENT=claude-code_2-10-0_agent check DNBG_OWNERS=acme
+  AI_AGENT=claude-code_2-10-0_agent check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=ok version=2.10.0 floor=2.1.207"
   # Another tool's agent name says nothing about the client.
-  AI_AGENT=cursor_1-2-3_agent check DNBG_OWNERS=acme
+  AI_AGENT=cursor_1-2-3_agent check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=ok version=2.1.311 floor=2.1.207"
 }
 
@@ -203,40 +201,40 @@ STUB
   export DNBG_REVIEWER_APP_ID=42
   record_installs dnbg-workflow@dnbg=here dnbg-comforts@dnbg
   claude_version "2.1.298 (Claude Code)"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=below version=2.1.298 floor=2.1.299"
   has_line "result=OK setup=incomplete open=claude-code"
   claude_version "2.1.299 (Claude Code)"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=ok version=2.1.299 floor=2.1.299"
   record_installs dnbg-workflow@dnbg=here
   claude_version "2.1.298 (Claude Code)"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=ok version=2.1.298 floor=2.1.207"
   # Installed only for another project: it never loads here.
   jq '.plugins["dnbg-comforts@dnbg"] = [{scope: "project", projectPath: "/elsewhere", installPath: "/x"}]' \
     "$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json" > "$BATS_TEST_TMPDIR/record"
   mv "$BATS_TEST_TMPDIR/record" "$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
-  CLAUDE_PROJECT_DIR=/here check DNBG_OWNERS=acme
+  CLAUDE_PROJECT_DIR=/here check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=ok version=2.1.298 floor=2.1.207"
-  CLAUDE_PROJECT_DIR=/elsewhere check DNBG_OWNERS=acme
+  CLAUDE_PROJECT_DIR=/elsewhere check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=below version=2.1.298 floor=2.1.299"
 }
 
 @test "a client version that cannot be read is unknown, and not open" {
   export DNBG_REVIEWER_APP_ID=42
   claude_version "Claude Code, some build"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=unknown version=unknown floor=2.1.207"
   has_line "result=OK setup=complete open=none"
   rm "$BIN/claude"
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=claude-code state=unknown version=unknown floor=2.1.207"
 }
 
 @test "a resolver refusal opens roles with its reason" {
   export DNBG_REVIEWER_APP_ID=42 DNBG_AUTHOR_APP_ID=42
-  check DNBG_OWNERS=acme
+  check DNBG_WORKFLOW_OWNERS=acme
   has_line "check=roles state=error configured=none fallback=none unconfigured=none reason=shared-identity"
   has_line "result=OK setup=incomplete open=roles"
 }
@@ -259,28 +257,29 @@ STUB
 }
 
 @test "the setup notice is off for the negative alone" {
-  check DNBG_SETUP_NOTICE=FALSE
+  check DNBG_WORKFLOW_SETUP_NOTICE=FALSE
   has_line "check=setup-notice state=off"
   local v
   for v in true no ''; do
-    check DNBG_SETUP_NOTICE="$v"
+    check DNBG_WORKFLOW_SETUP_NOTICE="$v"
     has_line "check=setup-notice state=on"
   done
 }
 
-@test "summary-dir is the summary directory in force, and absent without the plugin" {
-  record_installs dnbg-agent-summaries@dnbg
-  check
-  has_line "check=summary-dir state=ok value=~/.local/share/dnbg/agent-summaries"
-  check DNBG_SUMMARY_DIR=/srv/notes
-  has_line "check=summary-dir state=ok value=/srv/notes"
-  check DNBG_DATA_DIR='~/dnbg/'
-  has_line "check=summary-dir state=ok value=~/dnbg/agent-summaries"
-  check DNBG_SUMMARY_DIR=relative/path
-  has_line "check=summary-dir state=ok value=~/.local/share/dnbg/agent-summaries"
+@test "plugin-options reads each installed plugin's own copy, and is unknown for one it cannot run" {
+  jq -n --arg r "$BATS_TEST_DIRNAME/.." '{version: 2, plugins: {
+      "dnbg-agent-summaries@dnbg": [{scope: "user", installPath: ($r + "/dnbg-agent-summaries")}],
+      "dnbg-work-summary@dnbg": [{scope: "project", installPath: "/gone"},
+                                 {scope: "user", installPath: ($r + "/dnbg-work-summary")}],
+      "dnbg-comforts@dnbg": [{scope: "user", installPath: "/a-release-before-the-options-file"}]}}' \
+    > "$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
+  check DNBG_AGENT_SUMMARIES_SUMMARY_DIR=/srv/notes DNBG_WORKFLOW_OWNERS=acme
+  has_line 'check=plugin-options plugin=dnbg-agent-summaries state=ok values={"data_dir":"~/.local/share/dnbg-plugins","summary_dir":"/srv/notes"}'
+  has_line 'check=plugin-options plugin=dnbg-work-summary state=ok values={"owners":""}'
+  has_line "check=plugin-options plugin=dnbg-comforts state=unknown"
   record_installs dnbg-practices@dnbg
   check
-  has_line "check=summary-dir state=absent"
+  ! grep -q '^check=plugin-options' <<<"$output"
 }
 
 # The two files the auto-update setting is written to, each given as its JSON,
