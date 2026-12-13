@@ -1,9 +1,47 @@
-# Reviewer: reads beyond the diff
+# Reviewer: reading the diff
 
 Part of the `reviewer` skill. `SKILL.md`'s step 2, "Read the diff", sends you
-here when the diff alone cannot answer the review: a feature changed or removed,
-an absence to confirm, a patch for one file, more than a couple of questions of
-the tree, a changed set derived locally, or a tree that has to run.
+here for every PR, to "The diff itself", and to the rest when the diff alone
+cannot answer the review: a feature changed or removed, an absence to confirm,
+a patch for one file, more than a couple of questions of the tree, a changed
+set derived locally, or a tree that has to run.
+
+## The diff itself
+
+`gh pr diff <n> --repo <repo>` for the full unified diff;
+`gh pr view <n> --repo <repo> --json files,additions,deletions` for the
+file-level summary. For larger PRs, read the changed files directly — prefer
+fetching them over checking the branch out, since a remote read leaves nothing
+behind:
+
+```bash
+gh api "repos/<repo>/contents/<path>?ref=<head-sha>" -H "Accept: application/vnd.github.raw"
+```
+
+**Read PR content at the head SHA, never at a local branch name.** A stale
+`origin/<branch>` reads exactly like a current one, so you report a version of
+the code nobody is merging. In a checkout, `git show` and `git grep` take
+`<head-sha>` (from `gh pr view <n> --repo <repo> --json headRefOid`) the same
+way `?ref=` does above.
+
+**Read as little of each file as answers the question.** The `--json files`
+call above already returns `changeType` per entry — let it decide:
+
+- **`ADDED`** — the diff *is* the file, every line prefixed `+`. Fetching it
+  again duplicates what you have; fetch only if you skipped the full diff.
+- **`MODIFIED`** — read the hunks. Fetch whole only when they don't carry
+  enough to judge the change — an invariant, type, or caller you can't see.
+
+**Batch fetches by the question you're answering, not by directory
+adjacency** — that's how a +22/−1 change costs a 750-line read. And filter at
+the pipe: a whole-file fetch goes through `grep -n`, `sed -n` or `--jq`, not
+into context, when three lines of it are the answer.
+
+When the PR description references an issue or another PR, read it only if a
+specific question blocks your review — not for general background. Honor
+reference labels: links an issue marks skippable ("Related (optional — do not
+read unless blocked)") are skippable by construction. Depth 1 only; never
+chase links transitively.
 
 ## Sweep a changed feature before reading the diff
 

@@ -94,7 +94,7 @@ loss.** One rebuttal each per disagreement — if it still stands after the auth
 answer, it goes to the operator rather than to a third exchange.
 
 **Over a design finding, that is a question, not a halt**, in the design stage or
-after it. Ask the operator with `AskUserQuestion`, the author's design as one
+after it. Ask the operator with a picker, the author's design as one
 option and yours as the other, or without the tool per
 `<skill-dir>/../issue-workflow/references/delegated.md`. Ask it too when a round
 with a design finding open disposes nothing new. Post the answer on the issue at
@@ -152,10 +152,8 @@ minimize both its own comments and the author's, which
 
 ## Waiting for the author
 
-Spawn the wait as a **background** task with `timeout: 7200000`, and every
-re-arm of it the same way, so idle polling never enters the conversation.
-Without the timeout a headless session stops the watch after 10 minutes, and it
-returns no result line. Its `--since` follows the first-arm rule in
+Start the wait as a **watch**, and every re-arm of it the same way, so idle
+polling never enters the conversation. Its `--since` follows the first-arm rule in
 `watch-issue.sh`'s header: the `created_at` the post printed beside the login for your round's first comment.
 
 ```bash

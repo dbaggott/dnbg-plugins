@@ -147,7 +147,7 @@ body edit is reading the body, changing it, and writing it back with the body
 edit in `SKILL.md`'s "Write as the orchestrator", re-read just before each
 write. A sweep's edit of a child's body is the same.
 
-**An escalation** waits on the operator. With `AskUserQuestion`, ask with it:
+**An escalation** waits on the operator. When you can ask the operator, ask with a picker:
 the loop pauses until they answer, and the events that arrived meanwhile are
 handled after. Without it, post the question on the parent per
 `issue-workflow`'s `references/delegated.md`, with the comment command in
@@ -176,7 +176,7 @@ reads are larger than that or would otherwise sit through many later wakes:
   inline for one.
 - **The cross-child scan**: always in a subagent.
 
-Dispatch it with the Agent tool, in the background, as `general-purpose`, with
+Dispatch it in the background, as `general-purpose`, with
 no `model` and the step's prompt below. Fill the prompt's inputs: the parent,
 the PR, `<scripts>` as the absolute path of `<skill-dir>/../../scripts`, since
 the subagent loads no skill, and the lines the prompt closes on. The subagent
@@ -256,7 +256,7 @@ PR's URL, as `issue-workflow`'s "Maintaining issues" does, by who holds the
 sibling:
 
 - **No one** — edit its body yourself, as the orchestrator.
-- **Its author in this run** — `SendMessage` it the PR's URL and the items to
+- **Its author in this run** — resume it with the PR's URL and the items to
   mark shipped in its body.
 - **Anyone else** — comment them on it, as that section does for an issue
   someone else has claimed, with the comment command in `SKILL.md`'s
@@ -286,7 +286,7 @@ re-review. In a subagent:
 > Siblings and their items: `<from the author's final report>`
 > Your draft directory: `<path>`
 
-`SendMessage` each `notify=` item to that sibling's author, with the PR's URL.
+Resume that sibling's author with each `notify=` item and the PR's URL.
 A `notify=` sibling with no author in flight is held by your claim alone: edit
 its body yourself. Sweep each `failed` sibling inline.
 

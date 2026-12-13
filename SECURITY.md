@@ -39,44 +39,47 @@ Installing `dnbg-workflow` means **it runs shell on your machine without asking
 each time** — that is what a Claude Code hook is. These hooks fire automatically
 once the marketplace is trusted:
 
+Every hook runs through `hooks/adapters/claude.sh`, which reads Claude Code's
+payload, records that the hook ran (below), and runs the script or check:
+
 | Hook | Fires | What it does |
 | --- | --- | --- |
-| `inject-rules.sh` | session start | Prints `always-on-rules.md` to stdout, which Claude Code puts in the session's context. |
+| `inject-rules.sh` | session start | Prints `always-on-rules.md` and this harness's capability block to stdout, which Claude Code puts in the session's context. |
 | `role-fallback-notice.sh` | session start | Runs `as-role.sh --fallbacks`, which reads each role's local configuration (its `config.json` and whether its `DNBG_<ROLE>_*` variables are set) without using a credential, names any role that would post as your own account because it has no App, and warns when two roles share one App. |
 | `inject-rules-subagent.sh` | subagent start | The same text, into each subagent's context. |
-| `check-worktree.sh` | before every `Edit`/`Write`/`NotebookEdit` | Reads the target path and the repo's `origin`; **blocks** edits to tracked files in the main checkout of a covered repo. |
-| `check-issue-create.sh` | before every `Bash` | Reads the command string; **blocks** `gh issue create` against a covered repo unless the `issue-workflow` skill is loaded. |
-| `check-retrospectives.sh` | before every `Bash` | Reads the command string; **blocks** `write-retrospective.sh` while the `retrospectives` option is off. |
-| `check-picker-notify.sh` | before every `PushNotification`, before and after every `AskUserQuestion` | Keeps a marker file saying whether a notification was called; **blocks** a main session's picker that no `PushNotification` call precedes. |
+| `checks/check-worktree.sh` | before every `Edit`/`Write`/`NotebookEdit` | Reads the target path and the repo's `origin`; **blocks** edits to tracked files in the main checkout of a covered repo. |
+| `checks/record-call.sh` | before every `Bash` | Records that the hook saw the command, as an empty file (below); blocks nothing. |
+| `checks/check-issue-create.sh` | before every `Bash` | Reads the command string; **blocks** a bare `gh issue create` against a covered repo, since `issue-workflow` files issues through a script of its own. |
+| `checks/check-retrospectives.sh` | before every `Bash` | Reads the command string; **blocks** `write-retrospective.sh` while the `retrospectives` option is off. |
+| `checks/check-picker-notify.sh` | before every `PushNotification`, before and after every `AskUserQuestion` | Keeps a marker file saying whether a notification was called; **blocks** a main session's picker that no `PushNotification` call precedes. |
 
 The `PreToolUse` and `PostToolUse` hooks see the tool payload for **every** call of those
 types, including in repos this project has nothing to do with.
-`check-worktree.sh` takes a file path out of it; `check-issue-create.sh` and
-`check-retrospectives.sh` take the command string; `check-picker-notify.sh`
-takes only the event name, the tool name, `agent_id`, `session_id` and
-`prompt_id`. The payload it gets after a picker also carries your answers, which
-it does not read. None logs or forwards what it sees, and the only thing any of
-them stores is the marker file described below.
+The adapter takes the event name, the tool name, the command string, the file
+path, `cwd`, `agent_id`, `session_id` and `prompt_id` out of it, and hands each
+check what it needs. The payload it gets after a picker also carries your answers, which
+it does not read. None logs or forwards what it sees, and what they store is
+described below.
 
-**`check-issue-create.sh` also reads your session transcript**, which is the most sensitive thing any of these hooks touches and so
-the one most worth stating outright. It happens only *after* a command has already matched `gh issue
-create` against a covered repo: the hook takes `transcript_path` from the
-payload and greps that file for a single pattern, to find out whether the
-`issue-workflow` skill was loaded this session. When a subagent runs the command,
-the hook reads that subagent's own transcript instead, which it locates from
-the payload's `agent_id` (still a single `grep -qE` for the
-skill's name, and nothing else reads the file). What it learns is one yes/no. The transcript
-is not parsed further, and nothing from it is kept, written, or sent.
+**The hooks write only to dnbg's session-state directory**,
+`${XDG_STATE_HOME:-~/.local/state}/dnbg-plugins/claude/<session_id>/`:
 
-**`check-picker-notify.sh` writes a marker file**, one per main session, at
-`picker-notify/<session_id>` in the plugin's data directory
-(`CLAUDE_PLUGIN_DATA`). It holds one line, the `prompt_id` of the turn in which a
-`PushNotification` call was made or a picker was blocked, and is deleted when a
-picker is answered. Writing a marker also deletes any more than about three days
-old.
+- `hooks/<name>`, an empty file each hook touches when it runs;
+- `calls/<sha256 of a command>/run.<random>`, an empty file `record-call.sh`
+  writes for every `Bash` call. The command itself is not stored, only its hash.
+  `claim-issue.sh` and `as-role.sh`'s role writes read the command of the shell
+  they run in (with `ps`, or `/proc`), hash it, and rename one such file to
+  `claimed-<pid>-<start time>`, which tells them the hooks are live; they refuse
+  to run when none is there;
+- `picker-notify`, `check-picker-notify.sh`'s marker. It holds one line, the
+  `prompt_id` of the turn in which a `PushNotification` call was made or a
+  picker was blocked, and is deleted when a picker is answered.
+
+Recording a call also deletes session directories untouched for three days, and
+unclaimed `run.*` files over a day old.
 
 **The hooks make no network calls, hold no credentials, and write no files but
-that marker.**
+those.**
 Every binary they invoke is local text-processing, a basic file command or
 `git` — `jq`, `grep`, `sed`, `tr`, `awk` and `find` among them — and none of it reaches the network.
 Nothing in this project updates itself — what you installed is what runs until
@@ -130,9 +133,9 @@ treating them as one is the mistake this section exists to prevent:
 
 - **They fail open.** Without `jq` (all four) or `git` (`check-worktree.sh`) they
   cannot parse or resolve, and the action proceeds either way — by two different
-  routes. A missing `jq` kills the hook under `set -e`, and Claude Code classes a
-  hook exiting non-zero and non-2 as a non-blocking error. A missing `git` is an
-  explicit allow: `check-worktree.sh:32` exits **0**. `inject-rules.sh` warns at
+  routes. Without `jq` the adapter reads no fields and exits 1, which Claude
+  Code classes as a non-blocking error, as it does any exit but 0 and 2. A
+  missing `git` is an explicit allow: `check-worktree.sh` exits **0**. `inject-rules.sh` warns at
   session start for exactly this reason, but the gate is inert either way.
 - **They gate an agent, not an attacker.** They stop a well-behaved session
   from editing the wrong checkout. Anything that can run `Bash` can also run

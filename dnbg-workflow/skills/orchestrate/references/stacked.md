@@ -18,11 +18,11 @@ at dispatch`, **Answer** `On.`, and **Basis** `operator`, in session
 written as `applied`. On start, the parent's latest `Stacked mode` row says
 whether the mode is on.
 
-With `AskUserQuestion`, offer it once, at the first merge handoff you relay
+Unless in delegated mode, offer it once, at the first merge handoff you relay
 whose PR resolves a blocker of a `waiting` child: "Merge now, or stack
 `<child URL>` on this branch?". Record the answer the same way, with
-**Question** naming that PR and **Answer** `On.` or `Off.`. Without
-`AskUserQuestion`, a prompt that says nothing about it means the mode is off.
+**Question** naming that PR and **Answer** `On.` or `Off.`. In delegated
+mode, a prompt that says nothing about it means the mode is off.
 
 ## What it changes in the loop
 
@@ -61,12 +61,12 @@ is a merge still to come, which the authors' watches report.
 A stack forms on a PR already approved, whose handoff may carry a `gh pr
 merge` that GitHub refuses from then on. When a stacked author's PR
 announcement carries `GitHub stack <n>` and the base PR's handoff carried `gh
-pr merge`, `SendMessage` the base PR's author that a PR was stacked on its PR;
+pr merge`, resume the base PR's author, telling it a PR was stacked on its PR;
 it sends a fresh handoff (`git-workflow`'s `references/stacked-branch.md`, "A
 stacked PR whose base moved"), which replaces the earlier one. A base PR whose
 handoff already carried the stack's command needs no message.
 
-When a child's PR merges, `SendMessage` the author of each open PR based on
+When a child's PR merges, resume the author of each open PR based on
 its branch or above it in its stack: its base PR merged, so it takes
 `git-workflow`'s `references/stacked-branch.md`, "A stacked PR whose base moved",
 resetting to the head GitHub rebased, or rebasing itself where no stack was

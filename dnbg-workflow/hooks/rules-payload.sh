@@ -26,6 +26,14 @@ RULES="${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md"
 # the rules than to block the session start.
 [ -f "$RULES" ] && cat "$RULES"
 
+# --- capability block ----------------------------------------------------------
+#
+# The skills name capabilities ("ask the operator", "start a watch"); this
+# harness's block, and only its, says what each is here. It rides with the
+# rules file, so a broken install stays silent.
+CAPABILITIES="${CLAUDE_PLUGIN_ROOT:-}/capabilities/$HARNESS.md"
+[ -f "$RULES" ] && [ -f "$CAPABILITIES" ] && { echo; cat "$CAPABILITIES"; }
+
 # --- version stamp -----------------------------------------------------------
 #
 # The version the session is running, so the skills can stamp what they publish

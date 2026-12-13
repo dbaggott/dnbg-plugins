@@ -84,6 +84,14 @@ It finishes with one list of every setting, what it is now and how to change it,
 
 [`docs/configuration.md`](docs/configuration.md) lists every setting.
 
+## Harnesses
+
+| Harness | Supported | Install |
+| --- | --- | --- |
+| Claude Code | Yes | `claude plugin marketplace add dbaggott/dnbg-plugins && claude plugin install dnbg-all@dnbg` |
+
+Each harness's minimum version is in [`docs/requirements.md`](docs/requirements.md).
+
 ## What's in it
 
 | Skill | Plugin | Forge | For |
@@ -126,11 +134,12 @@ Hooks, all in `dnbg-workflow`:
 | `role-fallback-notice.sh` | names any role that will post as you |
 | `setup-nudge.sh` | tells you to update Claude Code when it is older than the plugins support, and otherwise that setup is not finished, until it is or you turn the notice off |
 | `check-worktree.sh` | blocks edits to tracked files in a configured repo’s main checkout |
-| `check-issue-create.sh` | blocks `gh issue create` in a configured repo until `issue-workflow` is loaded |
+| `record-call.sh` | records each shell call, so the scripts that claim an issue or write as a role can tell the hooks are live |
+| `check-issue-create.sh` | blocks a `gh issue create` in a configured repo that does not go through `issue-workflow` |
 | `check-retrospectives.sh` | blocks `write-retrospective.sh` while the `retrospectives` option is off |
 | `check-picker-notify.sh` | blocks a picker that no `PushNotification` call precedes, once per picker |
 
-These hooks make no network calls and hold no credentials. `check-picker-notify.sh` keeps one small marker file per session; the others write no files. They fail open: if a tool they need is missing, they stop protecting rather than stop you.
+These hooks make no network calls and hold no credentials. They write only small files to a per-session state directory: a record of each hook run and each shell call, and `check-picker-notify.sh`'s marker. They fail open: if a tool they need is missing, they stop protecting rather than stop you.
 
 ## Documentation
 

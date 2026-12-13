@@ -37,8 +37,7 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    open, wait on the parent, the closeout issue once one is filed, and the open
    children in one call, so a comment or body edit on the parent also reaches you. Read
    `references/issue-wait.md` before the first arm.
-   Spawn it in the background with `timeout: 7200000`, as
-   `issue-wait.md`'s wait is. Its `--since` follows the first-arm rule in
+   Start it as a watch, as `issue-wait.md`'s wait is. Its `--since` follows the first-arm rule in
    `watch-issue.sh`'s header: on the first arm, the `since` `issue-mode.md`'s
    assignment step fixed.
 
@@ -85,7 +84,7 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    verdicts there, then gives the merged-PR union by URL and **one line per
    `A#`, every one named**: met, with its evidence (a PR, a file at the merged
    commit, a recorded run), or a finding with the ID `<parent>-B<n>`, or
-   `<parent>-O<n>` for a note `SKILL.md`'s "Sort each note" makes Not this PR or
+   `<parent>-O<n>` for a note `references/sorting.md` makes Not this PR or
    Author's call, under that label. Every round carries every `A#` line,
    re-graded rather than carried over: this overrides `SKILL.md`'s rule that a
    re-verdict body states only what changed, since these lines are what closes

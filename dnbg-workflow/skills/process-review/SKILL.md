@@ -150,7 +150,9 @@ records and the sweep, in raw counts:
 - **The sweep**: the path of the `.md` report beside the twin step 1 read, its
   `range`, and the twin's `agents` rows quoted for `main` and for each agent
   type starting `dnbg-workflow:`, the plugin's own agents; and the sweep's
-  `UNKNOWN` reason if it gave one. With no twin to read, say so.
+  `UNKNOWN` reason if it gave one. With no twin to read, say so. Say too, in
+  one line, that the sweep counts Claude Code sessions only, so sessions on any
+  other harness are missing from it.
 - **No usage**: each file step 1 gathered without a usable `usage`, by file
   name, with its reason.
 
@@ -233,12 +235,12 @@ other draft.
 Show the operator each draft's exact text, after the report. File one only once
 the operator approves that exact text, and load `issue-workflow` before filing.
 An edited draft is new text, which needs approval again. Never file without
-that approval. Where `AskUserQuestion` is absent, as in a subagent, report the
+that approval. In delegated mode, as in a subagent, report the
 drafts and file nothing.
 
 As each draft is decided, append its line to the report's `## Filed` section:
 the pattern's one-line statement, then the issue or comment URL,
-`not filed: <the operator's reason>`, or, without `AskUserQuestion`,
+`not filed: <the operator's reason>`, or, in delegated mode,
 `not filed: no operator (delegated)`.
 
 When any draft was filed as a new issue in a covered repo, offer the spec

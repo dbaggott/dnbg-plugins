@@ -60,4 +60,4 @@ In order, it holds: on the results with a round behind them, a `── round ─
   "<skill-dir>/../../scripts/watch-arm.sh" <owner>/<repo> <num> --role=author --round-dir=<draft directory>
   ```
 
-  On `result=OK`, run the `── next ──` call it prints: the round since the PR went to review. Answer what in it is unanswered, per `references/review-received.md`; it repeats what you already handled. Then spawn the `── re-arm ──` line as printed, in the background with `timeout: 7200000`. At the merge stage, `references/merge-wait.md`'s "No re-arm line" adds `--merge-stage`. Traces make the loss diagnosable after the fact — see the trace note in `references/review-rounds.md`.
+  On `result=OK`, run the `── next ──` call it prints: the round since the PR went to review. Answer what in it is unanswered, per `references/review-received.md`; it repeats what you already handled. Then start the `── re-arm ──` line as printed, as a watch. At the merge stage, `references/merge-wait.md`'s "No re-arm line" adds `--merge-stage`. Traces make the loss diagnosable after the fact — see the trace note in `references/review-rounds.md`.

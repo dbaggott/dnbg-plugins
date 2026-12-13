@@ -23,10 +23,8 @@ by its task id.
 during that wait**, not when the first PR lands: the wait is the one stretch of
 the cycle with nothing else in it, and the issue already names the target repo.
 
-Spawn the wait as a **background** task with `timeout: 7200000`, and every
-re-arm of it the same way, so the idle polling never enters the conversation.
-Without the timeout a headless session stops the watch after 10 minutes, and it
-returns no result line. Its `--since` follows the first-arm rule in
+Start the wait as a **watch**, and every re-arm of it the same way, so the
+idle polling never enters the conversation. Its `--since` follows the first-arm rule in
 `watch-issue.sh`'s header, and is taken before the discovery pass leading to
 the arm, so a PR opened while you looked still wakes it. On the first pass it is
 the `since` `issue-mode.md`'s assignment step fixed, from the path that step

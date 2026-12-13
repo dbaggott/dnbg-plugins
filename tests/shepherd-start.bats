@@ -18,6 +18,8 @@ load clock
 # The printed line is run, which starts a watch; see tests/reap.bash.
 load reap
 
+load live-hooks
+
 setup() {
   contain_traces
   local v
@@ -27,6 +29,8 @@ setup() {
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
   export CLAUDE_CODE_SESSION_ID=aaaaaaaa-1111
+  # The hooks ran for the call, so the entry scripts' liveness check passes.
+  live_hooks_setup "$CLAUDE_CODE_SESSION_ID"
   SCRIPTS=$(cd "$(dirname "$START")" && pwd)
   setup_clock
   STUB="$BATS_TEST_TMPDIR/bin"; mkdir -p "$STUB"

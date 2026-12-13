@@ -18,9 +18,9 @@ Each turn it ends reaches you as a report. Whatever the flow, these are handled
 the same way:
 
 - **A `Delegated question:` it posted, or a failure to start**, such as no
-  `reviewer-setup`: give it to the operator, and send the answer back with
-  `SendMessage`.
-- **It died on an error**: continue it with `SendMessage`, or dispatch a
+  `reviewer-setup`: give it to the operator, and send the answer back by
+  resuming it.
+- **It died on an error**: resume it, or dispatch a
   replacement when it can't be reached. A replacement picks up from GitHub.
 - **Its close-out**: collect it for your own close-out's report, per
   `<skill-dir>/../process-review/references/retrospective.md`'s "Asking
@@ -61,7 +61,7 @@ returned, use its result. Otherwise:
 ## When the round is ready for it
 
 Once you have pushed and posted your replies, or posted anything else it has to
-answer, such as a deferred run's record, tell it with `SendMessage`, giving the
+answer, such as a deferred run's record, resume it, giving the
 head SHA and nothing else: `Round ready at <sha>.` What you have to say about a
 finding goes in its thread.
 
@@ -101,7 +101,7 @@ re-arm from the printed `── re-arm ──` line unless it says not to:
    and carry on with the fix.
 4. **The PR is waiting on it**, with no review posted yet or your last push or
    reply unanswered:
-   - **The first `IDLE` like this**: continue it with `SendMessage`: "If no
+   - **The first `IDLE` like this**: resume it: "If no
      watch of yours is running on <PR URL>, re-arm from `watch-arm.sh`, or
      review the PR if that answers `result=NONE`. If you are waiting on someone,
      say on whom."

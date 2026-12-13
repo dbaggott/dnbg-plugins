@@ -9,7 +9,7 @@
 # by git itself. A mock would test the test.
 
 # Required before `run` accepts an expected-status flag; the fail-open tests at
-# the bottom of this file use `run -127`. CI pins bats 1.13.0, well past this.
+# the bottom of this file use `run -1`. CI pins bats 1.13.0, well past this.
 bats_require_minimum_version 1.5.0
 
 HOOKS="${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks"
@@ -27,10 +27,7 @@ setup() {
   git -C "$REPO" add tracked.txt
   git -C "$REPO" commit -qm init
   set_origin 'git@github.com:acme-corp/repo.git'
-  # A transcript that exists but has not loaded the skill — the state a real
-  # session is in before `issue-workflow` is invoked. The hook fails *open* with
-  # no transcript at all (see the test for that), so passing one is what puts
-  # the block path under test.
+  # A transcript the issue-create check must never read.
   TRANSCRIPT="$TMP/transcript.jsonl"
   printf '{"role":"user","content":"hi"}\n' > "$TRANSCRIPT"
 }
@@ -62,7 +59,7 @@ run_hook() {  # <hook-script> <payload>
   local DNBG_WORKFLOW_WORKTREE_PATH="${WORKTREE_PATH-}"
   export DNBG_WORKFLOW_OWNERS DNBG_WORKFLOW_WORKTREE_PATH
   printf '%s' "$2" > "$TMP/payload.json"
-  run "$HOOKS/$1" < "$TMP/payload.json"
+  run "$HOOKS/adapters/claude.sh" check "${1%.sh}" < "$TMP/payload.json"
 }
 
 run_worktree_hook() {  # <payload>
@@ -237,58 +234,24 @@ run_issue_hook() {  # <payload>
   [[ "$output" == *"BLOCKED by dnbg-workflow:check-issue-create"* ]]
 }
 
-@test "allows once the issue-workflow skill appears in the transcript" {
-  printf '{"skill":"dnbg-workflow:issue-workflow"}\n' > "$TMP/t.jsonl"
-  run_issue_hook "$(bash_payload 'gh issue create --title x' "$TMP/t.jsonl")"
+@test "allows the filing script's command line, which runs no bare gh issue create" {
+  run_issue_hook "$(bash_payload '"/p/skills/issue-workflow/../../scripts/file-issue.sh" author acme-corp/repo --title x --body-file /tmp/b')"
   [ "$status" -eq 0 ]
 }
 
-@test "allows when there is no transcript to check — a deliberate fail-open" {
-  # With no transcript the hook cannot know whether the skill loaded, and it
-  # chooses to allow rather than block on an unanswerable question. Asserted so
-  # the choice is visible: silently flipping it would make the gate fire in
-  # contexts that have no transcript at all.
-  run_issue_hook "$(bash_payload 'gh issue create --title x' '')"
-  [ "$status" -eq 0 ]
-}
-
-@test "the block message alone does not satisfy the transcript check" {
-  # The hook's own message names the skill in prose. If the check matched the
-  # bare name, a retry after a block would be allowed through.
-  printf 'Load the issue-workflow skill (Skill tool, name dnbg-workflow:issue-workflow)\n' > "$TMP/t.jsonl"
-  run_issue_hook "$(bash_payload 'gh issue create --title x' "$TMP/t.jsonl")"
+@test "the block message names issue-workflow and never the filing script" {
+  run_issue_hook "$(bash_payload 'gh issue create --title x')"
   [ "$status" -eq 2 ]
+  [[ "$output" == *"issue-workflow"* ]]
+  [[ "$output" != *"file-issue"* ]]
 }
 
-# A subagent's call carries `agent_id` and its parent's `transcript_path`; the
-# subagent's own transcript sits at <parent without .jsonl>/subagents/agent-<id>.jsonl.
-
-subagent_payload() {  # <command> <agent-id>
-  bash_payload "$1" | jq -c --arg a "$2" '. + {agent_id:$a, agent_type:"general-purpose"}'
-}
-
-subagent_transcript() {  # <agent-id>
-  mkdir -p "${TRANSCRIPT%.jsonl}/subagents"
-  printf '%s\n' "${TRANSCRIPT%.jsonl}/subagents/agent-$1.jsonl"
-}
-
-@test "a subagent that loaded the skill in its own transcript is allowed" {
-  printf '{"skill":"dnbg-workflow:issue-workflow"}\n' > "$(subagent_transcript a1)"
-  run_issue_hook "$(subagent_payload 'gh issue create --title x' a1)"
-  [ "$status" -eq 0 ]
-}
-
-@test "a subagent is blocked when only its parent loaded the skill" {
+@test "reads no transcript: a session that loaded the skill is still blocked on a bare create" {
   printf '{"skill":"dnbg-workflow:issue-workflow"}\n' > "$TRANSCRIPT"
-  printf '{"role":"user","content":"hi"}\n' > "$(subagent_transcript a1)"
-  run_issue_hook "$(subagent_payload 'gh issue create --title x' a1)"
+  run_issue_hook "$(bash_payload 'gh issue create --title x' | jq -c '. + {agent_id:"a1"}')"
   [ "$status" -eq 2 ]
-  [[ "$output" == *"BLOCKED by dnbg-workflow:check-issue-create"* ]]
-}
-
-@test "a subagent with no transcript file of its own is allowed — the same fail-open" {
-  run_issue_hook "$(subagent_payload 'gh issue create --title x' a1)"
-  [ "$status" -eq 0 ]
+  run grep -n 'transcript' "$HOOKS/checks/check-issue-create.sh"
+  [ "$status" -eq 1 ]
 }
 
 @test "honours a quoted --repo argument" {
@@ -532,8 +495,8 @@ picker_payload() {  # <event> <tool>
 }
 
 picker_hook() {  # <event> <tool>
-  local CLAUDE_PLUGIN_DATA="${PLUGIN_DATA-$TMP/data}"
-  export CLAUDE_PLUGIN_DATA
+  local XDG_STATE_HOME="${STATE-$TMP/state}"
+  export XDG_STATE_HOME
   run_hook check-picker-notify.sh "$(picker_payload "$1" "$2")"
 }
 
@@ -638,43 +601,39 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
 }
 
 @test "picker: allows when the marker cannot be written" {
-  # A file where the data directory should be fails for root too.
+  # A file where the state directory should be fails for root too.
   echo > "$TMP/not-a-dir"
-  PLUGIN_DATA="$TMP/not-a-dir" picker_hook PreToolUse PushNotification
+  STATE="$TMP/not-a-dir" picker_hook PreToolUse PushNotification
   [ "$status" -eq 0 ]
-  PLUGIN_DATA="$TMP/not-a-dir" ask
+  STATE="$TMP/not-a-dir" ask
   [ "$status" -eq 0 ]
 }
 
-@test "picker: allows with no session_id or no plugin data directory" {
+@test "picker: allows with no session_id" {
   SESSION='' ask
   allowed
-  PLUGIN_DATA='' ask
-  allowed
 }
 
-@test "picker: writing a marker sweeps stale ones" {
-  SESSION=old notify
-  SESSION=recent notify
-  touch -t 202001010000 "$TMP/data/picker-notify/old"
+@test "picker: the marker lives in the session-state directory" {
   notify
-  [ "$(ls "$TMP/data/picker-notify")" = "$(printf 'recent\ns1')" ]
+  [ -f "$TMP/state/dnbg-plugins/claude/s1/picker-notify" ]
+  [ "$(cat "$TMP/state/dnbg-plugins/claude/s1/picker-notify")" = p1 ]
 }
 
 @test "check-picker-notify ignores other tools" {
   picker_hook PreToolUse Bash
   allowed
-  [ ! -e "$TMP/data" ]
+  [ ! -e "$TMP/state/dnbg-plugins/claude/s1/picker-notify" ]
 }
 
 # --- missing dependencies: the gates must fail open --------------------------
 #
 # Exit 2 is the *only* status that blocks; Claude Code classes any other
 # non-zero as a non-blocking error and lets the tool call through. So what these
-# assert is "not 2", not "0": the hook aborting under `set -e` with 127 — bash's
-# command-not-found status, reached the moment the first `jq` runs — is a
-# fail-open, and is the designed behavior. `run -127` states that expected
-# status so bats does not warn about it on every run.
+# assert is "not 2", not "0": the adapter finding no fields to read, because
+# its `jq` could not run, and exiting 1 — a hook error Claude Code does not
+# block on — is a fail-open, and is the designed behavior. `run -1` states that
+# expected status.
 #
 # Making the gates fail closed instead is not an option, and these tests are
 # what stop someone "fixing" it that way. A gate learns which repo an edit
@@ -701,8 +660,8 @@ path_without_jq() {
 # an env var `env` hands over intact — rather than interpolated into a command.
 run_hook_without_jq() {  # <hook-script> <payload>
   path_without_jq
-  run -127 env -i PATH="$STUB" HOME="$TMP" DNBG_WORKFLOW_OWNERS=acme-corp \
-    HOOK="$HOOKS/$1" PAYLOAD="$2" bash -c 'printf "%s" "$PAYLOAD" | "$HOOK"'
+  run -1 env -i PATH="$STUB" HOME="$TMP" DNBG_WORKFLOW_OWNERS=acme-corp \
+    HOOK="$HOOKS/adapters/claude.sh" NAME="${1%.sh}" PAYLOAD="$2" bash -c 'printf "%s" "$PAYLOAD" | "$HOOK" check "$NAME"'
 }
 
 @test "with jq missing, an edit in a covered repo is not blocked" {
@@ -731,4 +690,70 @@ run_hook_without_jq() {  # <hook-script> <payload>
 @test "with jq missing, a picker is not blocked" {
   run_hook_without_jq check-picker-notify.sh "$(picker_payload PreToolUse AskUserQuestion)"
   [ "$status" -ne 2 ]
+}
+
+# --- the harness-neutral cores and Claude's adapter --------------------------
+#
+# A core reads DNBG_HOOK_* and exits 0 to allow or DNBG_DENY with the reason on
+# stdout; the adapter is what turns that into Claude's exit 2 and stderr.
+
+core() {  # <check> <capability> [command]
+  local DNBG_WORKFLOW_OWNERS=acme-corp
+  export DNBG_WORKFLOW_OWNERS
+  run env DNBG_HOOK_EVENT=pre-tool DNBG_HOOK_CAPABILITY="$2" DNBG_HOOK_COMMAND="${3-}" \
+    DNBG_HOOK_FILE="$REPO/tracked.txt" DNBG_HOOK_CWD="$REPO" DNBG_HOOK_SESSION=s1 \
+    DNBG_HOOK_DISPATCHED=0 "$HOOKS/checks/$1.sh"
+}
+
+@test "a core denies with exit 10 and the reason on stdout, and allows with 0 and nothing" {
+  core check-worktree file-edit
+  [ "$status" -eq 10 ] && [[ "$output" == "BLOCKED by dnbg-workflow:check-worktree"* ]]
+  core check-issue-create shell 'gh issue create --title x'
+  [ "$status" -eq 10 ] && [[ "$output" == "BLOCKED by dnbg-workflow:check-issue-create"* ]]
+  core check-retrospectives shell '"/p/write-retrospective.sh" --begin'
+  [ "$status" -eq 10 ] && [[ "$output" == "BLOCKED by dnbg-workflow:check-retrospectives"* ]]
+  core check-issue-create shell 'ls'
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  core check-worktree shell
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "the adapter blocks a denial with exit 2 and the reason on stderr only" {
+  printf '%s' "$(bash_payload 'gh issue create --title x')" > "$TMP/payload.json"
+  DNBG_WORKFLOW_OWNERS=acme-corp "$HOOKS/adapters/claude.sh" check check-issue-create \
+    < "$TMP/payload.json" > "$TMP/out" 2> "$TMP/err" && status=0 || status=$?
+  [ "$status" -eq 2 ]
+  [ ! -s "$TMP/out" ]
+  grep -q 'BLOCKED by dnbg-workflow:check-issue-create' "$TMP/err"
+}
+
+@test "the adapter does not block when a core fails" {
+  mkdir -p "$TMP/hooks/checks" "$TMP/hooks/adapters"
+  cp "$HOOKS/adapters/claude.sh" "$TMP/hooks/adapters/"
+  ln -s "$HOOKS/../scripts" "$TMP/scripts"
+  printf '#!/usr/bin/env bash\necho broken; exit 3\n' > "$TMP/hooks/checks/broken.sh"
+  chmod +x "$TMP/hooks/checks/broken.sh"
+  run "$TMP/hooks/adapters/claude.sh" check broken <<<'{"tool_name":"Bash"}'
+  [ "$status" -eq 1 ]
+}
+
+@test "the shell hook records one unclaimed run of the command it was shown" {
+  export XDG_STATE_HOME="$TMP/state"
+  run_hook record-call.sh "$(bash_payload $'echo "it\'s"\nls' | jq -c '. + {hook_event_name:"PreToolUse", session_id:"s1"}')"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ "$(find "$TMP/state/dnbg-plugins/claude/s1/calls" -name 'run.*' | wc -l | tr -d ' ')" -eq 1 ]
+  [ -e "$TMP/state/dnbg-plugins/claude/s1/hooks/record-call" ]
+}
+
+@test "the committed hooks.json is the one generated from the hook list" {
+  run "$BATS_TEST_DIRNAME/../scripts/dev/gen-hooks.sh" --check
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "hooks.json runs every hook through Claude's adapter" {
+  run jq -r '.hooks[][].hooks[].command' "$HOOKS/hooks.json"
+  [ "$status" -eq 0 ]
+  while IFS= read -r c; do
+    [[ "$c" == '"${CLAUDE_PLUGIN_ROOT}"/hooks/adapters/claude.sh '* ]]
+  done <<<"$output"
 }

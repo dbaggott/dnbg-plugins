@@ -1,28 +1,18 @@
 #!/usr/bin/env bash
-# PreToolUse hook: block Edit/Write/NotebookEdit on tracked files in the main
-# checkout of a covered repo, forcing the worktree + draft PR flow from the
-# git-workflow skill.
+# Check before a file edit: deny one on a tracked file in the main checkout of
+# a covered repo, forcing the worktree + draft PR flow from the git-workflow
+# skill.
 #
-# Exit 0 = allow. Exit 2 = block; stderr is shown to the agent.
+# Input and exits are the hook adapters' (adapters/claude.sh): exit 0 allows,
+# DNBG_DENY denies with the reason on stdout.
 
 set -e
-# shellcheck source=./lib.sh
-. "$(dirname "$0")/lib.sh"
+# shellcheck source=../lib.sh
+. "$(dirname "$0")/../lib.sh"
 
-INPUT=$(cat)
-TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')
+[ "${DNBG_HOOK_CAPABILITY:-}" = file-edit ] || exit 0
 
-# Only intercept file-modifying tools. This set must stay in step with the
-# matcher in hooks.json and with the tools named in always-on-rules.md — a tool
-# missing from any of the three is editable in the main checkout without the
-# gate firing.
-case "$TOOL" in
-  Edit|Write|NotebookEdit) ;;
-  *) exit 0 ;;
-esac
-
-# NotebookEdit names its target `notebook_path`, not `file_path`.
-FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty')
+FILE_PATH=${DNBG_HOOK_FILE:-}
 [ -z "$FILE_PATH" ] && exit 0
 
 DIR=$(dirname "$FILE_PATH")
@@ -62,8 +52,8 @@ REL_PATH=$(git -C "$REPO_ROOT" \
 # never exist. A block message is only worth printing if it is runnable.
 WORKTREE_PATH=$(option worktree_path)
 
-cat >&2 <<EOF
-BLOCKED by dnbg-workflow:check-worktree — Edit/Write on a tracked file in the
+cat <<EOF
+BLOCKED by dnbg-workflow:check-worktree — a file edit on a tracked file in the
 main checkout of a covered repo.
 
   Repo: $REPO_ROOT
@@ -79,4 +69,4 @@ Then retry the edit against:
 
   $REPO_ROOT/$WORKTREE_PATH/<branch-name>/$REL_PATH
 EOF
-exit 2
+exit "$DNBG_DENY"

@@ -32,6 +32,10 @@ clone of the target repo** — everything else runs from any directory via
 Working with no clone? Read remotely, or clone deliberately and remove it at the
 end like any other checkout you created.
 
+A build, type-checker or test run in it sends its output to a log file in your
+draft directory, and you read only the result from it, such as the last lines
+or the failures: whatever a command prints enters your context.
+
 ## Clean up what you synced, at `CLOSED`
 
 Reviewing can leave a checkout behind

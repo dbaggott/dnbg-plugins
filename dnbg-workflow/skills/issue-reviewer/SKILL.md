@@ -32,7 +32,7 @@ must mean the body" is wrong: a spec review of an issue already under
 implementation is a coherent ask, and a resolution review is designed to be armed
 before any work exists.
 
-**On any doubt, ask** with `AskUserQuestion`, offering both readings. A bare
+**On any doubt, ask** with a picker, offering both readings. A bare
 "review <issue URL>" is the common doubtful case, not the only one. Without the
 tool, ask on the issue per `<skill-dir>/../issue-workflow/references/delegated.md`.
 

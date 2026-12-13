@@ -1,5 +1,13 @@
 # Requirements
 
+## Harness floors
+
+| Harness | Minimum version |
+| --- | --- |
+| Claude Code | v2.1.207 |
+
+## Claude Code
+
 **Claude Code v2.1.207 or newer.** Each plugin states its floor in its
 manifest's `engines`, which Claude Code enforces from v2.1.323. An older client
 ignores that field and installs anyway, so `dnbg-workflow` reads the running
@@ -16,7 +24,9 @@ fails, says so in a toast, and the compaction goes ahead.
 that reads the experimental `cacheTtl` agent option, verified on v2.1.300. An
 older client runs them on the 5-minute cache, without any error.
 
-**Command-line tools.** Not all of them are needed for all of it — the first two
+## Command-line tools
+
+Not all of them are needed for all of it — the first two
 are what the enforcement hooks run on, and the last three only matter if you set
 up an App for any agent role:
 
@@ -40,8 +50,13 @@ checks at session start and says so once, in output both you and Claude can see.
 those fail loudly at the point of use rather than needing a session-start
 warning.
 
-**Platform: macOS and Linux.** Both are exercised. The hooks are `#!/usr/bin/env
-bash` scripts invoking only `awk`, `cat`, `dirname`, `git`, `grep`, `head`,
-`jq`, `printf`, `sed` and `tr` — all local text or path processing. They are
+## Platform
+
+**macOS and Linux.** Both are exercised. The hooks are `#!/usr/bin/env
+bash` scripts invoking only `awk`, `cat`, `cut`, `dirname`, `find`, `git`,
+`grep`, `head`, `jq`, `mkdir`, `mktemp`, `printf`, `sed`, `sha256sum` or
+`shasum`, `touch` and `tr` — all local text or path processing.
+`claim-issue.sh` and `as-role.sh` also read the calling shell's command line
+with `ps`, to check that the hooks ran for it. They are
 expected to work under Git Bash on Windows, but that has never been tested and
 is not claimed.

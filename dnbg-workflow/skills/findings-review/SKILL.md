@@ -81,11 +81,11 @@ Each entry or group gets one proposal:
 Present clear entries first, then unclear ones. For each, give the entry's path,
 its `source`, a line on what it says, what the re-check found, and the proposal,
 with any drafted issue in full. Then ask the operator for a decision on each, with
-`AskUserQuestion` offering **file**, **drop** and **keep**, the proposed one first.
+a picker offering **file**, **drop** and **keep**, the proposed one first.
 Choosing **file** approves the drafted text; an edited draft is new text, which
 needs approval again.
 
-Without `AskUserQuestion`, as in a subagent, end with the report as it stands
+In delegated mode, as in a subagent, end with the report as it stands
 and record nothing: a disposition is the operator's decision, and a dispatcher's
 message does not give it.
 

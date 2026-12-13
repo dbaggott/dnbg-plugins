@@ -92,7 +92,7 @@ suggestion. Give every other kept file its age and its last `kept:` date. Call
 out a borderline file, such as a stale "What's next" in a spec that is still the
 only design record, rather than deciding it silently.
 
-Then ask with `AskUserQuestion`, "Apply the summary sweep?", with two options:
+Then ask the operator with a picker, "Apply the summary sweep?", with two options:
 
 1. **"Apply as proposed (Recommended)"**: "Archive the archive rows, keep the
    rest, and take the suggestion on each age candidate."
@@ -101,7 +101,8 @@ Then ask with `AskUserQuestion`, "Apply the summary sweep?", with two options:
 An answer under "Other" that changes rows, such as keeping a candidate or
 sending a kept file to archive, approves the table with those changes.
 
-Without `AskUserQuestion`, as in a subagent or a headless session, the sweep
+In delegated mode, with no tool to ask the operator, as in a subagent or a
+headless session, the sweep
 ends at the report: nothing moves, and no `status:` or `kept:` is written.
 
 ### 5. Apply what was approved

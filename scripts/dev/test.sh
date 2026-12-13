@@ -29,7 +29,12 @@ tmp=${TMPDIR:-/tmp}
 tap=$(mktemp "${tmp%/}/bats-tap.XXXXXX") || exit 1
 report=$(mktemp -d "${tmp%/}/bats-report.XXXXXX") || exit 1
 started=$(date +%s)
-npx --yes bats@1.13.0 --report-formatter junit --output "$report" \
+# The calling agent's session leaves the suite as CI runs it, with no session:
+# a test that wants one sets its own, and dnbg's entry scripts would otherwise
+# check the calling session's hooks (lib-harness.sh).
+env -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID -u CODEX_THREAD_ID -u CODEX_SESSION_ID \
+  -u ANTIGRAVITY_CONVERSATION_ID -u OPENCODE_SESSION_ID \
+  npx --yes bats@1.13.0 --report-formatter junit --output "$report" \
   ${jobs[@]+"${jobs[@]}"} "$@" >"$tap" 2>&1
 status=$?
 wall=$(( $(date +%s) - started ))

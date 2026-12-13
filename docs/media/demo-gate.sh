@@ -14,7 +14,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOOK="$HERE/../../dnbg-workflow/hooks/check-worktree.sh"
+HOOK="$HERE/../../dnbg-workflow/hooks/adapters/claude.sh"
 BRANCH="fix-stale-token"
 
 # An absolute path rather than a temp dir, because it is on screen: the block
@@ -71,7 +71,7 @@ beat 1.0
 printf '\n'
 
 # Real hook, real payload, real exit code.
-payload "$REPO/dnbg-workflow/hooks/lib.sh" | bash "$HOOK" || true
+payload "$REPO/dnbg-workflow/hooks/lib.sh" | bash "$HOOK" check check-worktree || true
 beat 4.0
 
 printf '\n'
@@ -84,7 +84,7 @@ beat 2.5
 printf '\n'
 dim "  ● Edit  .worktrees/$BRANCH/dnbg-workflow/hooks/lib.sh"
 beat 1.0
-payload "$REPO/.worktrees/$BRANCH/dnbg-workflow/hooks/lib.sh" | bash "$HOOK"
+payload "$REPO/.worktrees/$BRANCH/dnbg-workflow/hooks/lib.sh" | bash "$HOOK" check check-worktree
 printf '\033[32m  ✓ allowed\033[0m\n'
 beat 4.0
 

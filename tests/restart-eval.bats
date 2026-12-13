@@ -173,14 +173,15 @@ decided_parent() {  # <r2: new|old> <row-state|"">
   for p in $top $pids; do run ! kill -0 "$p"; done
 }
 
-@test "claim_of asks claim-issue.sh as the given session" {
+@test "claim_of reads the claim with no session id and compares its id to the given session's" {
   SCRIPTS="$BATS_TEST_TMPDIR/scripts"; mkdir -p "$SCRIPTS"
-  # shellcheck disable=SC2016  # literal backticks and a script's own variables
-  printf '#!/bin/sh\necho "result=$([ "$CLAUDE_CODE_SESSION_ID" = abc ] && echo OWN || echo FOREIGN) claim=x at=y"\n' \
+  # shellcheck disable=SC2016  # the script's own variables
+  printf '#!/bin/sh\n[ -z "${CLAUDE_CODE_SESSION_ID:-}" ] || { echo "result=ERROR reason=hooks-not-live"; exit 0; }\necho "result=FOREIGN claim=abcd1234 at=y handed_over=0 assignees=a labels=none"\n' \
     > "$SCRIPTS/claim-issue.sh"
   chmod +x "$SCRIPTS/claim-issue.sh"
-  [ "$(claim_of "$U/2" abc)" = OWN ]
-  [ "$(claim_of "$U/2" def)" = FOREIGN ]
+  export CLAUDE_CODE_SESSION_ID=caller
+  [ "$(claim_of "$U/2" abcd1234-5678)" = OWN ]
+  [ "$(claim_of "$U/2" abcd9999-5678)" = FOREIGN ]
 }
 
 @test "await_kill_point waits on body edits, re-arms from just before each result's now, and returns once kill_due holds" {

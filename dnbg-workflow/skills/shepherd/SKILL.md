@@ -57,15 +57,14 @@ names one.
   as for any pickup, through its "Claim it", then run this again.
 - **`result=ERROR`**: `not-a-checkout` and `wrong-repo` are where you ran it.
   `draft` means the PR is not out for review: ask the operator whether to send
-  it (without `AskUserQuestion`:
+  it (in delegated mode:
   `<skill-dir>/../issue-workflow/references/delegated.md`), mark it with
   `"<skill-dir>/../../scripts/mark-ready.sh" <owner>/<repo> <n> --round-dir=<draft directory>`
   if so, and run this again. For any other, fix what `reason=` and stderr name
   and run it again.
 
-**Spawn the `── arm ──` line as printed** as a **background** task (Bash
-`run_in_background: true`, `timeout: 7200000`), and each `── re-arm ──` line a
-watch prints the same way. Never compose one by hand. Read
+**Start the `── arm ──` line as printed** as a **watch**, and each
+`── re-arm ──` line a watch prints the same way. Never compose one by hand. Read
 `references/watch-results.md` on the watch's first return. Since it reports
 everything posted since review began, check whether a thread is already answered
 before you answer it.
@@ -75,7 +74,7 @@ before you answer it.
 
 - **With "and start its reviewer"**, first look for a reviewer of that PR still
   running in your session, where the harness lists agents, and stop it: one
-  that outlived `/clear` would post beside yours. Then follow
+  that outlived the handoff would post beside yours. Then follow
   `references/review-rounds.md` step 3 with `--starts=agent`, whose
   `references/spawned-reviewer.md` you then follow as the author does.
 - **Without it, or when you were dispatched**, start none: the operator has the

@@ -197,13 +197,13 @@ dispatch's `--promote` flag then has the author promote it into the body as its 
 The author's stop at the check always escalates. Ask with the author's two
 options, proceed or changes needed, and the URL it announced. Each outcome is a
 `decided` row in the check's shape above: feedback goes to the author by
-`SendMessage`, and it reworks, pushes, and stops again; on proceed it stops its
+resuming it, and it reworks, pushes, and stops again; on proceed it stops its
 server, runs its self-review, and sends to review. This is not the knob under
 `SKILL.md`'s "Dispatch the author, then the reviewer" where the operator
 reviews the PR in the bot's place: the check comes before the self-review, and
 the bot still reviews afterward.
 
-Without `AskUserQuestion`, your `proposed` row for the check carries no port,
+In delegated mode, your `proposed` row for the check carries no port,
 since the run's end takes the author's server with it: it names the branch,
 the worktree path, and the recipe, for the operator to run themselves.
 

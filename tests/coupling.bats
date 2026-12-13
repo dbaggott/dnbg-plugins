@@ -1,143 +1,29 @@
 #!/usr/bin/env bats
 #
-# The tool list that check-worktree.sh gates lives in three places, and its own
-# comment says a tool missing from any of them is editable in the main checkout
-# without the gate firing. That is a silent, security-relevant failure with no
-# other check on it — this is the check.
+# Agreements between files that nothing else checks.
 
 ROOT="${BATS_TEST_DIRNAME}/.."
 
-# The heading of the always-on rule that states the gate. The tool enumeration is
-# read from this section alone, so a slash-run anywhere else in the file — a
-# future rule mentioning GitHub/GitLab, say — can never be read as a tool list.
+# The heading of the always-on rule that states the worktree gate.
 GATE_SECTION='All file changes in a covered repo go through a PR'
 
-# The three extractors. Each takes its file as an argument rather than reading a
-# fixed path, so the same code that checks the real files is what the induced
-# failures below run against — a check that can only be pointed at the passing
-# case is a check nobody has seen fail.
-
-# check-worktree.sh's `case` — the set the script itself acts on.
-case_tools() {  # <check-worktree.sh>
-  sed -n 's/^  \(\([A-Za-z]*|\)*[A-Za-z]*\)) ;;$/\1/p' "$1" | tr '|' '\n' | sort -u
+# The tools check-worktree gates have one source, Claude's `harness_tool
+# file-edit`: the generated hooks.json matcher is built from it, and the adapter
+# maps each of those tools to the file-edit capability the check acts on. The
+# rule names that capability, so no tool list can drift between the three.
+@test "check-worktree fires on exactly Claude's file-edit tools" {
+  want=$(DNBG_HARNESS=claude bash -c ". '$ROOT/dnbg-workflow/scripts/lib-harness.sh'; harness_tool file-edit")
+  got=$(jq -r '.hooks.PreToolUse[] | select(.hooks[].command | test("check-worktree")) | .matcher' \
+    "$ROOT/dnbg-workflow/hooks/hooks.json")
+  [ -n "$want" ] && [ "$got" = "$want" ]
 }
 
-# hooks.json — the set Claude Code actually invokes the hook for. A tool here but
-# not in the case is a wasted invocation; a tool in the case but not here never
-# reaches the script at all.
-matcher_tools() {  # <hooks.json>
-  jq -r '.hooks.PreToolUse[] | select(.hooks[].command | test("check-worktree")) | .matcher' "$1" \
-    | tr '|' '\n' | sort -u
-}
-
-# always-on-rules.md — what the agent reads. It is prose, so the enumeration is
-# taken from the one construct in the gate section that enumerates: the
-# slash-delimited run of capitalised names ("Edit/Write/NotebookEdit"). That run
-# is the convention, and it costs the rules file nothing — the prose already
-# wrote the list that way. A tool claimed gated in free prose *outside* the run
-# is not seen here; the run is the enumeration.
-rules_tools() {  # <always-on-rules.md>
-  # awk rather than a sed range: a `/^## x/,/^## /` range ends *inclusive* of the
-  # next heading, so a future heading that itself carried a slash-run would be
-  # read as part of the gate enumeration. This stops before it.
-  awk -v h="## $GATE_SECTION" '$0 == h { inside = 1; next } /^## / { inside = 0 } inside' "$1" \
-    | grep -oE '[A-Z][A-Za-z]+(/[A-Z][A-Za-z]+)+' | tr '/' '\n' | sort -u
-}
-
-# Set equality in both directions, which is the whole point: containment in the
-# case→rules direction alone misses the case check-worktree.sh:15-18 actually
-# warns about — a tool the rules tell the agent is gated while neither the case
-# nor the matcher gates it. Equality also makes the substring accident
-# structurally impossible, where a per-tool `grep` for `Edit` matched inside
-# `NotebookEdit` and passed on a rules file that never named `Edit`.
-gate_agrees() {  # <always-on-rules.md> <check-worktree.sh> <hooks.json>
-  local from_rules from_case from_matcher
-  from_rules=$(rules_tools "$1")
-  from_case=$(case_tools "$2")
-  from_matcher=$(matcher_tools "$3")
-
-  [ -n "$from_case" ] || { echo "no gated tools found in the case"; return 1; }
-  [ "$from_case" = "$from_matcher" ] || {
-    echo "the case and the hooks.json matcher disagree:"
-    echo "  case:    $(echo "$from_case" | tr '\n' ' ')"
-    echo "  matcher: $(echo "$from_matcher" | tr '\n' ' ')"
-    return 1
-  }
-  [ "$from_case" = "$from_rules" ] || {
-    echo "the case and always-on-rules.md disagree:"
-    echo "  case:  $(echo "$from_case" | tr '\n' ' ')"
-    echo "  rules: $(echo "$from_rules" | tr '\n' ' ')"
-    echo "the rules must name the gated tools as one slash-delimited run"
-    echo "(Edit/Write/NotebookEdit) under '## $GATE_SECTION'"
-    return 1
-  }
-}
-
-# A rules file in the shape the extractor expects, with the tool run substituted.
-# The decoy run in the first section is load-bearing, but only through the
-# positive test below: the two negative tests assert a mismatch, and a decoy
-# leaking in through an unscoped extractor only deepens a mismatch they were
-# going to see anyway. It takes a fixture that is supposed to *agree* for the
-# stray tools to break something.
-fixture_rules() {  # <slash-delimited tool run>
-  cat > "$BATS_TEST_TMPDIR/rules.md" <<EOF
-## No flattery
-
-Not the gate section, and it names Read/Glob to prove the scan ignores it.
-
-## $GATE_SECTION
-
-Any edit to a tracked file goes through a worktree + draft PR. Load the
-\`dnbg-workflow:git-workflow\` skill before the first
-$1 call so the worktree/PR flow is in context.
-
-## Reference issues and PRs by full URL
-
-Nothing to enumerate here either.
-EOF
-  echo "$BATS_TEST_TMPDIR/rules.md"
-}
-
-@test "the gated tool list agrees across the case, the matcher, and the rules" {
-  run gate_agrees "$ROOT/dnbg-workflow/always-on-rules.md" \
-    "$ROOT/dnbg-workflow/hooks/check-worktree.sh" \
-    "$ROOT/dnbg-workflow/hooks/hooks.json"
-  echo "$output"
-  [ "$status" -eq 0 ]
-}
-
-@test "a rules file naming exactly the gated set agrees, decoys and all" {
-  # The only one of these fixtures that is supposed to pass, and so the only one
-  # that pins the section scoping: drop the scoping and the decoy `Read/Glob` in
-  # the fixture's first section joins the enumeration, which makes this fail.
-  # It is also the only direction that catches rules_tools returning too little.
-  run gate_agrees "$(fixture_rules 'Edit/Write/NotebookEdit')" \
-    "$ROOT/dnbg-workflow/hooks/check-worktree.sh" \
-    "$ROOT/dnbg-workflow/hooks/hooks.json"
-  echo "$output"
-  [ "$status" -eq 0 ]
-}
-
-@test "a rules file naming NotebookEdit but not Edit is caught" {
-  # The substring accident, induced rather than asserted against the pattern:
-  # `Edit` occurs inside `NotebookEdit`, so a per-tool containment check passes
-  # on exactly this file.
-  run gate_agrees "$(fixture_rules 'Write/NotebookEdit')" \
-    "$ROOT/dnbg-workflow/hooks/check-worktree.sh" \
-    "$ROOT/dnbg-workflow/hooks/hooks.json"
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"always-on-rules.md disagree"* ]]
-}
-
-@test "a rules file naming a tool that is gated nowhere is caught" {
-  # The reverse direction, which the one-directional check missed entirely: the
-  # rules tell the agent Read is gated, the case and the matcher never gate it,
-  # and the agent believes a protection it does not have.
-  run gate_agrees "$(fixture_rules 'Edit/Write/NotebookEdit/Read')" \
-    "$ROOT/dnbg-workflow/hooks/check-worktree.sh" \
-    "$ROOT/dnbg-workflow/hooks/hooks.json"
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"always-on-rules.md disagree"* ]]
+@test "the gate rule names the file edit, not a tool list that could drift" {
+  section=$(awk -v h="## $GATE_SECTION" '$0 == h { inside = 1; next } /^## / { inside = 0 } inside' \
+    "$ROOT/dnbg-workflow/always-on-rules.md")
+  [[ "$section" == *"before the first file edit"* ]]
+  run grep -oE '[A-Z][A-Za-z]+(/[A-Z][A-Za-z]+)+' <<<"$section"
+  [ -z "$output" ]
 }
 
 # The "is HEAD approved?" question has exactly one correct source: an APPROVED
@@ -1522,8 +1408,8 @@ documented_verdict_lines() {  # -> one first line per documented form, filled in
     echo "step 7 no longer names the data-only floor"; false; }
   grep -q 'background review' <<<"$step" || {
     echo "step 7 no longer has a dispatched author report its wait on the review"; false; }
-  grep -q '/code-review <worktree-path> origin/' <<<"$step" || {
-    echo "step 7's /code-review no longer names the worktree path, so a session"
+  grep -q 'given `<worktree-path>` and the range `origin/' <<<"$step" || {
+    echo "step 7's code-review tool no longer names the worktree path, so a session"
     echo "  working from another repo reviews the wrong diff or none"; false; }
   grep -q 'background review' "$ROOT/dnbg-workflow/skills/orchestrate/SKILL.md" || {
     echo "orchestrate no longer reads an author's wait on a background review as a wait"
@@ -1713,7 +1599,7 @@ closeout_first_lines() {  # <file> -> each `**Closeout …**` first line it name
 # next line says the guard refuses any other forge, and the `FORGE` guard that
 # refuses with `unsupported-forge` — or is listed here as GitHub-shaped throughout, so a
 # new forge call is one or the other by decision rather than by omission.
-GITHUB_ONLY_SCRIPTS="fetch-tree.sh pr-round.sh pr-sources.sh pr-threads.sh pr-verdict.sh reviewer-start.sh setup-check.sh watch-arm.sh watch-pr.sh"
+GITHUB_ONLY_SCRIPTS="file-issue.sh fetch-tree.sh pr-round.sh pr-sources.sh pr-threads.sh pr-verdict.sh reviewer-start.sh setup-check.sh watch-arm.sh watch-pr.sh"
 # The role resolver is the seam itself: it reads the forge from the repo it is
 # given rather than assuming one, so it needs only the refusal for a forge with
 # no backend.
@@ -2058,19 +1944,21 @@ MD
 }
 
 # A headless session stops a background command at its Bash `timeout`, 600 s
-# when none is passed, and a watch stopped that way prints no result line. So
-# every spawn site has to pass one, and lib-poll.sh's WINDOW_CEILING, the most a
-# run lasts before its settle, has to fit inside it with the settle to spare.
+# when none is passed, and a watch stopped that way prints no result line. The
+# capability block's "start a watch" passes one, so every spawn site has to
+# start its watcher as a watch, and lib-poll.sh's WINDOW_CEILING, the most a run
+# lasts before its settle, has to fit inside that timeout with the settle to
+# spare.
 #
-# spawn_timeouts <file>... prints `<file>:<line>: <ms>` per fenced block that
-# invokes a watcher, `<ms>` being the `timeout: <ms>` named in that block or in
-# the paragraph leading into it, or `none`.
+# spawn_timeouts <file>... prints `<file>:<line>: watch` per fenced block that
+# invokes a watcher when that block or the paragraph leading into it says to
+# start it as a watch, and `<file>:<line>: none` otherwise.
 spawn_timeouts() {  # <file>...
   awk '
     function flushfence(    ctx, ms) {
       if (fence ~ /watch-(pr|issue)\.sh/) {
         ctx = lead " " fence; ms = "none"
-        if (match(ctx, /timeout: [0-9]+/)) ms = substr(ctx, RSTART + 9, RLENGTH - 9)
+        if (ctx ~ /as a \**watch/) ms = "watch"
         printf "%s:%d: %s\n", FILENAME, fstart, ms
       }
       fence = ""; lead = ""; para = ""; last = ""
@@ -2086,14 +1974,15 @@ spawn_timeouts() {  # <file>...
   ' "$@"
 }
 
-@test "every watch spawn site passes the same timeout, and the ceiling fits inside it" {
+@test "every watch spawn site starts a watch, and the ceiling fits inside its timeout" {
   local sites ms ceiling settle
   sites=$(spawn_timeouts $(find "$ROOT/dnbg-workflow/skills" -name '*.md' | sort))
   echo "$sites"
   [ -n "$sites" ] || { echo "no spawn sites found — the extractor broke"; false; }
-  [ -z "$(grep ': none$' <<<"$sites")" ] || { echo "a spawn site passes no timeout"; false; }
-  ms=$(sed 's/.*: //' <<<"$sites" | sort -u)
-  [ "$(wc -l <<<"$ms")" -eq 1 ] || { echo "spawn sites disagree on the timeout: $ms"; false; }
+  [ -z "$(grep ': none$' <<<"$sites")" ] || { echo "a spawn site does not start a watch"; false; }
+  # The watch's timeout is the capability block's, Claude's here.
+  ms=$(sed -n 's/.*`timeout: \([0-9]*\)`.*/\1/p' "$ROOT/dnbg-workflow/capabilities/claude.md")
+  [ "$(wc -l <<<"$ms")" -eq 1 ] && [ -n "$ms" ] || { echo "the capability block names no one watch timeout: $ms"; false; }
 
   ceiling=$(sed -n 's/^WINDOW_CEILING=\${WINDOW_CEILING:-\([0-9]*\)}$/\1/p' "$ROOT/dnbg-workflow/scripts/lib-poll.sh")
   settle=$(sed -n 's/^SETTLE_MAX=\${SETTLE_MAX:-\([0-9]*\)}$/\1/p' \
@@ -2103,9 +1992,9 @@ spawn_timeouts() {  # <file>...
     echo "WINDOW_CEILING ${ceiling}s + SETTLE_MAX ${settle}s does not fit in timeout: $ms"; false; }
 }
 
-@test "a spawn site whose lead-in names no timeout is caught" {
+@test "a spawn site whose lead-in does not start a watch is caught" {
   cat > "$BATS_TEST_TMPDIR/site.md" <<'MD'
-Some other command takes `timeout: 7200000`.
+Some other command runs as a watch.
 
 Spawn it in the background:
 
@@ -2113,7 +2002,7 @@ Spawn it in the background:
 watch-pr.sh o/r 1 --role=author
 ```
 
-Then, with `timeout: 7200000`:
+Then, as a **watch**:
 
 ```bash
 watch-issue.sh o/r 1 --role=author --since=<when you posted>
@@ -2121,7 +2010,7 @@ watch-issue.sh o/r 1 --role=author --since=<when you posted>
 MD
   run spawn_timeouts "$BATS_TEST_TMPDIR/site.md"
   [[ "$output" == *"site.md:5: none"* ]]
-  [[ "$output" == *"site.md:11: 7200000"* ]]
+  [[ "$output" == *"site.md:11: watch"* ]]
 }
 
 # A run also ends at lib-poll.sh's wall-clock WINDOW_CEILING, which a long suspend
@@ -2204,7 +2093,7 @@ collector_prefixes() {  # <file> -> each prefix the file filters comments on, qu
   local dead="$ROOT/dnbg-workflow/skills/orchestrate/references/predecessor.md"
   grep -q '^\*\*An agent died on an error\*\*' "$orch" && grep -q 'references/predecessor\.md' "$orch" || {
     echo "orchestrate no longer points at its handling of an agent that died on an error"; false; }
-  grep -q '^\*\*An agent died on an error\*\*' "$dead" && grep -q 'Resume it with `SendMessage`' "$dead" || {
+  grep -q '^\*\*An agent died on an error\*\*' "$dead" && grep -q 'Resume it, telling it' "$dead" || {
     echo "predecessor.md no longer resumes an agent that died on an error"; false; }
   prompt=$(dispatch_prompt author --issue=https://github.com/o/r/issues/1 --worktree=/w \
     --unpushed=abc123 --answering=https://github.com/o/r/pull/5#pullrequestreview-9)
@@ -2221,14 +2110,14 @@ collector_prefixes() {  # <file> -> each prefix the file filters comments on, qu
 DELEGATED_RULE="$ROOT/dnbg-workflow/skills/issue-workflow/references/delegated.md"
 DELEGATED_COPY="$ROOT/dnbg-work-summary/skills/work-summary/SKILL.md"
 DELEGATED_PHRASES=(
-  'Without `AskUserQuestion`'
+  'delegated mode'
   'take the default'
   'Never choose silently'
   'end the turn with the question as your report'
 )
 # The copy is the one paragraph of SKILL.md that names itself a copy. Matching the
 # whole file would let the phrases' other uses there, such as the time-zone
-# prompt's "Without `AskUserQuestion`", stand in for a copy that lost them.
+# prompt's "In delegated mode", stand in for a copy that lost them.
 DELEGATED_COPY_MARKER='A copy of the rule in'
 
 delegated_copy_paragraph() {  # <SKILL.md>

@@ -50,7 +50,7 @@ You dispatch subagents, so you cannot be one. For the same reason, an
 acceptance criterion only a main session can run is yours to run, per
 `references/triage.md` item (f), launching a branch-loaded session per
 `references/branch-loaded-session.md` where it says to. Escalation is half of this job,
-so where `AskUserQuestion` is absent, as in a headless session, every place
+so in delegated mode, as in a headless session, every place
 below that asks the operator follows `issue-workflow`'s
 `references/delegated.md`: an answer given in your prompt settles the question
 it names, and a question nothing answered is posted on the issue, as a comment
@@ -151,7 +151,7 @@ alongside the dispatch.
 
 ## Dispatch the author, then the reviewer
 
-Each goes through the Agent tool, in the background, as this plugin's agent for
+Dispatch each in the background, as this plugin's agent for
 its role: the author as `dnbg-workflow:author-orchestrated`, the reviewer as
 `dnbg-workflow:reviewer-orchestrated`. A background subagent that ends its turn
 with a watch still running is woken when that watch returns, so each keeps its
@@ -200,46 +200,9 @@ of draft. Skip it when the operator said they will review the PR themselves.
 
 ## Hand a ready PR to a shepherd
 
-The author marks its PR ready and ends its turn without arming a watch, with a
-report naming the PR, its worktree and its branch (`git-workflow`'s "Handing
-off at ready"). Dispatch the reviewer as above, then run this with the agent id
-the author's dispatch returned, adding `--size=<tokens>` when a `dnbg-workflow`
-note at session start names a dispatched handoff size:
-
-```bash
-"<skill-dir>/../../scripts/ready-handoff.sh" --agent=<author's id>
-```
-
-- **`next=SHEPHERD`**: tell the author with `SendMessage` to write its
-  retrospective, covering claim to ready, and end, then dispatch the shepherd as
-  `dnbg-workflow:author-orchestrated`, with its own draft directory and the
-  prompt from `dispatch-prompt.sh shepherd --pr='<PR URL>' --branch='<branch>'
-  --worktree='<path>'`, plus `--issue` per issue the PR resolves. Sibling PRs
-  (`git-workflow`'s `references/multi-repo.md`) share a claim and a merge order,
-  so they get one shepherd: repeat `--pr` and its two flags per sibling, in the
-  order the author's report gave.
-- **`next=CARRY_ON`**: tell the author with `SendMessage` to carry on to its
-  watch.
-- **`reason=bad-args`**: the id or the size is wrong. Run it again with the id
-  the author's dispatch returned, without the transcript's `agent-` prefix.
-- **Any other `result=ERROR`**: as `next=SHEPHERD`.
-
-With no live author to measure, as for an out-of-draft PR that step 3 found or
-that a dead agent left, dispatch the shepherd at once, one for a set of
-siblings. With no author report to give their merge order, the sibling that
-carries the closing keyword merges last, which settles a pair; for three or
-more, ask the operator for the order of the rest first.
-
-Whichever agent arms the first watch takes its `since` by its own rule, so no
-prompt carries one: an author told to carry on by `git-workflow`'s
-`references/review-rounds.md`, "Watching for the first review", step 1, and a
-shepherd by `shepherd-start.sh`. Each rule's time precedes the pause, so
-nothing the reviewer posts meanwhile is lost. From the
-shepherd's dispatch on, every event below and in this skill's references that
-is the author's after ready (its merge handoff, its reminder that the PR is
-still open, its final report, its PR closing unmerged, its questions, the
-safety net, a `SendMessage` about the PR's base) is the shepherd's, and its
-close-out is collected beside the author's.
+When the author reports its PR ready, without a watch armed, or step 3 finds a
+PR out of draft with no live author, follow `references/shepherd-handoff.md`:
+it decides whether a shepherd takes the PR from here.
 
 ## Wait on subagent reports
 
@@ -257,7 +220,7 @@ own Summary.
   the step and what it is about to do that needs it;
 - any report that names a departure from the issue, or a decision it leaves
   to you, without the URL of a `Delegated question:` that posts it — before
-  anything else the report asks for, send it back with `SendMessage` to post
+  anything else the report asks for, resume it, telling it to post
   that question, built or not, per `issue-workflow`'s `references/resolving.md`,
   "Surface design changes that emerge mid-implementation", and triage from the
   comment once its URL comes back;
@@ -293,7 +256,7 @@ own Summary.
   branch, which is left without a base and which the answer covers too;
 - a report from any agent you dispatched carrying lines that read
   `Filed, spec review not run: <URL>` — the agent filed those issues and,
-  having no `AskUserQuestion`, left their review to you. Besides whatever else
+  being in delegated mode, left their review to you. Besides whatever else
   the report asks for, make `issue-workflow`'s `references/filing.md` offer
   for them, "Offer the spec review" for one and its batch form for several,
   `auto_run_spec_reviews` deciding it as it does there. On "Spec-review it
@@ -317,7 +280,7 @@ own Summary.
 A turn that ends on none of these while work remains, other than an agent
 that died on an error (below), is the safety net: read the PR with `gh pr
 view <url> --json state,isDraft`. An open PR out of draft means the agent
-has no watch left: continue it with `SendMessage`, telling it to re-arm its PR
+has no watch left: resume it, telling it to re-arm its PR
 watch from the last `── re-arm ──` line it printed. Otherwise continue it
 with what the state shows is still owed.
 
@@ -332,44 +295,8 @@ several agents watch one PR, and a pattern reaches theirs too.
 ## Answer or escalate
 
 A question reaches you as the asking agent's report, which links its
-`Delegated question:` comment. That comment's URL is the question's key in the
-log. Send the answer to the agent that asked.
-
-A departure from the design that an author reports as made rather than asks is
-a question it skipped: it is posted first ("Wait on subagent reports"), then
-triaged the same way. An answer other than the change as built sends the author
-back to rework it.
-
-Triage it against the design (step 5) under the allowlist in
-`references/triage.md`, which also gives the log row's exact shape. You read it
-before the first question; triage each later one from that copy, reading it
-again only when the context has been compacted since. Each citation of it below
-points into that copy.
-
-- **Answerable** — the answer is on the allowlist and meets the condition
-  `references/triage.md` sets for it. Post the `Decision log:` row on the issue with the
-  command `references/triage.md` gives, then continue the agent that asked with
-  `SendMessage`, carrying the same answer and the row's URL.
-- **Not answerable** — post a `proposed` row, the same way, then ask the
-  operator with `AskUserQuestion`, giving the question, the options it names,
-  and your recommendation. Post the operator's answer as a `decided` row, the
-  same way again, then continue the agent that asked. An escalation asked
-  without a picker, for any reason (a declined picker, or questions one picker
-  cannot hold), ends on **Your move:** answer the question(s) above: an
-  outstanding action under the always-on rule "Notify when the operator owes an action".
-
-Every answer, every escalation outcome, and every application of a decision
-already in the log to a new case is a row. Applying a prior decision without a
-row is the failure the log exists to prevent.
-
-A `decided` row is promoted into the issue body by the author, per
-`references/triage.md`.
-
-The author's stop at its operator check before review always escalates, asked
-and recorded per `references/triage.md`, "The operator check before review".
-
-The author's stop at an operator step always escalates too, asked and recorded
-per `references/operator-steps.md`, "At the author's stop".
+`Delegated question:` comment. Answer it, or escalate it to the operator, per
+`references/answer-or-escalate.md`, reading it before the first question.
 
 ## Relay the merge handoff
 
@@ -426,7 +353,7 @@ A restart is due at the first of these:
 - it answers `result=UNKNOWN` on a wake that is your 48th or later;
 - the first context compaction.
 
-Without `AskUserQuestion`, a restart stops the run until the operator returns
+In delegated mode, a restart stops the run until the operator returns
 to start your successor, so skip the script: a restart is due after 40 wakes
 or at the first context compaction.
 

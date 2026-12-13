@@ -28,8 +28,8 @@ in this plugin's `owners` setting. In one of those, any edit to a
 tracked file — application code, skills, plugins, docs, configs,
 tests, anything that would appear in `git status` — goes through a
 worktree + draft PR. Never edit in the main worktree. Load the
-`dnbg-workflow:git-workflow` skill before the first
-Edit/Write/NotebookEdit call so the worktree/PR flow is in context.
+`dnbg-workflow:git-workflow` skill before the first file edit so the
+worktree/PR flow is in context.
 
 Outside a covered repo this is guidance, not a rule: follow whatever
 flow that project already uses.
@@ -88,9 +88,9 @@ otherwise re-open is recorded.
 
 ## A declined picker stays declined for that question
 
-When the operator declines an `AskUserQuestion` picker — rejects the
-call, or answers it by asking to talk the question through — that
-question goes on in conversation only. When they take it up, keep
+When the operator declines a picker — rejects the call, or answers
+it by asking to talk the question through — that question goes on in
+conversation only. When they take it up, keep
 talking until it is resolved; don't put it back in a picker, not
 even once the discussion has narrowed the options. This wins over a
 skill that says to ask the question with a picker. Every other
@@ -109,10 +109,9 @@ While an action you handed the operator is outstanding (a merge, a
 plain-text or issue question, a check, a step), end each turn on
 **Your move:** listing every one, with its command or URL if any,
 whatever else the turn did; **Done:** only when none is, as after a
-reviewer's approval. A turn ending on an `AskUserQuestion` picker
-ends on it. Call `PushNotification` if the harness has it (load it if
-deferred), leading with the action (`Answer 2 questions on issue 92`)
-and counting the rest: when one is added or a reminder re-raises it,
+reviewer's approval. A turn ending on a picker ends on it. Notify the
+operator, as the capability block says, leading with the action
+(`Answer 2 questions on issue 92`) and counting the rest: when one is added or a reminder re-raises it,
 just before each picker, at `orchestrate`'s Stop, and once for all on
 the first turn after a compaction. Send it once the text the operator
 needs is written: at the turn's end, after the report and any

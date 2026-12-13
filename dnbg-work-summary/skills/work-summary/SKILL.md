@@ -57,8 +57,8 @@ When it prints nothing, the setting is unset: ask which org or login to search
 rather than guessing, and run no search before the answer; a
 search with no owner filter spans all of GitHub and returns noise. When it also
 printed a line saying the configured value is unusable, pass that line on with
-the question. Without `AskUserQuestion`, end the turn with that question as
-your report. Hold the answer to a comma-separated list of logins, each of
+the question. In delegated mode, with no tool to ask the operator, as in a
+subagent, end the turn with that question as your report. Hold the answer to a comma-separated list of logins, each of
 letters, digits, `-`, `_` and `.`, since it goes into shell commands. `<owners>` below is the resulting list,
 spaces stripped, which `gh search`'s `--owner` takes as it stands.
 
@@ -91,7 +91,7 @@ PRs that nobody recaps — and say you dropped them.
       zone. Don't guess it from the user's email domain, name, or locale — that once put
       a day boundary 7 hours off by labeling an `America/Los_Angeles` machine "Eastern".
       If the user may be working away from the machine's set zone (travel), ask;
-      otherwise the machine's zone is the working zone. Without `AskUserQuestion`,
+      otherwise the machine's zone is the working zone. In delegated mode,
       use the machine's zone and say so in the recap.
     - **Bound the day at a pre-dawn cutoff, not midnight.** `gh search`'s `merged:` /
       `created:` qualifiers match in **UTC**, so a bare `--merged-at 2026-06-11` is the
@@ -242,11 +242,11 @@ audience sets the language and altitude.
 **Infer any axis the request already pins down, and ask only the rest.** "Draft a
 Slack standup for the team" already fixes format (Slack) and audience (teammates) —
 don't re-ask those. A bare "summarize yesterday" fixes none — ask all three in **one**
-`AskUserQuestion` call (one question per open axis). Recommend **Standard** detail by
+picker (one question per open axis). Recommend **Standard** detail by
 default, and tag a recommended audience/format only when the phrasing hints one;
 "Other" is always available.
 
-**Without `AskUserQuestion`**, as in a subagent, nobody can answer, and a recap has
+**In delegated mode**, as in a subagent, nobody can answer, and a recap has
 no issue or PR to post the question on. Use any axis the dispatch already
 answered, take the default recommended here for each one still open, and say in
 the recap which defaults you took. If an open axis has no recommended default,

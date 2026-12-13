@@ -7,8 +7,8 @@ dispatched it.
 
 ## When it applies
 
-Without `AskUserQuestion` among your tools, as in any subagent, you are in
-delegated mode. Decide on that alone. The operator saying they will be away, a
+When you cannot ask the operator, as in any subagent, you are in delegated
+mode: the capability block says how to tell. Decide on that alone. The operator saying they will be away, a
 long silence, or an automated-looking task does not put you in delegated mode;
 with the tool present, ask the way the site says.
 

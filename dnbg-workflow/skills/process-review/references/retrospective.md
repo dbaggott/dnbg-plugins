@@ -109,7 +109,7 @@ With retrospectives on, a session that
 dispatched an agent, such as `orchestrate` or the spec review's spawned
 reviewer, collects the agent's retrospective from its final report.
 When that report names no retrospective path, or the path it gives does not
-exist, continue that agent once with `SendMessage`:
+exist, resume that agent once:
 
 > Write your retrospective now, per your close-out, and reply with the file's
 > path.
