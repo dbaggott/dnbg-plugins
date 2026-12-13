@@ -10,6 +10,17 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.43 — 2026-12-13
+
+Claude Code users see the same notices and hand-off lines as before. Underneath,
+the `/clear` hand-off, `/dnbg-workflow:setup`, the `claude update` notice and
+the sandbox hint that dnbg's hooks and scripts print, and the minimum client
+version check, now come from each harness's own entries, so that other
+harnesses can supply their own.
+
+The `setup` skill's version check is now called `client` rather than
+`claude-code`, and the skill relays the update instruction the check prints.
+
 ## dnbg-workflow 2026.12.42 — 2026-12-13
 
 Claude Code behaves as before. Underneath, everything specific to Claude now
