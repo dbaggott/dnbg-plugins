@@ -29,6 +29,54 @@ harness_tool() {  # <capability>
   esac
 }
 
+# --- phrases and the client version ---------------------------------------------
+
+harness_phrase_entry() {  # <key> [args]
+  case "${1:-}" in
+    handoff) echo "run \`/clear\` here" ;;
+    skill)  # <name> [md]
+      if [ "${3:-}" = md ]; then echo "\`/$2\`"; else echo "/$2"; fi ;;
+    client-too-old)  # <floor> <version>
+      echo "dnbg needs Claude Code $2 or newer, and this is $3. Run \`claude update\` in a terminal." ;;
+    client-update)
+      echo "Run \`claude update\` in a terminal, which names the package manager's command on an install it does not update itself." ;;
+    sandbox-git-config)
+      echo "Claude Code's sandbox refuses every write to a .git/config, and any write outside the directories it allows" ;;
+    *) return 1 ;;
+  esac
+}
+
+# The floors docs/requirements.md states; tests/coupling.bats holds them equal.
+CLAUDE_CODE_FLOOR=2.1.207
+COMFORTS_FLOOR=2.1.299
+
+# The client running this names its own version in `AI_AGENT`, as
+# `claude-code_2-1-311_<kind>` (read from v2.1.197's bundle, observed in a hook
+# on v2.1.311). A `claude` on PATH can be a different install, so it is only the
+# fallback.
+harness_client_version() {
+  local raw
+  if [[ "${AI_AGENT:-}" =~ ^claude-code_([0-9]+)-([0-9]+)-([0-9]+)_ ]]; then
+    echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+  elif command -v claude >/dev/null 2>&1; then
+    raw=$(claude --version 2>/dev/null </dev/null || true)
+    if [[ "$raw" =~ ^([0-9]+\.[0-9]+\.[0-9]+) ]]; then echo "${BASH_REMATCH[1]}"; fi
+  fi
+}
+
+# `dnbg-comforts`' higher floor while that plugin is installed for the user or
+# for this project, which is `CLAUDE_PROJECT_DIR` or else the working directory.
+harness_client_floor() {
+  if command -v jq >/dev/null 2>&1 && jq -e --arg p "${CLAUDE_PROJECT_DIR:-$PWD}" '
+      any(.plugins | to_entries[] | select(.key | startswith("dnbg-comforts@")) | .value[]?;
+          .scope == "user" or .projectPath == $p)' \
+      "${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins/installed_plugins.json" >/dev/null 2>&1; then
+    echo "$COMFORTS_FLOOR"
+  else
+    echo "$CLAUDE_CODE_FLOOR"
+  fi
+}
+
 # A subagent's hook input carries `agent_id`; the main session's does not.
 harness_hook_dispatched() {  # <hook-json>
   if [ -n "$(printf '%s' "$1" | jq -r '.agent_id // empty')" ]; then echo 1; else echo 0; fi
@@ -102,11 +150,11 @@ harness_context_size() {  # [agent]
 # summed with no dedup across files.
 
 _claude_counts() {  # <transcript> -> its five counts, space-separated, or fails
-  local line kv out=()
+  local line kv counts=()
   line=$(usage_tally "$1")
   [[ $line == "result=OK "* ]] || return 1
-  for kv in ${line#result=OK }; do out+=("${kv#*=}"); done
-  echo "${out[*]}"
+  for kv in ${line#result=OK }; do counts+=("${kv#*=}"); done
+  echo "${counts[*]}"
 }
 
 _claude_meta() {  # <transcript> -> its meta file's agentType, spawnDepth and parent, tab-separated

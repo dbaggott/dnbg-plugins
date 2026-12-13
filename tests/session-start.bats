@@ -55,7 +55,7 @@ claude_settings() {  # <pluginConfigs json>
   mkdir -p "$(dirname "$(OPTIONS_FILE)")"
   echo '{"dnbg-workflow": {"owners": "acme",}}' > "$(OPTIONS_FILE)"
   run "$HOOK"
-  [[ "$(message)" == "WARNING: dnbg could not read its settings file $(OPTIONS_FILE), which must be a JSON object with a section per plugin,"* ]]
+  [ "$(message)" = "WARNING: dnbg could not read its settings file $(OPTIONS_FILE), which must be a JSON object with a section per plugin, so every dnbg-workflow setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run /dnbg-workflow:setup." ]
 }
 
 # --- the directory moves ----------------------------------------------------------

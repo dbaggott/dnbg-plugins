@@ -24,6 +24,8 @@
 
 # shellcheck source=./options.sh
 . "$(dirname "${BASH_SOURCE[0]}")/options.sh"
+# shellcheck source=./lib-harness.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib-harness.sh"
 
 # Every dnbg plugin with options of its own.
 DNBG_PLUGINS="dnbg-workflow dnbg-agent-summaries dnbg-comforts dnbg-work-summary"
@@ -149,11 +151,11 @@ session_start_notices() {
   local imported
   imported=$(import_options 2>/dev/null) || imported=""
   if [ -n "$imported" ]; then
-    echo "NOTICE: dnbg's settings now live in ${imported#imported=}, copied from your Claude Code plugin settings. Change them there or with /dnbg-workflow:setup."
+    echo "NOTICE: dnbg's settings now live in ${imported#imported=}, copied from your Claude Code plugin settings. Change them there or with $(harness_phrase skill dnbg-workflow:setup)."
     load_options_file
   fi
   [ -z "$OPTIONS_FILE_UNREADABLE" ] ||
-    echo "WARNING: dnbg could not read its settings file $(options_file), which must be a JSON object with a section per plugin, so every dnbg-workflow setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run /dnbg-workflow:setup."
+    echo "WARNING: dnbg could not read its settings file $(options_file), which must be a JSON object with a section per plugin, so every dnbg-workflow setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run $(harness_phrase skill dnbg-workflow:setup)."
   move_notice "its files" "$(move_data_dir)"
 }
 

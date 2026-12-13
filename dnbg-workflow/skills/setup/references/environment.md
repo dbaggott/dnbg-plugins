@@ -1,6 +1,6 @@
-# Setup: tools, `gh` login, Claude Code version
+# Setup: tools, `gh` login, client version
 
-Part of the `setup` skill. Read this when `tools`, `gh-auth` or `claude-code` is
+Part of the `setup` skill. Read this when `tools`, `gh-auth` or `client` is
 in the check's `open`, and act on those of the three that are.
 
 ## `tools`
@@ -28,10 +28,9 @@ roles.
 role that falls back to the user's account has no account to post as. The login
 is interactive: ask the user to type `! gh auth login`.
 
-## `claude-code`
+## `client`
 
 `state=below` means the client's `version=` is older than `floor=`, the oldest
 version the installed plugins are known to work on. Nothing stops an older
-client loading them, and what breaks is not announced. Ask the user to run
-`claude update` in a terminal, which names the package manager's command on an
-install it does not update itself.
+client loading them, and what breaks is not announced. Relay to the user the
+instruction in the line's `update=` field, which runs to the end of the line.

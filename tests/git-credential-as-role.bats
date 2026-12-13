@@ -229,7 +229,7 @@ fill() {  # <url-path> — git's own request, from inside the worktree
   [ "$output" = "result=ERROR reason=git-config" ]
   [[ "$stderr" == *"could not write $(cd "$MAIN/.git" && pwd -P)/config,"* ]]
   [[ "$stderr" == *"could not lock config file"* ]]
-  [[ "$stderr" == *"sandbox"* ]]
+  [ "${stderr_lines[1]}" = "A sandbox is a likely cause: Claude Code's sandbox refuses every write to a .git/config, and any write outside the directories it allows. If so, run this call outside the sandbox." ]
 }
 
 @test "with the extension already set, an unwritable shared config does not stop the install" {

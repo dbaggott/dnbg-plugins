@@ -45,7 +45,7 @@ its check is in `open`:
 
 | In `open` | Read |
 | --- | --- |
-| `tools`, `gh-auth` or `claude-code` | `references/environment.md` |
+| `tools`, `gh-auth` or `client` | `references/environment.md` |
 | `owners` | `references/owners.md` |
 | `roles` | `references/roles.md` |
 

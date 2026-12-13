@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart hook, at startup: while the setup check reads
-# `setup=incomplete`, tell the user to update Claude Code when the client is
-# below the floor, and otherwise point them at the `setup` skill. A fresh
+# `setup=incomplete`, tell the user to update the client when it is below the
+# floor, and otherwise point them at the `setup` skill. A fresh
 # install is otherwise told nothing.
 #
 # Incomplete can be where the user means to stay, with no accounts or no
@@ -21,14 +21,12 @@ if option_on setup_notice; then
   RESULT=$("$(dirname "$0")/../scripts/setup-check.sh" 2>/dev/null) || RESULT=""
   case "$RESULT" in
     *$'\n'"result=OK setup=incomplete "*)
-      # The rest of setup is told once the client is new enough to run it. On a
-      # Homebrew or other package-manager install, `claude update` names the
-      # command that updates it.
-      BELOW=$'(^|\n)check=claude-code state=below version=([0-9.]+) floor=([0-9.]+)'
+      # The rest of setup is told once the client is new enough to run it.
+      BELOW=$'(^|\n)check=client state=below harness=[^ ]+ version=([0-9.]+) floor=([0-9.]+)'
       if [[ "$RESULT" =~ $BELOW ]]; then
-        LINES+=("NOTICE: dnbg needs Claude Code ${BASH_REMATCH[3]} or newer, and this is ${BASH_REMATCH[2]}. Run \`claude update\` in a terminal.")
+        LINES+=("NOTICE: $(harness_phrase client-too-old "${BASH_REMATCH[3]}" "${BASH_REMATCH[2]}")")
       else
-        LINES+=('NOTICE: Run /dnbg-workflow:setup to finish configuration.')
+        LINES+=("NOTICE: Run $(harness_phrase skill dnbg-workflow:setup) to finish configuration.")
       fi
       ;;
   esac

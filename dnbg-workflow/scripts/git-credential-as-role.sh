@@ -59,6 +59,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SELF="$HERE/$(basename "$0")"
 # shellcheck source=./lib-role.sh
 . "$HERE/lib-role.sh"
+# shellcheck source=./lib-harness.sh
+. "$HERE/lib-harness.sh"
 
 FORGE="${FORGE:-github}"
 
@@ -68,7 +70,7 @@ fail() { echo "result=ERROR reason=$1"; [ -z "${2:-}" ] || printf '%s\n' "$2" >&
 # likely cause, since a sandboxed session hits this on its first install.
 config_fail() {  # <path> <what it is> <git's stderr>
   fail git-config "could not write $1, $2: $(printf '%s' "${3:-no reason given}" | tr '\n' ' ')
-A sandbox is a likely cause: Claude Code's sandbox refuses every write to a .git/config, and any write outside the directories it allows. If so, run this call outside the sandbox."
+A sandbox is a likely cause: $(harness_phrase sandbox-git-config). If so, run this call outside the sandbox."
 }
 
 # An SSH remote's HTTPS twin: git@host:owner/name(.git) or ssh://[user@]host[:port]/owner/name.

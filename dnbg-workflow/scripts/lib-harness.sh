@@ -18,9 +18,16 @@
 #                                         the command's possible spellings, or
 #                                         returns 2 when its argv is not in the
 #                                         shape the entry expects
+#   harness_phrase_entry <key> [args]     the phrase for <key>, one line, for
+#                                         every key harness_phrase_neutral
+#                                         answers, or returns 1
+#   harness_client_version                the running client's version as
+#                                         x.y.z, or nothing
+#   harness_client_floor                  the oldest client version x.y.z the
+#                                         installed dnbg plugins support
 #
-# Everything else here is harness-neutral: which harness this is, dnbg's
-# session-state directory, and the hook liveness records.
+# Everything else here is harness-neutral: which harness this is, the phrase
+# lookup, dnbg's session-state directory, and the hook liveness records.
 
 # The exit a hook check denies with, its reason on stdout (hooks/adapters/).
 # shellcheck disable=SC2034  # read by the checks and adapters that source this
@@ -55,7 +62,42 @@ if [ -f "$LIB_HARNESS_DIR/harness/$HARNESS.sh" ]; then
 else
   HARNESS_SUPPORTED=
   harness_session_id() { :; }
+  harness_client_version() { :; }
+  harness_client_floor() { :; }
 fi
+
+# --- phrases -------------------------------------------------------------------
+#
+# A shared script prints a harness-specific phrase only through harness_phrase,
+# and builds its sentence around it. Each key is the fragment that differs.
+
+# The wording for a harness detected but not ported, which has no entry file.
+# Its keys are the key set every entry file answers.
+harness_phrase_neutral() {  # <key> [args]
+  case "${1:-}" in
+    handoff) echo 'open a fresh session' ;;
+    skill)  # <name> [md]
+      if [ "${3:-}" = md ]; then echo "the \`$2\` skill"; else echo "the $2 skill"; fi ;;
+    client-too-old)  # <floor> <version>
+      echo "dnbg needs version $2 or newer of this harness, and this is $3." ;;
+    client-update) echo 'Update this harness to the floor version or newer.' ;;
+    sandbox-git-config)
+      echo "this harness's sandbox may refuse a write to a .git/config, or any write outside the directories it allows" ;;
+    *) return 1 ;;
+  esac
+}
+
+# The phrase for <key> on this harness. A key it does not answer prints nothing
+# on stdout, names the key on stderr, and returns 1.
+harness_phrase() {  # <key> [args]
+  local phrase
+  if [ -n "$HARNESS_SUPPORTED" ]; then
+    phrase=$(harness_phrase_entry "$@")
+  else
+    phrase=$(harness_phrase_neutral "$@")
+  fi || { echo "harness_phrase: no phrase '${1:-}' on $HARNESS" >&2; return 1; }
+  printf '%s\n' "$phrase"
+}
 
 # A session id usable as one path segment, or nothing.
 harness_safe_id() {  # <id>
