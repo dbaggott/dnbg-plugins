@@ -1,0 +1,3 @@
+# opencode opencode v2.5.1, captured 2026-12-13
+bash /Users/someone/git/dnbg-plugins/.worktrees/opencode-port/tests/fixtures/capture-opencode-ps.sh a b it's
+/Users/someone/.cache/opencode/bin/opencode-pty/0.6.0-9a39dc481a87f890/opencode-pty daemon --runtime-dir /Users/someone/.local/state/opencode/pty --name 88611ecb-e0e2-419d-85c8-f970b09fcc5a

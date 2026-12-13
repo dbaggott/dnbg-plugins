@@ -7,6 +7,8 @@ description: Show how a dnbg-workflow install is set up, after walking the user 
 
 `<skill-dir>` is the **Base directory** announced when this skill loads.
 
+On opencode, read `references/opencode.md` before step 3.
+
 ## 1. Read the state
 
 ```bash

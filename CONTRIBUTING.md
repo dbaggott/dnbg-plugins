@@ -107,6 +107,7 @@ jq -r '.plugins[].source' .claude-plugin/marketplace.json \
   | xargs -I{} find {} -name '*.json' | xargs -n1 jq empty
 claude plugin validate . --strict
 claude plugin test dnbg-comforts            # the hooks module's own tests
+bun test opencode/                          # the opencode wrapper's tests
 actionlint                                  # brew install actionlint
 docs/media/check-render.sh                  # README demos; a hook reword stales one
 .github/test-release-scripts.sh             # the release scripts

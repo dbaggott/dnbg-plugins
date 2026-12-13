@@ -118,7 +118,13 @@ setup() {
   [ "$output" = "result=UNKNOWN reason=no-transcript" ]
 }
 
-@test "--agent with an id that is not letters and digits is a bad argument" {
+@test "--agent takes an opencode session id, with its underscore" {
+  run "$SIZE" --agent=ses_d8fbf94a7ffexmdtc5smOX0tfh
+  [ "$status" -eq 0 ]
+  [ "$output" = "result=UNKNOWN reason=no-transcript" ]
+}
+
+@test "--agent with an id that is not letters, digits and _ is a bad argument" {
   run "$SIZE" --agent=../x
   [ "$status" -eq 2 ]
   [ "${lines[0]}" = "result=ERROR reason=bad-args" ]

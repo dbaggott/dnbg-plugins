@@ -90,10 +90,13 @@ It finishes with one list of every setting, what it is now and how to change it,
 | --- | --- | --- |
 | Claude Code | Yes | `claude plugin marketplace add dbaggott/dnbg-plugins && claude plugin install dnbg-all@dnbg` |
 | Google Antigravity CLI (`agy`) | Yes | `for p in dnbg-workflow dnbg-practices dnbg-work-summary dnbg-agent-summaries; do agy plugin install https://github.com/dbaggott/dnbg-plugins/tree/main/$p; done` |
+| opencode | Yes | `opencode plugin add 'github:dbaggott/dnbg-plugins#main'` |
 
 agy has no plugin that installs others, so its line installs the four plugins one by one; `dnbg-comforts` is Claude Code's alone.
 
 Each harness's minimum version is in [`docs/requirements.md`](docs/requirements.md).
+
+On opencode the one package carries `dnbg-workflow`, `dnbg-practices`, `dnbg-work-summary` and `dnbg-agent-summaries`; `dnbg-comforts` is Claude Code only. Skills keep their Claude Code names, such as `dnbg-workflow:setup`, and run with `@dnbg-workflow:setup`.
 
 ## What's in it
 

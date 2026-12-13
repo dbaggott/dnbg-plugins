@@ -1,0 +1,18 @@
+{
+  "name": "dnbg-plugins",
+  "private": true,
+  "description": "The dnbg plugins on opencode: dnbg-workflow, dnbg-practices, dnbg-work-summary and dnbg-agent-summaries in one package.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./server": "./opencode/plugin.ts"
+  },
+  "files": [
+    "opencode/plugin.ts",
+    "opencode/hooks.json",
+    "dnbg-workflow",
+    "dnbg-practices",
+    "dnbg-work-summary",
+    "dnbg-agent-summaries"
+  ]
+}

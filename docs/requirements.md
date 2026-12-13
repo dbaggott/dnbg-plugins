@@ -6,6 +6,7 @@
 | --- | --- |
 | Claude Code | v2.1.207 |
 | Google Antigravity CLI (`agy`) | v1.5.30 |
+| opencode | v2.5.1 |
 
 ## Claude Code
 
@@ -25,6 +26,12 @@ fails, says so in a toast, and the compaction goes ahead.
 that reads the experimental `cacheTtl` agent option, verified on v2.1.300. An
 older client runs them on the 5-minute cache, without any error.
 
+## opencode
+
+**opencode v2.5.1 or newer**, the first version with the plugin API the
+package uses. Below it, `dnbg-workflow` tells you at session start to run
+`opencode upgrade`.
+
 ## Command-line tools
 
 Not all of them are needed for all of it — the first two
@@ -39,6 +46,7 @@ up an App for any agent role:
 | `python3` | `reviewer-setup`'s `bootstrap.py` (stdlib only) | Cannot create a role's App |
 | `openssl` | `mint-token.sh` signs the App JWT locally | Cannot mint a role token |
 | `curl` | `mint-token.sh` exchanges that JWT with GitHub | Cannot mint a role token |
+| `sqlite3` | On opencode only: the context-size and usage readers read opencode's own store with it | Every context size and usage reads `UNKNOWN`, so a size-based handoff fires at once |
 
 The two hooks **fail open**, so a missing `jq` or `git` does not block your work
 — it silently stops protecting it. Claude Code classes a hook exiting non-zero
