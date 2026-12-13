@@ -5,5 +5,4 @@ get the always-on rules, the worktree and issue-filing gates, the orchestrate
 agents, background watches and the context-size handoff. The README's harness
 table and `docs/requirements.md` list it.
 
-Claude Code users see no change. `context-size.sh --agent=<id>` now also
-accepts `_`, for opencode's session ids.
+Claude Code users see no change.

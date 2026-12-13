@@ -33,7 +33,9 @@ package uses. Below it, `dnbg-workflow` tells you at session start to run
 `opencode upgrade`.
 
 The context-size and usage readers read opencode's own store with `sqlite3`.
-Without it every size reads `UNKNOWN`, so a size-based handoff fires at once.
+Without it every size reads `UNKNOWN`, so a size-based handoff fires at once,
+and a dispatched author cannot find its dispatcher, so it reads the
+orchestrator's claim on the issue as another session's and stops.
 
 ## Command-line tools
 
