@@ -1,1 +1,0 @@
-- Installs on OpenAI's Codex CLI, from `.codex-plugin/plugin.json` and the repo's Codex marketplace.
