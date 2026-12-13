@@ -1,6 +1,6 @@
 {
   "name": "dnbg-work-summary",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "description": "Turn your merged and open GitHub PRs into an audience-shaped recap — shipped work over a window, or what's in flight.",
   "author": {
     "name": "Dan Baggott",

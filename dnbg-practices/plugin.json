@@ -1,6 +1,6 @@
 {
   "name": "dnbg-practices",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "description": "Coding practices that apply on any host: design and clarity over expediency, security first, comment discipline, logging, and verifying what you don't know. No hooks, no forge.",
   "author": {
     "name": "Dan Baggott",
