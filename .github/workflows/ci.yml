@@ -370,7 +370,7 @@ jobs:
           jq -n --arg p "$GITHUB_WORKSPACE" '{plugins: [$p]}' > "$proj/opencode.jsonc"
           cd "$proj"
           npx --yes @opencode/cli@2.5.1 debug agents --standalone > agents.json
-          jq -e '[.[] | select(.mode == "subagent") | .id] | index("author-orchestrated") and index("reviewer-orchestrated")' agents.json
+          jq -e '[.[] | select(.mode == "subagent") | .id] | index("dnbg-workflow:author-orchestrated") and index("dnbg-workflow:reviewer-orchestrated")' agents.json
 
   ci-required:
     # Single umbrella job. New fanout jobs added above gate merges by being

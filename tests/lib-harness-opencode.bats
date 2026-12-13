@@ -76,6 +76,14 @@ store() {
   [ "$output" = "result=OK tokens=8566" ]
 }
 
+@test "a message still running its call, with no tokens yet, is passed over for the one before" {
+  store
+  sqlite3 "$XDG_DATA_HOME/opencode/opencode.db" \
+    "insert into session_message values ('msg_zz', '$MAIN', 'assistant', 99, 0, 0, '{\"agent\":\"build\"}');"
+  lib 'harness_context_size'
+  [ "$output" = "result=OK tokens=8566" ]
+}
+
 @test "with an agent id, the size is that subagent's session's, through context-size.sh" {
   store
   run "$WORKFLOW/scripts/context-size.sh" --agent=$CHILD

@@ -80,13 +80,14 @@ harness_hook_dispatched() {  # <hook-json>
 
 _opencode_db() { printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db"; }
 
-# One query's rows, tab-separated, or fails. Read-only, so a running server's
+# One query's rows, fields separated by the unit separator, which `read`
+# does not collapse as it does whitespace, or fails. Read-only, so a running server's
 # writes are never blocked.
 _opencode_query() {  # <sql>
   local db
   db=$(_opencode_db)
   [ -r "$db" ] && command -v sqlite3 >/dev/null 2>&1 || return 1
-  sqlite3 -readonly -separator $'\t' "$db" "$1" 2>/dev/null
+  sqlite3 -readonly -separator $'\x1f' "$db" "$1" 2>/dev/null
 }
 
 # A session id usable inside a quoted SQL literal: opencode's ids are letters,
@@ -98,7 +99,8 @@ _opencode_sid() {  # <id>
   printf '%s\n' "$1"
 }
 
-# input + cache.read + cache.write of the session's last assistant message,
+# input + cache.read + cache.write of the session's last assistant message
+# with its tokens written, which the message still running a call may not have,
 # which is what opencode's `experimental.session.contextUsage` reports as
 # `window.measured` (observed on 2.5.1). With an agent id, that subagent's
 # session, since a dispatch returns the child session's id.
@@ -107,7 +109,8 @@ harness_context_size() {  # [agent]
   sid=$(_opencode_sid "${1:-${OPENCODE_SESSION_ID:-}}") || { echo "result=UNKNOWN reason=no-session-id"; return 0; }
   [ -r "$(_opencode_db)" ] || { echo "result=UNKNOWN reason=no-transcript"; return 0; }
   row=$(_opencode_query "select data from session_message where session_id = '$sid'
-    and type = 'assistant' order by seq desc limit 1;") || { echo "result=UNKNOWN reason=parse"; return 0; }
+    and type = 'assistant' and json_type(data, '$.tokens.input') is not null
+    order by seq desc limit 1;") || { echo "result=UNKNOWN reason=parse"; return 0; }
   [ -n "$row" ] || { echo "result=UNKNOWN reason=no-usage"; return 0; }
   row=$(printf '%s' "$row" | jq -r '
     .tokens | if (.input | type) == "number" then
@@ -121,9 +124,9 @@ harness_context_size() {  # [agent]
 
 # A session's own counts: its assistant messages, and the token totals opencode
 # keeps on the session row. Prints `<agent> <requests> <input> <cache_write>
-# <cache_read> <output>`, tab-separated, or fails.
+# <cache_read> <output>`, as _opencode_query separates them, or fails.
 _opencode_counts() {  # <session-id>
-  _opencode_query "select coalesce(s.agent, 'main'),
+  _opencode_query "select coalesce(nullif(s.agent, ''), 'main'),
       (select count(*) from session_message m where m.session_id = s.id and m.type = 'assistant'),
       s.tokens_input, s.tokens_cache_write, s.tokens_cache_read, s.tokens_output + s.tokens_reasoning
     from session_v2 s where s.id = '$1';"
@@ -143,7 +146,7 @@ harness_session_usage() {  # <nonce>
   [ -r "$(_opencode_db)" ] || { echo "result=UNKNOWN reason=no-transcript"; return 0; }
   row=$(_opencode_counts "$sid") || { echo "result=UNKNOWN reason=parse"; return 0; }
   [ -n "$row" ] || { echo "result=UNKNOWN reason=no-match"; return 0; }
-  IFS=$'\t' read -r agent R I CW CR O <<< "$row"
+  IFS=$'\x1f' read -r agent R I CW CR O <<< "$row"
   parent=$(_opencode_query "select coalesce(parent_id, '') from session_v2 where id = '$sid';") \
     || { echo "result=UNKNOWN reason=parse"; return 0; }
   if [ -n "$parent" ]; then
@@ -157,11 +160,11 @@ harness_session_usage() {  # <nonce>
       select id, 1, parent_id from session_v2 where parent_id = '$sid'
       union all select s.id, d.depth + 1, s.parent_id from session_v2 s join d on s.parent_id = d.id)
     select id, depth, parent from d order by depth, id;") || { echo "result=UNKNOWN reason=parse"; return 0; }
-  while IFS=$'\t' read -r id depth up; do
+  while IFS=$'\x1f' read -r id depth up; do
     [ -n "$id" ] || continue
     _opencode_sid "$id" >/dev/null || { echo "result=UNKNOWN reason=parse"; return 0; }
     row=$(_opencode_counts "$id") && [ -n "$row" ] || { echo "result=UNKNOWN reason=parse"; return 0; }
-    IFS=$'\t' read -r agent r i cw cr o <<< "$row"
+    IFS=$'\x1f' read -r agent r i cw cr o <<< "$row"
     R=$((R + r)); I=$((I + i)); CW=$((CW + cw)); CR=$((CR + cr)); O=$((O + o))
     [ "$up" = "$sid" ] && up=session
     children+=("child=$agent id=$id depth=$depth parent=$up $(_opencode_fields "$r" "$i" "$cw" "$cr" "$o")")

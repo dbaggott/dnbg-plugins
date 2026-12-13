@@ -9,7 +9,7 @@
  * needs no dependency to load.
  */
 import { spawn } from "node:child_process"
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
@@ -30,10 +30,10 @@ type HookEntry = {
 /** A markdown file's frontmatter keys and its body. Values are a plain scalar or one JSON-style double-quoted string. */
 export function parseMarkdown(file: string): { meta: Record<string, string>; body: string } {
   const text = readFileSync(file, "utf8")
-  const match = /^---\n([\s\S]*?)\n---\n?/.exec(text)
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text)
   if (!match) throw new Error(`${file}: no frontmatter`)
   const meta: Record<string, string> = {}
-  for (const line of match[1].split("\n")) {
+  for (const line of match[1].split(/\r?\n/)) {
     const field = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line)
     if (!field) continue
     const value = field[2]
@@ -46,7 +46,9 @@ export function parseMarkdown(file: string): { meta: Record<string, string>; bod
 export function loadSkills(root = ROOT) {
   return PLUGINS.flatMap((plugin) => {
     const dir = path.join(root, plugin, "skills")
-    return readdirSync(dir).map((name) => {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(path.join(dir, entry.name, "SKILL.md")))
+      .map(({ name }) => {
       const file = path.join(dir, name, "SKILL.md")
       const { meta, body } = parseMarkdown(file)
       if (meta.name !== name) throw new Error(`${file}: name '${meta.name}' is not its directory's`)
@@ -58,7 +60,8 @@ export function loadSkills(root = ROOT) {
 }
 
 /**
- * The Claude-format agent files, as opencode subagents (decision log
+ * The Claude-format agent files, as opencode subagents under the
+ * `dnbg-workflow:<name>` ids the skills dispatch them by (decision log
  * 2026-12-13, 199-D1). The body goes in as `instructions`, which opencode adds
  * to its own prompt where `system` would replace it. `question` is denied, so
  * a dispatched agent stays in delegated mode and asks its dispatcher.
@@ -70,7 +73,7 @@ export function loadAgents(root = ROOT) {
     .map((f) => {
       const { meta, body } = parseMarkdown(path.join(dir, f))
       if (!meta.name || !meta.description) throw new Error(`${f}: no name or description`)
-      return { id: meta.name, description: meta.description, instructions: body }
+      return { id: `dnbg-workflow:${meta.name}`, description: meta.description, instructions: body }
     })
 }
 
@@ -202,7 +205,10 @@ export default {
     // What a session start says, once per session: rules on every request,
     // notices for the user on its first only.
     const starts = new Map<string, Promise<{ context: string; notice: string }>>()
-    const start = (sessionID: string) => {
+    // `fresh` is a session's first request, which is its `startup`: an entry
+    // with a `source` runs only then, so a session resumed after a server
+    // restart is not told the setup notice again mid-conversation.
+    const start = (sessionID: string, fresh: boolean) => {
       let result = starts.get(sessionID)
       if (!result) {
         result = (async () => {
@@ -210,7 +216,7 @@ export default {
           const event = info.parentID ? "subagent-start" : "session-start"
           const input = { event, session_id: sessionID, parent_id: info.parentID ?? "", cwd: info.directory }
           const parts = { context: [] as string[], notice: [] as string[] }
-          for (const entry of hooks.filter((h) => h.event === event)) {
+          for (const entry of hooks.filter((h) => h.event === event && (fresh || !h.source))) {
             const ran = await runAdapter("run", entry.run!, input, entry.timeout, env)
             const out = parseRunOutput(ran.stdout)
             if (out.context) parts.context.push(out.context)
@@ -225,7 +231,8 @@ export default {
     const told = new Set<string>()
 
     await ctx.session.hook("context", async (event: any) => {
-      const { context, notice } = await start(event.sessionID)
+      const fresh = (event.messages ?? []).filter((m: any) => m.role === "user").length <= 1
+      const { context, notice } = await start(event.sessionID, fresh)
       if (context) event.system.push({ type: "text", text: context })
       if (notice && !told.has(event.sessionID)) {
         told.add(event.sessionID)

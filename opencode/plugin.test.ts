@@ -11,7 +11,7 @@ import { createHash } from "node:crypto"
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import plugin, { PLUGINS, parseMarkdown, parseRunOutput, patchPaths } from "./plugin.ts"
+import plugin, { PLUGINS, loadSkills, parseMarkdown, parseRunOutput, patchPaths } from "./plugin.ts"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const TMP = mkdtempSync(path.join(tmpdir(), "dnbg-opencode-"))
@@ -85,16 +85,31 @@ describe("registration", () => {
     expect(gw.description.length).toBeGreaterThan(0)
   })
 
+  test("a stray file beside the skill directories is passed over, and CRLF frontmatter reads", () => {
+    const root = mkdtempSync(path.join(TMP, "root-"))
+    for (const plugin of PLUGINS) {
+      const dir = path.join(root, plugin, "skills", "one")
+      execFileSync("mkdir", ["-p", dir])
+      writeFileSync(path.join(dir, "SKILL.md"), "---\r\nname: one\r\ndescription: d\r\n---\r\nbody\r\n")
+      writeFileSync(path.join(root, plugin, "skills", ".DS_Store"), "")
+    }
+    const loaded = loadSkills(root)
+    expect(loaded.map((s) => s.id)).toEqual(PLUGINS.map((p) => `${p}:one`))
+    expect(loaded[0].description).toBe("d")
+  })
+
   test("no dnbg-comforts skill is registered", () => {
     expect(skills.some((s) => s.id.startsWith("dnbg-comforts:"))).toBe(false)
   })
 
   test("both orchestrate agents, as subagents that cannot ask the operator", () => {
-    expect([...agents.keys()].sort()).toEqual(["author-orchestrated", "reviewer-orchestrated"])
+    // The ids orchestrate and git-workflow dispatch them by.
+    expect([...agents.keys()].sort()).toEqual(["dnbg-workflow:author-orchestrated", "dnbg-workflow:reviewer-orchestrated"])
     for (const a of agents.values()) {
       expect(a.mode).toBe("subagent")
       expect(a.description.length).toBeGreaterThan(0)
-      expect(a.instructions).toBe(parseMarkdown(path.join(ROOT, "dnbg-workflow/agents", `${a.id}.md`)).body)
+      const file = path.join(ROOT, "dnbg-workflow/agents", `${a.id.replace("dnbg-workflow:", "")}.md`)
+      expect(a.instructions).toBe(parseMarkdown(file).body)
       expect(a.permissions).toContainEqual({ action: "question", resource: "*", effect: "deny" })
     }
   })
