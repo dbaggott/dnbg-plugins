@@ -127,6 +127,10 @@ func TestAskLabelAgreesWithSchema(t *testing.T) {
 		`{"version":1,"writer":"w","turn":3,"asks":[{"kind":"check","text":"t","subject":"ftp://x"}]}`,
 		`{"version":1,"writer":"w","turn":3,"asks":[{"kind":"check","text":"t","subject":"https:///x"}]}`,
 		`{"version":1,"writer":"w","turn":3,"asks":[{"kind":"check","text":"t","more":1}]}`,
+		`{"version":1,"writer":"w","turn":3,"asks":[]}}`,
+		`{"version":1,"writer":"w","turn":3,"asks":[]} {}`,
+		`{"version":1,"writer":"w","turn":3,"asks":[{"kind":"check","text":"t","subject":"HTTPS://x.y"}]}`,
+		`{"version":1,"writer":"w","turn":3,"asks":[{"kind":"check","text":"t","subject":"http://?q"}]}`,
 	}
 	for _, c := range cases {
 		schemaOK := validate(t, s, []byte(c)) == nil

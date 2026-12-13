@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/herdr"
 )
 
 // DefaultSnooze is how long a snooze lasts when the press names no length.
@@ -28,6 +30,9 @@ func (in *Inbox) Act(ctx context.Context, p Press, now time.Time) ActResult {
 		return failed(err)
 	}
 	t, err := in.Herdr.Get(ctx, address)
+	if herdr.IsNotFound(err) {
+		return stale()
+	}
 	if err != nil {
 		return failed(err)
 	}
@@ -47,7 +52,7 @@ func (in *Inbox) Act(ctx context.Context, p Press, now time.Time) ActResult {
 		}
 	}
 	if action == nil {
-		return ActResult{Version: ProtocolVersion, Result: ResultStale, Message: "the item or the action no longer exists"}
+		return stale()
 	}
 	if action.Kind != ActionEffect {
 		return failed(fmt.Errorf("%s is a navigate action, which the surface runs", action.ID))
@@ -75,6 +80,10 @@ func (in *Inbox) Act(ctx context.Context, p Press, now time.Time) ActResult {
 		return failed(err)
 	}
 	return ActResult{Version: ProtocolVersion, Result: ResultOK}
+}
+
+func stale() ActResult {
+	return ActResult{Version: ProtocolVersion, Result: ResultStale, Message: "the item or the action no longer exists"}
 }
 
 func failed(err error) ActResult {

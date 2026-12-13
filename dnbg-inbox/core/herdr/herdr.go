@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -16,6 +17,30 @@ import (
 // Runner runs `hc` with args and returns what it printed on stdout.
 type Runner interface {
 	Run(ctx context.Context, args ...string) ([]byte, error)
+}
+
+// Error is a failed `hc` call. Kind is the error kind `hc --json` reports,
+// such as not_found, or empty when it reported none.
+type Error struct {
+	Command string
+	Kind    string
+	Message string
+}
+
+func (e *Error) Error() string {
+	if e.Kind == "" {
+		return "hc " + e.Command + ": " + e.Message
+	}
+	return "hc " + e.Command + ": " + e.Kind + ": " + e.Message
+}
+
+// NotFound is the error kind of a terminal hc does not know.
+const NotFound = "not_found"
+
+// IsNotFound reports whether err is hc saying the terminal does not exist.
+func IsNotFound(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Kind == NotFound
 }
 
 // ExecRunner runs the `hc` found on PATH.
@@ -27,7 +52,17 @@ func (ExecRunner) Run(ctx context.Context, args ...string) ([]byte, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("hc %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
+		e := &Error{Command: args[0], Message: err.Error() + ": " + strings.TrimSpace(stderr.String())}
+		var report struct {
+			Error struct {
+				Kind    string `json:"kind"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal(stderr.Bytes(), &report) == nil && report.Error.Kind != "" {
+			e.Kind, e.Message = report.Error.Kind, report.Error.Message
+		}
+		return nil, e
 	}
 	return out, nil
 }

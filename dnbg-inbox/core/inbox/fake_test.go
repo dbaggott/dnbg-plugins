@@ -17,10 +17,15 @@ type fakeHC struct {
 	terms   map[string]*herdr.Terminal
 	screens map[string]string
 	calls   [][]string
+	// listed are addresses `ls` lists that `get` does not know: terminals
+	// that ended between the two calls.
+	listed []string
+	// fail holds addresses whose every call fails.
+	fail map[string]bool
 }
 
 func newFakeHC(terms ...herdr.Terminal) *fakeHC {
-	f := &fakeHC{terms: map[string]*herdr.Terminal{}, screens: map[string]string{}}
+	f := &fakeHC{terms: map[string]*herdr.Terminal{}, screens: map[string]string{}, fail: map[string]bool{}}
 	for i := range terms {
 		t := terms[i]
 		if t.Labels == nil {
@@ -39,6 +44,7 @@ func (f *fakeHC) Run(_ context.Context, args ...string) ([]byte, error) {
 		for a := range f.terms {
 			addrs = append(addrs, a)
 		}
+		addrs = append(addrs, f.listed...)
 		sort.Strings(addrs)
 		var resp struct {
 			Terminals []map[string]string `json:"terminals"`
@@ -51,9 +57,12 @@ func (f *fakeHC) Run(_ context.Context, args ...string) ([]byte, error) {
 	if len(args) < 4 || args[1] != "--json" || args[2] != "--" {
 		return nil, fmt.Errorf("fake hc: unexpected argv %q", args)
 	}
+	if f.fail[args[3]] {
+		return nil, &herdr.Error{Command: args[0], Kind: "unavailable", Message: "fake failure"}
+	}
 	t, ok := f.terms[args[3]]
 	if !ok {
-		return nil, fmt.Errorf("fake hc: no terminal %s", args[3])
+		return nil, &herdr.Error{Command: args[0], Kind: herdr.NotFound, Message: "no terminal " + args[3]}
 	}
 	switch args[0] {
 	case "get":
@@ -101,9 +110,9 @@ func agent(address, state string, turn uint64, labels map[string]string) herdr.T
 
 func items(t *testing.T, f *fakeHC, nowMs int64) []Item {
 	t.Helper()
-	its, err := f.inbox().Items(context.Background(), nowMs)
-	if err != nil {
-		t.Fatalf("Items: %v", err)
+	its, errs, err := f.inbox().Items(context.Background(), nowMs)
+	if err != nil || len(errs) != 0 {
+		t.Fatalf("Items: %v %v", err, errs)
 	}
 	return its
 }

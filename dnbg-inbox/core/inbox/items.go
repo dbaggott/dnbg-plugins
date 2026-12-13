@@ -72,25 +72,31 @@ func New(client herdr.Client) *Inbox {
 }
 
 // Items returns the items of every live terminal, leaving out those
-// dismissed or snoozed for the current turn.
-func (in *Inbox) Items(ctx context.Context, nowMs int64) ([]Item, error) {
+// dismissed or snoozed for the current turn. A terminal that fails is left
+// out too, with its error in errs, so it hides no other agent's items; a
+// terminal that ended since the list was read is left out silently.
+func (in *Inbox) Items(ctx context.Context, nowMs int64) (items []Item, errs []error, err error) {
 	addrs, err := in.Herdr.List(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	items := []Item{}
+	items = []Item{}
 	for _, a := range addrs {
 		t, err := in.Herdr.Get(ctx, a)
-		if err != nil {
-			return nil, err
+		if herdr.IsNotFound(err) {
+			continue
 		}
-		its, err := in.TerminalItems(ctx, t)
-		if err != nil {
-			return nil, err
+		if err == nil {
+			var its []Item
+			if its, err = in.TerminalItems(ctx, t); err == nil {
+				items = append(items, Visible(its, t, nowMs)...)
+			}
 		}
-		items = append(items, Visible(its, t, nowMs)...)
+		if err != nil {
+			errs = append(errs, err)
+		}
 	}
-	return items, nil
+	return items, errs, nil
 }
 
 // TerminalItems returns every item of one terminal, hidden ones included.

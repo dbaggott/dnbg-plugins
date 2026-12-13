@@ -124,6 +124,22 @@ func TestDoneAgentWithLabel(t *testing.T) {
 	}
 }
 
+func TestOneTerminalDoesNotHideTheRest(t *testing.T) {
+	f := newFakeHC(agent("t1", StateBlocked, 1, nil), agent("t2", StateIdle, 1, nil), agent("t3", StateBlocked, 1, nil))
+	f.listed = []string{"t0"}
+	f.fail["t2"] = true
+	its, errs, err := f.inbox().Items(t.Context(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(its); !reflect.DeepEqual(got, []string{"t1:1:g", "t3:1:g"}) {
+		t.Errorf("ids = %v", got)
+	}
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "fake failure") {
+		t.Errorf("errs = %v, want t2's failure alone", errs)
+	}
+}
+
 func TestAgentActionsAreTheSameOnEveryItem(t *testing.T) {
 	f := newFakeHC(agent("t1", StateIdle, 7, map[string]string{AskLabelKey: labelJSON(t, twoAsks(7))}))
 	its := items(t, f, now)

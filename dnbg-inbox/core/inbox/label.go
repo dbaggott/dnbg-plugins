@@ -5,11 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
+	"io"
+	"regexp"
 )
 
 // AskLabelKey is the terminal label a workflow writes its asks to.
 const AskLabelKey = "inbox.ask"
+
+// subjectURL is the schema's pattern for an ask's subject.
+var subjectURL = regexp.MustCompile(`^https?://[^/]`)
 
 // ParseAskLabel decodes and validates an `inbox.ask` value against
 // protocol/ask-label.schema.json; the tests hold the two to the same cases.
@@ -27,7 +31,7 @@ func ParseAskLabel(value string) (AskLabel, error) {
 	if err := dec.Decode(&wire); err != nil {
 		return l, err
 	}
-	if dec.More() {
+	if _, err := dec.Token(); err != io.EOF {
 		return l, errors.New("trailing data after the JSON object")
 	}
 	if wire.Version == nil {
@@ -55,11 +59,8 @@ func ParseAskLabel(value string) (AskLabel, error) {
 		if a.Text == "" {
 			return l, fmt.Errorf("asks[%d]: text is empty", i)
 		}
-		if a.Subject != "" {
-			u, err := url.Parse(a.Subject)
-			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-				return l, fmt.Errorf("asks[%d]: subject %q is not an http(s) URL", i, a.Subject)
-			}
+		if a.Subject != "" && !subjectURL.MatchString(a.Subject) {
+			return l, fmt.Errorf("asks[%d]: subject %q is not an http(s) URL", i, a.Subject)
 		}
 	}
 	return l, nil

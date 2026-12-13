@@ -15,6 +15,7 @@ func TestActStale(t *testing.T) {
 		{"no such action", "t1:7:0", "merge"},
 		{"agent working now", "t2:7:g", ActReply},
 		{"terminal not an agent", "t3:7:g", ActReply},
+		{"terminal gone", "t9:7:g", ActDismiss},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

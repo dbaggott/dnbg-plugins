@@ -8,7 +8,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -58,10 +57,13 @@ func ls(ctx context.Context, in *inbox.Inbox, args []string, now func() time.Tim
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return 2
 	}
-	items, err := in.Items(ctx, now().UnixMilli())
+	items, errs, err := in.Items(ctx, now().UnixMilli())
 	if err != nil {
 		fmt.Fprintf(stderr, "dnbg-inbox ls: %v\n", err)
 		return 1
+	}
+	for _, e := range errs {
+		fmt.Fprintf(stderr, "dnbg-inbox ls: skipped a terminal: %v\n", e)
 	}
 	if *asJSON {
 		return writeJSON(stdout, stderr, inbox.ItemList{Version: inbox.ProtocolVersion, Items: items})
@@ -109,9 +111,7 @@ func writeJSON(stdout, stderr io.Writer, v any) int {
 	enc := json.NewEncoder(stdout)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(v); err != nil {
-		if !errors.Is(err, io.ErrClosedPipe) {
-			fmt.Fprintf(stderr, "dnbg-inbox: %v\n", err)
-		}
+		fmt.Fprintf(stderr, "dnbg-inbox: %v\n", err)
 		return 1
 	}
 	return 0
