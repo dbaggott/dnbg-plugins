@@ -170,30 +170,22 @@ harness_session_usage() {  # <nonce>
 
 # --- the current call's shell process -------------------------------------------
 #
-# The Bash tool spawns `<shell> -c '<preamble> && eval '\''<command>'\'' …'` as a
-# child of the `claude` process, with each `'` in the command written
-# `'"'"'`. The ancestor whose parent is `claude` (CLAUDE_PID when set) is that
-# shell. Its argv comes from /proc where there is one, NUL-separated and exact;
-# otherwise from `ps`, which on macOS renders a control character as a
-# backslash and three octal digits, decoded here.
+# The Bash tool spawns `<shell> -c '<preamble> && eval '\''<command>'\'' && pwd -P
+# >| <file>'` as a child of the `claude` process, with each `'` in the command
+# written `'"'"'`. That shell is the ancestor whose parent is CLAUDE_PID; where
+# CLAUDE_PID is unset, it is the nearest ancestor whose argv has that shape.
+# Its argv comes from /proc where there is one, NUL-separated and exact;
+# otherwise from `ps`, which on macOS prints a control character as a
+# backslash and three octal digits but a backslash as itself. A `\NNN` there is
+# either, so both spellings of the command are offered.
 
 DNBG_PROC_ROOT=${DNBG_PROC_ROOT:-/proc}
 
-_claude_is_claude() {  # <pid>
-  if [ -n "${CLAUDE_PID:-}" ]; then
-    [ "$1" = "$CLAUDE_PID" ]
-  else
-    local comm; comm=$(ps -o comm= -p "$1" 2>/dev/null) || return 1
-    comm=${comm%"${comm##*[![:space:]]}"}
-    [ "${comm##*/}" = claude ]
-  fi
-}
-
 # The -c script of <pid>'s argv: the argument after the first `zsh`, `bash` or
 # `sh` followed by `-c`, so a wrapper in front of the shell, such as a shell
-# prefix, still reads.
+# prefix, still reads. Returns 1 for none, and 3 when it came from `ps`.
 _claude_script() {  # <pid>
-  local argv=() a i decoded='' ch
+  local argv=() a i
   if [ -r "$DNBG_PROC_ROOT/$1/cmdline" ]; then
     while IFS= read -r -d '' a; do argv+=("$a"); done < "$DNBG_PROC_ROOT/$1/cmdline"
     for ((i = 0; i + 2 < ${#argv[@]}; i++)); do
@@ -204,11 +196,14 @@ _claude_script() {  # <pid>
     return 1
   fi
   a=$(ps -ww -o command= -p "$1" 2>/dev/null) || return 1
-  if [[ $a =~ (^|[ /])(zsh|bash|sh)\ -c\  ]]; then
-    a=${a#*"${BASH_REMATCH[0]}"}
-  else
-    return 1
-  fi
+  [[ $a =~ (^|[ /])(zsh|bash|sh)\ -c\  ]] || return 1
+  printf '%s' "${a#*"${BASH_REMATCH[0]}"}"
+  return 3
+}
+
+# <text> with each backslash and three octal digits made the byte they name.
+_claude_ps_decode() {  # <text>
+  local a=$1 decoded='' ch
   while [[ $a =~ \\([0-7]{3}) ]]; do
     decoded+=${a%%"${BASH_REMATCH[0]}"*}
     printf -v ch '%b' "\\0${BASH_REMATCH[1]}"
@@ -237,19 +232,36 @@ _claude_unwrap() {  # <script>
   printf '%s' "$cmd"
 }
 
+# Is <pid> the call's shell? Sets SCRIPT and SCRIPT_STATUS for the caller.
+_claude_is_call_shell() {  # <pid> <ppid>
+  SCRIPT_STATUS=0
+  SCRIPT=$(_claude_script "$1"; r=$?; printf x; exit "$r") || SCRIPT_STATUS=$?
+  SCRIPT=${SCRIPT%x}
+  if [ -n "${CLAUDE_PID:-}" ]; then
+    [ "$2" = "$CLAUDE_PID" ]
+  else
+    [ "$SCRIPT_STATUS" != 1 ] && [[ $SCRIPT == *" eval '"*" && pwd -P >| "* ]]
+  fi
+}
+
 harness_call_shell() {
-  local pid=$$ ppid start script cmd
+  local pid=$$ ppid start cmd SCRIPT SCRIPT_STATUS
   while :; do
     ppid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ') || return 2
     [ -n "$ppid" ] && [ "$ppid" -gt 1 ] 2>/dev/null || return 2
-    _claude_is_claude "$ppid" && break
+    _claude_is_call_shell "$pid" "$ppid" && break
     pid=$ppid
   done
+  [ "$SCRIPT_STATUS" != 1 ] || return 2
   start=$(ps -o lstart= -p "$pid" 2>/dev/null | tr -cd 'A-Za-z0-9') || return 2
   [ -n "$start" ] || return 2
-  script=$(_claude_script "$pid"; printf x) || return 2
-  cmd=$(_claude_unwrap "${script%x}" && printf x) || return 2
-  [ -n "$cmd" ] || return 2
+  CALL_COMMANDS=()
+  if [ "$SCRIPT_STATUS" = 3 ]; then
+    cmd=$(_claude_unwrap "$(_claude_ps_decode "$SCRIPT"; printf x)" && printf x) || return 2
+    CALL_COMMANDS+=("${cmd%x}")
+  fi
+  cmd=$(_claude_unwrap "$SCRIPT" && printf x) || return 2
+  [ "${CALL_COMMANDS[0]-}" = "${cmd%x}" ] || CALL_COMMANDS+=("${cmd%x}")
   # shellcheck disable=SC2034  # lib-harness.sh's harness_hooks_live reads them
-  CALL_PID=$pid CALL_START=$start CALL_COMMAND=${cmd%x}
+  CALL_PID=$pid CALL_START=$start
 }

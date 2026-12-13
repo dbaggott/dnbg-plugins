@@ -58,8 +58,8 @@
 #
 # Reasons: bad-args, bad-repo, unsupported-forge, unknown-role, bad-role-data,
 # bad-config, not-configured, shared-identity, no-login, credential,
-# operator-auth, and, for a role write only, hooks-not-live and
-# unreadable-command: with a session id, a role write first checks that dnbg's
+# operator-auth, and, for a role write only, hooks-not-live,
+# state-not-writable and unreadable-command: with a session id, a role write first checks that dnbg's
 # hooks ran for this call (lib-harness.sh, `harness_hooks_live`), and runs
 # nothing when they did not. The read-only modes, and the credential
 # git-credential-as-role.sh asks for, never check.

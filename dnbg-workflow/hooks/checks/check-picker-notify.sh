@@ -12,7 +12,8 @@
 # so a picker that failed, or that the operator declined, leaves the
 # notification standing.
 #
-# A denial writes the marker too, so the re-issued picker passes.
+# A denial writes the marker too, so the re-issued picker passes: a session
+# without the notify tool is denied once per picker.
 #
 # Claude Code does not wait for a notification's hook before starting the
 # picker's when both calls are in one message. The marker is there in time
@@ -64,6 +65,7 @@ cat <<EOF
 BLOCKED by dnbg-workflow:check-picker-notify — no \`$NOTIFY\` call since the operator's last prompt or
 your last picker, which the always-on rule
 "Notify when the operator owes an action" asks for.
-Load \`$NOTIFY\` if it is deferred and call it, then ask again.
+Load \`$NOTIFY\` if it is deferred and call it, then ask again; if this
+session has no such tool, ask again and say so.
 EOF
 exit "$DNBG_DENY"

@@ -14,9 +14,10 @@
 #   harness_context_size [agent]          context-size.sh's result line
 #   harness_session_usage <nonce>         session-usage.sh's result lines
 #   harness_call_shell                    the current call's shell process: sets
-#                                         CALL_PID, CALL_START and CALL_COMMAND,
-#                                         or returns 2 when its argv is not in
-#                                         the shape the entry expects
+#                                         CALL_PID, CALL_START and CALL_COMMANDS,
+#                                         the command's possible spellings, or
+#                                         returns 2 when its argv is not in the
+#                                         shape the entry expects
 #
 # Everything else here is harness-neutral: which harness this is, dnbg's
 # session-state directory, and the hook liveness records.
@@ -28,11 +29,14 @@ DNBG_DENY=10
 LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # The harness this process runs under, from the variables each one sets in the
-# commands its agent runs. Codex comes before Claude because Codex hooks also
-# get `CLAUDE_PLUGIN_ROOT`. A hook adapter, which knows its harness, sets
-# DNBG_HARNESS. With nothing set it is Claude, today's only supported harness.
+# commands its agent runs. A session started from inside another harness's
+# shell inherits that one's variables, so a session id of Claude's own wins;
+# `CLAUDE_PLUGIN_ROOT` decides nothing, since Codex hooks get it too. A hook
+# adapter, which knows its harness, sets DNBG_HARNESS. With nothing set it is
+# Claude, today's only supported harness.
 harness_name() {
   if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"
+  elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then echo claude
   elif [ -n "${CODEX_THREAD_ID:-}${CODEX_SESSION_ID:-}" ]; then echo codex
   elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then echo agy
   elif [ -n "${OPENCODE_SESSION_ID:-}" ]; then echo opencode
@@ -125,10 +129,11 @@ harness_record_call() {  # <session> <command>
 # Prints nothing and returns 0 when live or when there is no session id.
 # Otherwise prints a reason and a line saying what to do, and returns 1:
 #   hooks-not-live      no run left for this command
+#   state-not-writable  a run is there, but this call cannot rename it
 #   unreadable-command  the shell's argv is not in the shape this harness's
 #                       entry expects
 harness_hooks_live() {
-  local dir calls run claimed CALL_PID CALL_START CALL_COMMAND
+  local dir cmd calls run found='' CALL_PID CALL_START CALL_COMMANDS=()
   dir=$(harness_state_dir) || return 0
   [ -n "$HARNESS_SUPPORTED" ] || return 0
   if ! harness_call_shell; then
@@ -136,13 +141,23 @@ harness_hooks_live() {
     echo "dnbg cannot read this harness's command line ($HARNESS), so it cannot check that its hooks ran. Update dnbg; the hooks themselves are not the problem."
     return 1
   fi
-  calls="$dir/calls/$(harness_command_key "$CALL_COMMAND")"
-  claimed="$calls/claimed-$CALL_PID-$CALL_START"
-  [ -e "$claimed" ] && return 0
-  for run in "$calls"/run.*; do
-    [ -e "$run" ] || continue
-    mv "$run" "$claimed" 2>/dev/null && return 0
+  for cmd in "${CALL_COMMANDS[@]}"; do
+    calls="$dir/calls/$(harness_command_key "$cmd")"
+    [ -e "$calls/claimed-$CALL_PID-$CALL_START" ] && return 0
   done
+  for cmd in "${CALL_COMMANDS[@]}"; do
+    calls="$dir/calls/$(harness_command_key "$cmd")"
+    for run in "$calls"/run.*; do
+      [ -e "$run" ] || continue
+      mv "$run" "$calls/claimed-$CALL_PID-$CALL_START" 2>/dev/null && return 0
+      [ ! -e "$run" ] || found=1
+    done
+  done
+  if [ -n "$found" ]; then
+    echo state-not-writable
+    echo "dnbg's hooks ran for this command, but this call cannot write to $dir, as in a sandbox that blocks it. Allow writes there, then run the command again."
+    return 1
+  fi
   echo hooks-not-live
   echo "dnbg's hooks did not run for this command, so nothing is being enforced. Enable the dnbg-workflow plugin, grant its hooks trust if this harness asks for it, or start a fresh session, then run the command again."
   return 1

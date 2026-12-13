@@ -49,7 +49,7 @@
 # Every mode first checks, with a session id, that dnbg's hooks ran for this
 # call (lib-harness.sh, `harness_hooks_live`). When they did not, it writes and
 # reads nothing:
-#   result=ERROR reason=hooks-not-live|unreadable-command now=<iso>
+#   result=ERROR reason=hooks-not-live|state-not-writable|unreadable-command now=<iso>
 # with what to do on stderr.
 #
 # With `--handover`, the same OWN check, then one comment, `Handed over by an

@@ -43,14 +43,19 @@ calls_dir() { echo "$XDG_STATE_HOME/dnbg-plugins/claude/$SID/calls"; }
 }
 
 @test "each harness is told apart by the variables it sets" {
-  run env CODEX_THREAD_ID=t CLAUDE_PLUGIN_ROOT=/x bash -c ". '$LIB'; echo \$HARNESS"
+  run env -u CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID=t CLAUDE_PLUGIN_ROOT=/x bash -c ". '$LIB'; echo \$HARNESS"
   [ "$output" = codex ]
-  run env ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$LIB'; echo \$HARNESS"
+  run env -u CLAUDE_CODE_SESSION_ID ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$LIB'; echo \$HARNESS"
   [ "$output" = agy ]
-  run env OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS"
+  run env -u CLAUDE_CODE_SESSION_ID OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS"
   [ "$output" = opencode ]
-  run env DNBG_HARNESS=claude CODEX_THREAD_ID=t bash -c ". '$LIB'; echo \$HARNESS"
+  run env -u CLAUDE_CODE_SESSION_ID DNBG_HARNESS=claude CODEX_THREAD_ID=t bash -c ". '$LIB'; echo \$HARNESS"
   [ "$output" = claude ]
+}
+
+@test "a Claude session started from another harness's shell is Claude's" {
+  run env CODEX_THREAD_ID=t OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "claude $SID" ]
 }
 
 @test "the session-state directory is per harness and session under XDG_STATE_HOME" {
@@ -96,7 +101,7 @@ calls_dir() { echo "$XDG_STATE_HOME/dnbg-plugins/claude/$SID/calls"; }
   expected='mkdir -p /Users/someone/git/dnbg-plugins/.worktrees/harness-interface-claude/tests/fixtures/harness; p=$$; while :; do pp=$(ps -o ppid= -p $p | tr -d '"' '"'); [ "$pp" = "$CLAUDE_PID" ] && break; p=$pp; done
 echo "it'"'"'s \"quoted\" and '"'"'single'"'"'" >/dev/null
 ps -ww -o command= -p $p | sed "s#/Users/someone/#/Users/someone/#g" > /Users/someone/git/dnbg-plugins/.worktrees/harness-interface-claude/tests/fixtures/harness/claude-ps-command.txt; cat /Users/someone/git/dnbg-plugins/.worktrees/harness-interface-claude/tests/fixtures/harness/claude-ps-command.txt; claude --version'
-  run env FAKE_CALLER=4300 bash -c ". '$LIB'; harness_call_shell; printf '%s|%s|%s' \"\$CALL_PID\" \"\$CALL_START\" \"\$CALL_COMMAND\""
+  run env FAKE_CALLER=4300 bash -c ". '$LIB'; harness_call_shell; printf '%s|%s|%s' \"\$CALL_PID\" \"\$CALL_START\" \"\${CALL_COMMANDS[0]}\""
   [ "$status" -eq 0 ]
   [ "$output" = "4300|SatDec122000002026|$expected" ]
 }
@@ -106,7 +111,7 @@ ps -ww -o command= -p $p | sed "s#/Users/someone/#/Users/someone/#g" > /Users/so
   fake_shell 4301 "Sat Dec 12 20:00:00 2026" "unused"
   mkdir -p "$DNBG_PROC_ROOT/4301"
   printf '/bin/bash\0-c\0%s\0' "$(claude_argv $'echo "a b"\nls')" > "$DNBG_PROC_ROOT/4301/cmdline"
-  run env FAKE_CALLER=4301 bash -c ". '$LIB'; harness_call_shell; printf '%s' \"\$CALL_COMMAND\""
+  run env FAKE_CALLER=4301 bash -c ". '$LIB'; harness_call_shell; printf '%s' \"\${CALL_COMMANDS[0]}\""
   [ "$output" = $'echo "a b"\nls' ]
 }
 
@@ -114,8 +119,42 @@ ps -ww -o command= -p $p | sed "s#/Users/someone/#/Users/someone/#g" > /Users/so
   fake_ps_setup
   fake_shell 4303 "Sat Dec 12 20:00:00 2026" \
     "/usr/bin/sandbox-exec -p (version 1) /bin/zsh -c source /s.sh && { eval 'echo '\"'\"'x y'\"'\"''; } && pwd -P >| /tmp/c"
-  run env FAKE_CALLER=4303 bash -c ". '$LIB'; harness_call_shell; printf '%s' \"\$CALL_COMMAND\""
+  run env FAKE_CALLER=4303 bash -c ". '$LIB'; harness_call_shell; printf '%s' \"\${CALL_COMMANDS[0]}\""
   [ "$output" = "echo 'x y'" ]
+}
+
+@test "on ps, a literal backslash and octal digits in the command still match" {
+  fake_ps_setup
+  # ps prints a newline as \012 and a backslash as itself, so this argv is
+  # what a command holding a literal \033 looks like.
+  cmd='printf '"'"'\033[1m'"'"'; claim-issue.sh o/r 1'
+  fake_shell 5001 "Mon Jan  5 10:00:00 2026" "$(claude_argv "$cmd")"
+  record "$cmd"
+  check_as 5001
+  [ "$status" -eq 0 ]
+}
+
+@test "without CLAUDE_PID, the call's shell is the nearest ancestor of Claude's shape" {
+  fake_ps_setup
+  unset CLAUDE_PID
+  fake_shell 4304 "Sat Dec 12 20:00:00 2026" "$(claude_argv 'x.sh')"
+  echo 77 > "$PS_TABLE/4304/ppid"
+  mkdir -p "$PS_TABLE/77"; echo 1 > "$PS_TABLE/77/ppid"; echo node > "$PS_TABLE/77/command"
+  run env -u CLAUDE_PID FAKE_CALLER=4304 bash -c ". '$LIB'; harness_call_shell; printf '%s|%s' \"\$CALL_PID\" \"\${CALL_COMMANDS[0]}\""
+  [ "$output" = "4304|x.sh" ]
+}
+
+@test "a run the call cannot rename is reported as an unwritable state directory" {
+  [ "$(id -u)" != 0 ] || skip "root renames in a read-only directory"
+  fake_ps_setup
+  fake_shell 5001 "Mon Jan  5 10:00:00 2026" "$(claude_argv 'x.sh')"
+  record 'x.sh'
+  chmod a-w "$(calls_dir)"/*
+  check_as 5001
+  chmod u+w "$(calls_dir)"/*
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = state-not-writable ]
+  [[ "${lines[1]}" == *"cannot write to"* ]]
 }
 
 @test "an argv of an unknown shape fails with its own message, not the hooks fix" {

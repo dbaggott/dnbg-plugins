@@ -6,7 +6,7 @@ The skills name what to do, not the tool that does it. Here:
   adds "Other". Without it among your tools you are in *delegated mode*:
   `issue-workflow`'s `references/delegated.md`.
 - **Notify the operator**: call `PushNotification`, loading it if it is
-  deferred.
+  deferred; a session without it has nothing to call.
 - **Start a watch**: a Bash call with `run_in_background: true` and
   `timeout: 7200000`, without which a headless session stops it after 10
   minutes with no result line. Its exit wakes you.
