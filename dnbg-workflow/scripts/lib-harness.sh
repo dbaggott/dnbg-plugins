@@ -47,6 +47,16 @@
 #   harness_client_floor                  the oldest client version x.y.z the
 #                                         installed dnbg plugins support
 #
+# and may define, where its harness reports more than the hook records show:
+#
+#   harness_hooks_ready                   0 when nothing the harness reports
+#                                         stops dnbg's hooks running for this
+#                                         call; otherwise prints a reason and a
+#                                         line saying what to do, and returns 1
+#   harness_setup_checks                  setup-check.sh's lines for this
+#                                         harness, `check=<name> state=<ok|open|
+#                                         unknown> …`, one per check
+#
 # Everything else here is harness-neutral: which harness this is, the phrase
 # lookup, dnbg's session-state directory, and the hook liveness records.
 
@@ -96,6 +106,8 @@ else
   harness_client_version() { :; }
   harness_client_floor() { :; }
 fi
+declare -F harness_hooks_ready >/dev/null || harness_hooks_ready() { :; }
+declare -F harness_setup_checks >/dev/null || harness_setup_checks() { :; }
 
 # --- phrases -------------------------------------------------------------------
 #
@@ -200,7 +212,8 @@ harness_record_call() {  # <session> <command>
 # one run, one wins and the other tries the next.
 #
 # Prints nothing and returns 0 when live or when there is no session id.
-# Otherwise prints a reason and a line saying what to do, and returns 1:
+# Otherwise prints a reason and a line saying what to do, and returns 1: the
+# harness's own from harness_hooks_ready, checked first, or
 #   hooks-not-live      no run left for this command
 #   state-not-writable  a run is there, but this call cannot rename it
 #   unreadable-command  the shell's argv is not in the shape this harness's
@@ -209,6 +222,7 @@ harness_hooks_live() {
   local dir cmd calls run found='' CALL_PID CALL_START CALL_COMMANDS=()
   dir=$(harness_state_dir) || return 0
   [ -n "$HARNESS_SUPPORTED" ] || return 0
+  harness_hooks_ready || return 1
   if ! harness_call_shell; then
     echo unreadable-command
     echo "dnbg cannot read this harness's command line ($HARNESS), so it cannot check that its hooks ran. Update dnbg; the hooks themselves are not the problem."

@@ -1,0 +1,77 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh run inject-rules.sh",
+            "timeout": 10,
+            "additionalContextLimit": 24000
+          },
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh run role-fallback-notice.sh",
+            "timeout": 10,
+            "additionalContextLimit": 24000
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh run setup-nudge.sh",
+            "timeout": 10,
+            "additionalContextLimit": 24000
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh run inject-rules-subagent.sh",
+            "timeout": 10,
+            "additionalContextLimit": 24000
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check check-worktree",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check record-call",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check check-issue-create",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check check-retrospectives",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

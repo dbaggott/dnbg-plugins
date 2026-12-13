@@ -12,8 +12,14 @@
 . "$LIB_HARNESS_DIR/lib-usage.sh"
 
 # Claude Code copies an installed plugin to
-# <config dir>/plugins/cache/<marketplace>/<plugin>/<version>.
-harness_install_patterns() { echo '*/plugins/cache/*/dnbg-workflow/'; }
+# <config dir>/plugins/cache/<marketplace>/<plugin>/<version>, the config dir
+# being ~/.claude unless CLAUDE_CONFIG_DIR is set. Codex's cache has the same
+# shape under its own home, so the patterns name Claude's.
+harness_install_patterns() {
+  local config=${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}
+  [ -d "$config" ] && config=$(cd "$config" && pwd -P)
+  printf '%s\n' "$config/plugins/cache/*/dnbg-workflow/" '*/.claude/plugins/cache/*/dnbg-workflow/'
+}
 
 harness_session_id() { printf '%s\n' "${CLAUDE_CODE_SESSION_ID:-}"; }
 

@@ -50,6 +50,7 @@ its check is in `open`:
 | `tools`, `gh-auth` or `client` | `references/environment.md` |
 | `owners` | `references/owners.md` |
 | `roles` | `references/roles.md` |
+| `codex-sandbox` or `codex-trust` | `references/codex.md` |
 
 The user may stop at any check. Go to step 3 with whatever is left.
 
@@ -69,6 +70,11 @@ it before or between:
 >   `/dnbg-workflow:setup` again.
 > - ❌ **Claude Code:** `<version>`, older than `<floor>`. Update it, then run
 >   `/dnbg-workflow:setup` again.
+> - ❌ **Codex sandbox:** this session runs in Codex's sandbox, where dnbg
+>   cannot work. Start Codex with `--sandbox danger-full-access`, then run the
+>   setup again.
+> - ❌ **Codex hook trust:** Codex skips `<n>` of dnbg's hooks. Run the setup
+>   again, then start a new session.
 > - ✅ **Accounts:** `<account>` and `<account>`. Change with
 >   `/dnbg-workflow:setup owners`. *(or: ❌ none, so the workflow applies to no
 >   repo. Set them with `/dnbg-workflow:setup owners`.)*
@@ -111,7 +117,11 @@ Every ❌ line comes first, then the rest, each group in the order above. Which
 lines there are, and what each says:
 
 - **Tools**, **gh login** and **Claude Code** each appear only while its check,
-  `tools`, `gh-auth` or `client`, is in `open`.
+  `tools`, `gh-auth` or `client`, is in `open`; on another harness the client
+  line names that harness.
+- **Codex sandbox** and **Codex hook trust** each appear only while its check,
+  `codex-sandbox` or `codex-trust`, is in `open`, `<n>` being the trust line's
+  `untrusted=`.
 - **Accounts** is the list set during this run, else `value=` on the
   `check=owners` line. Where `references/owners.md` left a value unsaved, the
   line is the ❌ it gives.

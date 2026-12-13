@@ -1,0 +1,22 @@
+{
+  "hook": {
+    "session_id": "01a270c0-433f-78e3-a6a8-a77ede1eae62",
+    "turn_id": "01a270c0-46a4-74b3-a2c0-a51bab9918ca",
+    "transcript_path": "/tmp/codex-fixture/codex-home/sessions/2026/12/13/rollout-2026-12-13T10-52-58-01a270c0-433f-78e3-a6a8-a77ede1eae62.jsonl",
+    "cwd": "/tmp/codex-fixture/play",
+    "hook_event_name": "PreToolUse",
+    "model": "gpt-6-luna",
+    "permission_mode": "default",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash -c '/tmp/codex-fixture/anc.sh main' > anc-main.txt; echo \"it's\" >/dev/null ."
+    },
+    "tool_use_id": "exec-8b8e214f-96b2-4113-ad1a-59b82b059f8a"
+  },
+  "env": {
+    "CODEX_THREAD_ID": "01a270c0-433f-78e3-a6a8-a77ede1eae62",
+    "CODEX_TOOL_CALL_ID": "exec-8b8e214f-96b2-4113-ad1a-59b82b059f8a",
+    "CODEX_VERSION": "0.177.3",
+    "CODEX_SESSION_ID": "01a270c0-433f-78e3-a6a8-a77ede1eae62"
+  }
+}
