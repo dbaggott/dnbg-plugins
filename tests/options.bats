@@ -192,3 +192,33 @@ CLAUDE_CONFIGS='{"pluginConfigs": {
   run env PATH="$bin" HOME="$HOME" "$bin/bash" "$OPTIONS" --set owners x
   [ "$status" -eq 1 ]
 }
+
+@test "a file that is there but not a JSON object is flagged, and its options are at their defaults" {
+  write_file '{"owners": "acme",}'
+  run bash -c '. "$1"; printf "%s|%s" "$OPTIONS_FILE_UNREADABLE" "$(resolve_owners)"' _ "$OPTIONS"
+  [ "$output" = "1|" ]
+  write_file '{"owners": "acme"}'
+  run bash -c '. "$1"; printf "%s|%s" "$OPTIONS_FILE_UNREADABLE" "$(resolve_owners)"' _ "$OPTIONS"
+  [ "$output" = "|acme" ]
+}
+
+@test "a value with a backslash, tab or newline reads back as written" {
+  jq -n '{standard_model: "a\\b\tc\nd"}' > "$BATS_TEST_TMPDIR/f" && write_file "$(cat "$BATS_TEST_TMPDIR/f")"
+  run "$OPTIONS" --json
+  [ "$(jq -r .standard_model <<<"$output")" = $'a\\b\tc\nd' ]
+}
+
+@test "the old default data directory is not imported as a choice" {
+  write_settings '{"pluginConfigs": {"dnbg-workflow@dnbg": {"options": {"owners": "acme", "data_dir": "~/.claude/dnbg/"}}}}'
+  run "$OPTIONS" --import
+  [ "$(jq -c . "$FILE")" = '{"owners":"acme"}' ]
+}
+
+@test "--set warns when DNBG_<KEY> hides what it wrote" {
+  DNBG_OWNERS=x run "$OPTIONS" --set owners acme
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"DNBG_OWNERS is set in the environment and wins over it"* ]]
+  [ "$(jq -r .owners "$FILE")" = acme ]
+  run "$OPTIONS" --set owners other
+  [ -z "$output" ]
+}

@@ -409,6 +409,16 @@ run_hook_retrospectives() {  # [option-value]
   [[ "$output" == *'`/srv/data/dnbg/agent-summaries/`'* ]]
 }
 
+@test "an options file that is not a JSON object is reported as invalid" {
+  stub_path jq git gh
+  mkdir -p "$TMP/.config/dnbg"
+  echo '{"owners": "acme",}' > "$TMP/.config/dnbg/config.json"
+  run_hook
+  [[ "$output" == *"INVALID configuration"* ]]
+  [[ "$output" == *"\`$TMP/.config/dnbg/config.json\` is not a JSON object"* ]]
+  [[ "$output" != *"## dnbg options"* ]]
+}
+
 @test "names the owners while they name anyone, from the options file" {
   stub_path jq git gh
   mkdir -p "$TMP/.config/dnbg"

@@ -86,7 +86,8 @@ that replaces a list is saved as below, with an empty value.
 **Any other answer**: the value is the accounts as one comma-separated line. A
 GitHub account name is letters, digits and hyphens: put nothing else in the
 value, and ask again about an answer that holds anything else.
-Save it without asking again, and on success go on:
+Save it without asking again, and on success go on, showing the user any
+warning it printed:
 
 ```bash
 "<skill-dir>/../../scripts/options.sh" --set owners '<value>'
@@ -95,8 +96,9 @@ Save it without asking again, and on success go on:
 **When that command fails**, stop the walk. Show the user what it printed,
 then say:
 
-> Saving your accounts failed. Set them yourself: in
-> `~/.config/dnbg/config.json`, set `"owners"` to `"<value>"`. Tell me when
-> it's done, or what happened if that fails too.
+> Saving your accounts failed. Set them yourself: in dnbg's settings file,
+> `~/.config/dnbg/config.json` (under `$XDG_CONFIG_HOME` when you set that),
+> set `"owners"` to `"<value>"`. Tell me when it's done, or what happened if
+> that fails too.
 
 Go on only once they answer.

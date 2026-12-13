@@ -31,7 +31,8 @@ https://github.com/dbaggott/dnbg-plugins/blob/main/docs/configuration.md:
 "<skill-dir>/../../scripts/options.sh" --set <key> '<value>'
 ```
 
-When it fails, show the user what it printed and go to step 3.
+When it fails, or prints a warning, show the user what it printed and go to
+step 3.
 
 Otherwise, at `setup=complete`, ask nothing and go to step 3.
 

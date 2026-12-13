@@ -29,7 +29,7 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   run "$NUDGE"
   [ "$status" -eq 0 ]
   [ "${#lines[@]}" -eq 1 ]
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
   # Reading the stored login is the one `gh` call, and it is local.
   ! grep -v '^gh auth token ' "$NET_LOG"
 }
@@ -42,13 +42,13 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 @test "printed with owners set while the reviewer has no App" {
   export DNBG_OWNERS=acme
   run "$NUDGE"
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
 }
 
 @test "printed with the reviewer configured while owners is empty" {
   export DNBG_REVIEWER_APP_ID=42
   run "$NUDGE"
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
 }
 
 @test "the terminal client gets it in bold yellow, as valid JSON, unless NO_COLOR is set" {
@@ -56,9 +56,9 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   run "$NUDGE"
   [ "$(message)" = $'\033[1;33m'"$NOTICE"$'\033[0m' ]
   NO_COLOR=1 run "$NUDGE"
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
   CLAUDE_CODE_ENTRYPOINT=sdk-ts run "$NUDGE"
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
 }
 
 @test "a client below the floor is told to update, in place of the setup command" {
@@ -82,7 +82,7 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 @test "owners of separators alone is empty, as the hooks read it" {
   export DNBG_OWNERS=' , ' DNBG_REVIEWER_APP_ID=42
   run "$NUDGE"
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
 }
 
 @test "printed while a tool the check looks for is missing" {
@@ -93,7 +93,7 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   run env PATH="$bin" "$TREE/scripts/setup-check.sh"
   [[ "$output" == *"result=OK setup=incomplete open=tools" ]] || { echo "$output"; false; }
   run env PATH="$bin" "$NUDGE"
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
 }
 
 @test "silent with the notice turned off, whatever is incomplete" {
@@ -123,7 +123,7 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 @test "printed on a resolver refusal, which leaves no role able to post" {
   export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42 DNBG_AUTHOR_APP_ID=42
   run "$NUDGE"
-  [ "$(message)" = "$NOTICE" ]
+  [ "$(message)" = "$NOTICE" ] || { echo "out: $output"; false; }
 }
 
 @test "printed without jq, whatever owners holds" {
@@ -241,4 +241,21 @@ NEW_DIR() { printf '%s/.local/share/dnbg' "$HOME"; }
   XDG_DATA_HOME="$BATS_TEST_TMPDIR/data" run "$NUDGE"
   [ -d "$BATS_TEST_TMPDIR/data/dnbg/a" ]
   [ "$(readlink "$(OLD_DIR)")" = "$BATS_TEST_TMPDIR/data/dnbg" ]
+}
+
+@test "an empty directory at the new path does not stop the move" {
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  mkdir -p "$(OLD_DIR)/a" "$(NEW_DIR)"
+  run "$NUDGE"
+  [[ "$(message)" == "NOTICE: dnbg moved its files"* ]]
+  [ -d "$(NEW_DIR)/a" ] && [ -L "$(OLD_DIR)" ]
+}
+
+@test "an options file that is not a JSON object is a warning the user sees" {
+  export DNBG_REVIEWER_APP_ID=42
+  mkdir -p "$XDG_CONFIG_HOME/dnbg"
+  echo '{"owners": "acme",}' > "$XDG_CONFIG_HOME/dnbg/config.json"
+  run "$NUDGE"
+  [ "$(message | sed -n 1p)" = "WARNING: dnbg's settings file $XDG_CONFIG_HOME/dnbg/config.json is not a JSON object, so every setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run /dnbg-workflow:setup." ]
+  [ "$(message | sed -n 2p)" = "$NOTICE" ]
 }

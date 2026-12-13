@@ -9,7 +9,8 @@
 #                                     settings, when it is missing
 #
 # `<key>` exits 2 for a key this file does not know. `--set` and `--import`
-# need `jq`; `--set` exits 1 with a reason on stderr when it cannot write.
+# need `jq`; `--set` exits 1 with a reason on stderr when it cannot write, and
+# warns on stderr when `DNBG_<KEY>` hides what it wrote.
 # `--import` prints `imported=<file>` when it wrote the file and nothing
 # otherwise, and exits 0 either way.
 #
@@ -135,8 +136,9 @@ claude_settings_file() {
 # object, or nothing when there are none. A one-time migration, not a merge: a
 # key `dnbg-workflow` declares comes from its entry alone, and a key only one
 # other plugin declares from that plugin's. An empty value was a cleared field
-# there, so it is left out. Matched on the plugin name, whatever marketplace it
-# came from.
+# there, and `~/.claude/dnbg` was the default `data_dir` a dialog may have saved
+# unasked, so neither is taken: either would keep the data directory from
+# moving. Matched on the plugin name, whatever marketplace it came from.
 claude_options_json() {
   command -v jq >/dev/null 2>&1 || return 0
   jq -c '
@@ -145,7 +147,8 @@ claude_options_json() {
        | select(.key | startswith($plugin + "@")) | .value.options // {} | to_entries[]
        | select(.key | IN($keys[]))
        | select(.value | type | IN("string", "number", "boolean"))
-       | select(.value != "")]
+       | select(.value != "")
+       | select(.key != "data_dir" or (.value | tostring | rtrimstr("/")) != "~/.claude/dnbg")]
       | from_entries;
     (from("dnbg-workflow"; ["owners", "worktree_path", "claim_label", "data_dir",
        "retrospective_dir", "findings_dir", "retrospectives", "version_stamp",
@@ -159,21 +162,40 @@ claude_options_json() {
 # Read the file's values into `_dnbg_file_<key>` once per process, so each
 # lookup costs no further `jq`. Runs when this file is sourced; whatever writes
 # the file afterwards, as an import does, calls it again.
+#
+# A file that is there but is not a JSON object sets OPTIONS_FILE_UNREADABLE
+# and counts as empty: every option at its default, `owners` included, so
+# `rules-payload.sh` and `setup-nudge.sh` say so rather than let the gates go
+# quiet unannounced. `@tsv` escapes a backslash, tab, CR or LF in a value, and
+# `%b` undoes it.
 load_options_file() {
-  local key value file
+  local key value file rows
   for key in $DNBG_OPTION_KEYS; do unset "_dnbg_file_$key"; done
+  # Read by the hooks that report it.
+  # shellcheck disable=SC2034
+  OPTIONS_FILE_UNREADABLE=""
   command -v jq >/dev/null 2>&1 || return 0
   file=$(options_file)
+  if [ -f "$file" ]; then
+    # shellcheck disable=SC2034
+    rows=$(options_rows < "$file") || { OPTIONS_FILE_UNREADABLE=1; return 0; }
+  else
+    rows=$(claude_options_json | options_rows) || rows=""
+  fi
   while IFS=$'\t' read -r key value; do
-    printf -v "_dnbg_file_$key" '%s' "$value"
-  done < <(
-    if [ -f "$file" ]; then cat "$file"; else claude_options_json; fi 2>/dev/null \
-      | jq -r --arg keys "$DNBG_OPTION_KEYS" '
-          ($keys | split(" ")) as $known
-          | objects | to_entries[] | select(.key | IN($known[]))
-          | select(.value | type | IN("string", "number", "boolean"))
-          | [.key, (.value | tostring)] | @tsv' 2>/dev/null
-  )
+    if [ -n "$key" ]; then printf -v "_dnbg_file_$key" '%b' "$value"; fi
+  done <<<"$rows"
+}
+
+# A key and value a line, for every known key of the object on stdin with a
+# scalar value; fails on anything but an object.
+options_rows() {
+  jq -r --arg keys "$DNBG_OPTION_KEYS" '
+    if type != "object" then error("not an object") else . end
+    | ($keys | split(" ")) as $known
+    | to_entries[] | select(.key | IN($known[]))
+    | select(.value | type | IN("string", "number", "boolean"))
+    | [.key, (.value | tostring)] | @tsv' 2>/dev/null
 }
 
 # <string> with its letters moved from one case to the other, in bash alone:
@@ -413,6 +435,11 @@ set_option() {  # <key> <value>
              then ($v | tonumber)
              else $v end)' <<<"$current") || return 1
   write_json_file "$file" "$json" || { echo "options.sh: could not write $file" >&2; return 1; }
+  local env
+  env="DNBG_$(change_case "$LOWER_LETTERS" "$UPPER_LETTERS" "$key")"
+  [ -z "${!env+set}" ] ||
+    echo "options.sh: wrote $key to $file, but $env is set in the environment and wins over it" >&2
+  return 0
 }
 
 import_options() {

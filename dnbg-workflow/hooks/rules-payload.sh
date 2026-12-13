@@ -150,10 +150,18 @@ SUMMARY_DIR=$(resolve_summary_dir)
 # Rejections first. A reader who sees only the override note below would take the
 # default it names as their configuration working, when in fact their value was
 # thrown away — so the reason has to arrive before, not after.
-if [ -n "$WORKTREE_PATH_BAD" ] || [ -n "$CLAIM_LABEL_BAD" ] || [ -n "$DATA_DIR_BAD" ] ||
+if [ -n "$OPTIONS_FILE_UNREADABLE" ] ||
+   [ -n "$WORKTREE_PATH_BAD" ] || [ -n "$CLAIM_LABEL_BAD" ] || [ -n "$DATA_DIR_BAD" ] ||
    [ -n "$RETROSPECTIVE_DIR_BAD" ] || [ -n "$FINDINGS_DIR_BAD" ] || [ -n "$SUMMARY_DIR_BAD" ]; then
   printf '\n## dnbg-workflow: INVALID configuration (ignored)\n\n'
 fi
+
+[ -n "$OPTIONS_FILE_UNREADABLE" ] && cat <<EOF
+The dnbg options file \`$(options_file)\` is not a JSON object, so nothing in it
+is read: **every option it sets is at its default**, and an \`owners\` set only
+there covers no repo. Fix it, or set the options again with
+\`/dnbg-workflow:setup\` once it is removed.
+EOF
 
 [ -n "$WORKTREE_PATH_BAD" ] && cat <<EOF
 The configured worktree path \`$CONFIGURED_WORKTREE_PATH\` cannot be used:

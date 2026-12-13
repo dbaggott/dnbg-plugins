@@ -7,6 +7,8 @@
 #   - The data directory: `~/.claude/dnbg`, the default before
 #     `~/.local/share/dnbg`, moved to the default in force, with a link left at
 #     the old path for a session still running an older release.
+#   - An options file that cannot be read, which leaves every option at its
+#     default.
 #   - While the setup check reads `setup=incomplete`: update Claude Code when the
 #     client is below the floor, and otherwise run the `setup` skill. The
 #     `setup_notice` option turns this one off, since incomplete can be where
@@ -22,6 +24,9 @@ set -u
 
 LINES=()
 
+[ -z "$OPTIONS_FILE_UNREADABLE" ] ||
+  LINES+=("WARNING: dnbg's settings file $(options_file) is not a JSON object, so every setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run /dnbg-workflow:setup.")
+
 IMPORTED=$("$(dirname "$0")/../scripts/options.sh" --import 2>/dev/null) || IMPORTED=""
 if [ -n "$IMPORTED" ]; then
   LINES+=("NOTICE: dnbg's settings now live in ${IMPORTED#imported=}, copied from your Claude Code plugin settings. Change them there or with /dnbg-workflow:setup.")
@@ -30,7 +35,9 @@ fi
 
 # Only the default moves: a `data_dir` the user set, even one the loader
 # rejects, names a place they chose. An existing link at the old path is a
-# move already made.
+# move already made, by this hook or by another session starting beside it. An
+# empty directory at the new path holds nothing to keep, so it does not stop
+# the move.
 migrate_data_dir() {
   local old="$HOME/.claude/dnbg" new
   [ -z "$(configured_option data_dir)" ] || return 0
@@ -39,12 +46,16 @@ migrate_data_dir() {
   # The default's literal `~`, which is for an agent to expand.
   # shellcheck disable=SC2088
   case "$new" in '~/'*) new="$HOME/${new#\~/}" ;; esac
+  [ -d "$new" ] && [ ! -L "$new" ] && rmdir "$new" 2>/dev/null
   if [ -e "$new" ] || [ -L "$new" ]; then
+    [ -L "$old" ] && return 0
     LINES+=("WARNING: dnbg found its files in both $old and $new, so it moved neither. It uses $new: move what you want to keep out of $old, then delete $old.")
-  elif mkdir -p "$(dirname "$new")" && mv "$old" "$new" && ln -s "$new" "$old"; then
-    LINES+=("NOTICE: dnbg moved its files from $old to $new, and left $old as a link to it.")
-  else
+  elif ! { mkdir -p "$(dirname "$new")" && mv "$old" "$new"; }; then
     LINES+=("WARNING: dnbg could not move its files from $old to $new. Move them yourself, then leave $old as a link to $new.")
+  elif ! ln -s "$new" "$old"; then
+    LINES+=("WARNING: dnbg moved its files from $old to $new, but could not leave a link at $old. Make one, so a session on an older release writes into $new.")
+  else
+    LINES+=("NOTICE: dnbg moved its files from $old to $new, and left $old as a link to it.")
   fi
 }
 migrate_data_dir
