@@ -685,6 +685,30 @@ turn_end() {  # <message-file> [agent-id]
   [ "$n" -eq 7 ]
 }
 
+asks_of() {  # <message> -> the asks the hook writes for it, compact
+  printf '%b' "$1" > "$TMP/msg.md"
+  rm -f "$TMP/label"
+  turn_end "$TMP/msg.md"
+  [ "$status" -eq 0 ] && cut -d= -f2- "$TMP/label" | jq -c .asks
+}
+
+@test "turn-end: a list beneath the line splits into asks; one after an inline action does not" {
+  [ "$(asks_of '**Your move:** merge https://github.com/a/b/pull/1.\n\nNotes:\n- foo')" = \
+    '[{"kind":"check","text":"merge https://github.com/a/b/pull/1.","subject":"https://github.com/a/b/pull/1"}]' ]
+  [ "$(asks_of '**Your move:**\n\n  + do a\n  + do b\n\nThen I will wait.')" = \
+    '[{"kind":"check","text":"do a"},{"kind":"check","text":"do b"}]' ]
+  [ "$(asks_of '**Your move:**\n1) do a\n2) say which')" = \
+    '[{"kind":"check","text":"do a"},{"kind":"question","text":"say which"}]' ]
+}
+
+@test "turn-end: a tilde fence is a command, and a fence closes only on its own delimiter" {
+  [ "$(asks_of '**Your move:** merge\n\n~~~\ngh pr merge 1\n~~~')" = \
+    '[{"kind":"merge","text":"merge","command":"gh pr merge 1"}]' ]
+  [ "$(asks_of '**Your move:** run it\n\n```\necho ~~~\n```\nlater')" = \
+    '[{"kind":"check","text":"run it","command":"echo ~~~"}]' ]
+  [ "$(asks_of '**Your move:** run `gh pr merge`')" = '[{"kind":"merge","text":"run `gh pr merge`"}]' ]
+}
+
 @test "turn-end: outside Herdr the hook writes nothing" {
   TERMINAL=none turn_end "$INBOX_ASK/merge.md"
   [ "$status" -eq 0 ] && [ -z "$output" ]
