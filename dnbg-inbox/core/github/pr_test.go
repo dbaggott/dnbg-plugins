@@ -27,16 +27,19 @@ func (f *fakeGH) Run(_ context.Context, args ...string) ([]byte, error) {
 const prURLText = "https://github.com/o/r.x/pull/57"
 
 // viewJSON is `gh pr view --json <viewFields>` output with a check in every
-// state the summary counts.
+// state the summary counts, and a cancelled run of check a that a later run
+// replaced.
 const viewJSON = `{
   "title": "Add the thing",
   "state": "OPEN",
   "reviewDecision": "CHANGES_REQUESTED",
   "statusCheckRollup": [
-    {"__typename": "CheckRun", "name": "a", "status": "COMPLETED", "conclusion": "SUCCESS"},
-    {"__typename": "CheckRun", "name": "b", "status": "COMPLETED", "conclusion": "SKIPPED"},
-    {"__typename": "CheckRun", "name": "c", "status": "COMPLETED", "conclusion": "FAILURE"},
-    {"__typename": "CheckRun", "name": "d", "status": "IN_PROGRESS", "conclusion": ""},
+    {"__typename": "CheckRun", "name": "a", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "CANCELLED"},
+    {"__typename": "CheckRun", "name": "a", "workflowName": "CI", "startedAt": "2026-12-13T10:05:00Z", "status": "COMPLETED", "conclusion": "SUCCESS"},
+    {"__typename": "CheckRun", "name": "a", "workflowName": "Lint", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "SKIPPED"},
+    {"__typename": "CheckRun", "name": "c", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "FAILURE"},
+    {"__typename": "CheckRun", "name": "d", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "IN_PROGRESS", "conclusion": ""},
+    {"__typename": "CheckRun", "name": "h", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "STALE"},
     {"__typename": "StatusContext", "context": "e", "state": "SUCCESS"},
     {"__typename": "StatusContext", "context": "f", "state": "PENDING"},
     {"__typename": "StatusContext", "context": "g", "state": "ERROR"}
@@ -74,7 +77,7 @@ func TestDescribePR(t *testing.T) {
 		{Name: FactTitle, Value: "Add the thing"},
 		{Name: FactState, Value: "open"},
 		{Name: FactReview, Value: "changes requested"},
-		{Name: FactChecks, Value: "3 passing, 2 failing, 2 pending"},
+		{Name: FactChecks, Value: "3 passing, 2 failing, 3 pending"},
 		{Name: FactMergeable, Value: "mergeable (blocked)"},
 		{Name: FactDiff, Value: "+120 -7"},
 		{Name: FactCloses, Value: "https://github.com/o/r.x/issues/3, https://github.com/o/r.x/issues/9"},
@@ -138,6 +141,8 @@ func TestDescribeUnreadablePR(t *testing.T) {
 	for name, gh := range map[string]*fakeGH{
 		"gh fails":       {err: errors.New("gh pr: exit status 1: could not resolve host")},
 		"gh prints junk": {out: "<html>"},
+		"gh prints null": {out: "null"},
+		"gh prints {}":   {out: "{}"},
 	} {
 		kind, facts, actions, ok := describe(t, gh, prURLText)
 		if !ok || kind != PRKind {

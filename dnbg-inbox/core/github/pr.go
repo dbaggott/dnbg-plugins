@@ -95,11 +95,7 @@ func (p PRProvider) Describe(ctx context.Context, item inbox.Item) (string, []in
 	}
 	ctx, cancel := context.WithTimeout(ctx, ViewTimeout)
 	defer cancel()
-	var pr prView
-	out, err := p.Runner.Run(ctx, "pr", "view", url, "--json", viewFields)
-	if err == nil {
-		err = json.Unmarshal(out, &pr)
-	}
+	pr, err := p.view(ctx, url)
 	if err != nil {
 		facts := []inbox.Fact{{Name: FactError, Value: "could not read the PR from GitHub: " + err.Error()}}
 		return PRKind, facts, []inbox.Action{open}, true, nil
@@ -107,23 +103,33 @@ func (p PRProvider) Describe(ctx context.Context, item inbox.Item) (string, []in
 	return PRKind, pr.facts(), []inbox.Action{open}, true, nil
 }
 
+func (p PRProvider) view(ctx context.Context, url string) (prView, error) {
+	var pr prView
+	out, err := p.Runner.Run(ctx, "pr", "view", url, "--json", viewFields)
+	if err != nil {
+		return pr, err
+	}
+	if err := json.Unmarshal(out, &pr); err != nil {
+		return pr, fmt.Errorf("gh pr view printed something other than a PR: %w", err)
+	}
+	// state is a non-null enum on every PR, so its absence means gh printed
+	// no PR at all, and the zero values would read as facts.
+	if pr.State == "" {
+		return pr, fmt.Errorf("gh pr view printed no PR state")
+	}
+	return pr, nil
+}
+
 // prView is the part of `gh pr view --json <viewFields>` the facts use.
 type prView struct {
-	Title             string `json:"title"`
-	State             string `json:"state"`
-	ReviewDecision    string `json:"reviewDecision"`
-	StatusCheckRollup []struct {
-		// Typename is CheckRun, which has Status and Conclusion, or
-		// StatusContext, which has State.
-		Typename   string `json:"__typename"`
-		Status     string `json:"status"`
-		Conclusion string `json:"conclusion"`
-		State      string `json:"state"`
-	} `json:"statusCheckRollup"`
-	Mergeable               string `json:"mergeable"`
-	MergeStateStatus        string `json:"mergeStateStatus"`
-	Additions               int    `json:"additions"`
-	Deletions               int    `json:"deletions"`
+	Title                   string        `json:"title"`
+	State                   string        `json:"state"`
+	ReviewDecision          string        `json:"reviewDecision"`
+	StatusCheckRollup       []rollupCheck `json:"statusCheckRollup"`
+	Mergeable               string        `json:"mergeable"`
+	MergeStateStatus        string        `json:"mergeStateStatus"`
+	Additions               int           `json:"additions"`
+	Deletions               int           `json:"deletions"`
 	ClosingIssuesReferences []struct {
 		URL string `json:"url"`
 	} `json:"closingIssuesReferences"`
@@ -149,28 +155,54 @@ func (pr prView) facts() []inbox.Fact {
 	}
 }
 
-// checks counts the rollup's checks as passing, failing and pending, by the
-// GraphQL enums CheckStatusState, CheckConclusionState and StatusState.
+// rollupCheck is one entry of statusCheckRollup: a CheckRun, which has Name,
+// WorkflowName, StartedAt, Status and Conclusion, or a StatusContext, which
+// has Context and State.
+type rollupCheck struct {
+	Name         string `json:"name"`
+	WorkflowName string `json:"workflowName"`
+	StartedAt    string `json:"startedAt"`
+	Status       string `json:"status"`
+	Conclusion   string `json:"conclusion"`
+	Context      string `json:"context"`
+	State        string `json:"state"`
+}
+
+// checks counts the rollup's checks as passing, failing and pending the way
+// `gh pr checks` buckets them (cli/cli pkg/cmd/pr/checks/aggregate.go): only
+// the latest run of each check counts, so a re-run replaces the run it
+// repeats; and cancelled, which gh buckets on its own, counts as failing.
 func (pr prView) checks() string {
-	if len(pr.StatusCheckRollup) == 0 {
+	latest := map[string]rollupCheck{}
+	for _, c := range pr.StatusCheckRollup {
+		key := "context/" + c.Context
+		if c.Context == "" {
+			key = "run/" + c.Name + "/" + c.WorkflowName
+		}
+		// startedAt is RFC 3339 in UTC, so it orders as a string.
+		if prev, ok := latest[key]; !ok || c.StartedAt > prev.StartedAt {
+			latest[key] = c
+		}
+	}
+	if len(latest) == 0 {
 		return "none"
 	}
 	var passing, failing, pending int
-	for _, c := range pr.StatusCheckRollup {
+	for _, c := range latest {
 		result := c.State
-		if c.Typename == "CheckRun" {
-			result = c.Conclusion
-			if c.Status != "COMPLETED" {
-				result = "PENDING"
+		if result == "" {
+			result = c.Status
+			if c.Status == "COMPLETED" {
+				result = c.Conclusion
 			}
 		}
 		switch result {
-		case "SUCCESS", "NEUTRAL", "SKIPPED":
+		case "SUCCESS", "SKIPPED", "NEUTRAL":
 			passing++
-		case "PENDING", "EXPECTED":
-			pending++
-		default:
+		case "ERROR", "FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "CANCELLED":
 			failing++
+		default:
+			pending++
 		}
 	}
 	return fmt.Sprintf("%d passing, %d failing, %d pending", passing, failing, pending)
