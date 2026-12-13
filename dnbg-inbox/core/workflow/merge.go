@@ -155,7 +155,7 @@ func result(out string) inbox.ActResult {
 	case last == "result=AUTO-MERGE":
 		return ok("Auto-merge is on: GitHub merges the PR once its required checks pass.")
 	case last == "result=QUEUED":
-		return ok("Merge requested: GitHub is merging the stack.")
+		return ok("Merge requested: GitHub accepted the stack's merge and is still running it.")
 	case last == "result=NOT-READY":
 		return failed("Not merged: the PR is not ready to merge now (form %s, reason %s).", pr["form"], pr["reason"])
 	case strings.HasPrefix(last, "result=ERROR "):

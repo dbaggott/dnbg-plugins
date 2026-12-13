@@ -23,7 +23,8 @@ type Press struct {
 
 // Act recomputes the pressed item and, if it and the action still exist,
 // carries out the action's effect. Every command it runs is built from typed
-// fields; text an agent wrote reaches a command only as Reply's text argument.
+// fields. Text an agent wrote reaches a command only as Reply's text argument
+// and as Merge's PR URL, which the merger checks against the PR URL pattern.
 func (in *Inbox) Act(ctx context.Context, p Press, now time.Time) ActResult {
 	address, _, position, err := ParseItemID(p.ItemID)
 	if err != nil {
