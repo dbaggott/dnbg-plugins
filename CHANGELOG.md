@@ -10,6 +10,17 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.45 — 2026-12-13
+
+dnbg now runs on opencode 2.5.1 or newer. `opencode plugin add
+'github:dbaggott/dnbg-plugins#main'` installs `dnbg-workflow`, `dnbg-practices`,
+`dnbg-work-summary` and `dnbg-agent-summaries` as one package. On opencode you
+get the always-on rules, the worktree and issue-filing gates, the orchestrate
+agents, background watches and the context-size handoff. The README's harness
+table and `docs/requirements.md` list it.
+
+Claude Code users see no change.
+
 ## dnbg-practices 2026.12.2 — 2026-12-13
 
 - Installs on Google Antigravity's CLI, `agy`, from a root `plugin.json`.
