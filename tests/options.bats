@@ -6,6 +6,8 @@
 # the directory moves. Each run gets a HOME of its own, so neither the
 # operator's options file nor their Claude Code settings can answer.
 
+bats_require_minimum_version 1.5.0
+
 ROOT="${BATS_TEST_DIRNAME}/.."
 WORKFLOW="$ROOT/dnbg-workflow/scripts/options.sh"
 SUMMARIES="$ROOT/dnbg-agent-summaries/scripts/options.sh"
@@ -125,9 +127,26 @@ write_settings() {  # <json>
 
 @test "a rejected value is the default" {
   write_file '{"dnbg-workflow": {"worktree_path": "/abs", "claim_label": "mine", "data_dir": "rel", "main_session_handoff_size": "lots"}}'
-  run "$WORKFLOW" --json
+  run --separate-stderr "$WORKFLOW" --json
   [ "$(jq -c '[.worktree_path, .claim_label, .data_dir, .main_session_handoff_size]' <<<"$output")" \
     = '[".worktrees","assigned:agent-session","~/.local/share/dnbg-plugins",200000]' ]
+}
+
+@test "the command line reports each refused value and an unreadable file on stderr" {
+  write_file '{"dnbg-agent-summaries": {"summary_dir": "notes"}}'
+  run --separate-stderr "$SUMMARIES" summary_dir
+  [ "$output" = '~/.local/share/dnbg-plugins/agent-summaries' ]
+  [ "$stderr" = "options.sh: dnbg-agent-summaries summary_dir 'notes' is unusable: it is neither an absolute path nor one under \`~/\`; using the default" ]
+  run --separate-stderr "$SUMMARIES" --json
+  [ "${#stderr_lines[@]}" -eq 1 ]
+  DNBG_WORK_SUMMARY_OWNERS='acme corp' run --separate-stderr "$RECAP" owners
+  [[ "$stderr" == "options.sh: dnbg-work-summary owners 'acme corp' is unusable: "* ]]
+  write_file '["x"]'
+  run --separate-stderr "$COMFORTS" --json
+  [[ "$stderr" == "options.sh: $FILE is not a JSON object"* ]]
+  write_file '{"dnbg-workflow": {"owners": "acme"}}'
+  run --separate-stderr "$WORKFLOW" owners
+  [ "$output" = acme ] && [ -z "$stderr" ]
 }
 
 @test "a file or section that is not an object is flagged, and its options are at their defaults" {
@@ -238,14 +257,14 @@ CLAUDE_CONFIGS='{"pluginConfigs": {
 @test "owners with a character no login holds is refused, not mended into another name" {
   DNBG_WORKFLOW_OWNERS='Acme , Me' run "$WORKFLOW" owners
   [ "$output" = acme,me ]
-  DNBG_WORKFLOW_OWNERS='acme corp,me' run "$WORKFLOW" owners
+  DNBG_WORKFLOW_OWNERS='acme corp,me' run --separate-stderr "$WORKFLOW" owners
   [ -z "$output" ]
-  DNBG_WORK_SUMMARY_OWNERS='acme;rm' run "$RECAP" owners
+  DNBG_WORK_SUMMARY_OWNERS='acme;rm' run --separate-stderr "$RECAP" owners
   [ -z "$output" ]
 }
 
 @test "a directory with a .. segment is refused" {
-  DNBG_COMFORTS_DATA_DIR='~/../shared' run "$COMFORTS" data_dir
+  DNBG_COMFORTS_DATA_DIR='~/../shared' run --separate-stderr "$COMFORTS" data_dir
   [ "$output" = '~/.local/share/dnbg-plugins' ]
   DNBG_COMFORTS_DATA_DIR='/srv/a..b' run "$COMFORTS" data_dir
   [ "$output" = /srv/a..b ]

@@ -67,8 +67,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 TOOLS="jq git gh python3 openssl curl"
 SIBLING_PLUGINS="dnbg-practices dnbg-work-summary dnbg-agent-summaries"
+# shellcheck source=./options-admin.sh
+. "$HERE/options-admin.sh"
 # The plugins besides this one that have options of their own.
-OPTION_PLUGINS="dnbg-agent-summaries dnbg-comforts dnbg-work-summary"
+OPTION_PLUGINS=" $DNBG_PLUGINS "; OPTION_PLUGINS=${OPTION_PLUGINS/ dnbg-workflow / }
 # The floors docs/requirements.md states; tests/coupling.bats holds them equal.
 CLAUDE_CODE_FLOOR=2.1.207
 COMFORTS_FLOOR=2.1.299
@@ -214,7 +216,7 @@ if has jq && KEYS=$(jq -r '.plugins | keys[]' "$RECORD" 2>/dev/null); then
     AT=$(jq -r --arg p "$plugin" '
       first(.plugins | to_entries[] | select(.key | startswith($p + "@")) | .value
             | (map(select(.scope == "user")) + .)[0].installPath // empty)' "$RECORD" 2>/dev/null || true)
-    if VALUES=$("$AT/scripts/options.sh" --json 2>/dev/null) && [ -n "$AT" ] && [ -n "$VALUES" ]; then
+    if [ -n "$AT" ] && VALUES=$("$AT/scripts/options.sh" --json 2>/dev/null) && [ -n "$VALUES" ]; then
       echo "check=plugin-options plugin=$plugin state=ok values=$VALUES"
     else
       echo "check=plugin-options plugin=$plugin state=unknown"

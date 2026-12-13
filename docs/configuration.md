@@ -35,8 +35,10 @@ moves and each session start says so until you merge them.
 
 ## Settings
 
-An invalid value falls back to its default. A path may use only letters, digits
-and `. _ - /`.
+An invalid value falls back to its default, and whatever reads it says so:
+`dnbg-workflow`'s session start for its own settings, and each plugin's
+`scripts/options.sh` on stderr. A path may use only letters, digits and
+`. _ - /`.
 
 ### `dnbg-workflow`
 

@@ -10,6 +10,8 @@ export type Options = { standard_model: string; data_dir: string }
 export async function readOptions($: EngineInterface): Promise<Options> {
   const ran = await $.process.run([`${$.plugin.root}/scripts/options.sh`, '--json'])
   if (ran.exitCode !== 0) throw new Error(`options.sh --json failed: ${ran.stderr.trim()}`)
+  // A line for each configured value it refused, in force at its default.
+  if (ran.stderr.trim()) $.ui.log(ran.stderr.trim())
   return JSON.parse(ran.stdout) as Options
 }
 

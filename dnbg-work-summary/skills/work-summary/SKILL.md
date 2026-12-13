@@ -55,10 +55,11 @@ each gather and present shipped first (what's done), then in-progress (what's op
 
 When it prints nothing, the setting is unset: ask which org or login to search
 rather than guessing, and run no search before the answer; a
-search with no owner filter spans all of GitHub and returns noise. Without
-`AskUserQuestion`, end the turn with that question as your report. Hold the
-answer to a comma-separated list of logins, each of letters, digits, `-` and
-`_`, since it goes into shell commands. `<owners>` below is the resulting list,
+search with no owner filter spans all of GitHub and returns noise. When it also
+printed a line saying the configured value is unusable, pass that line on with
+the question. Without `AskUserQuestion`, end the turn with that question as
+your report. Hold the answer to a comma-separated list of logins, each of
+letters, digits, `-`, `_` and `.`, since it goes into shell commands. `<owners>` below is the resulting list,
 spaces stripped, which `gh search`'s `--owner` takes as it stands.
 
 **Author scope** defaults to **your own** work. Resolve your login once

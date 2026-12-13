@@ -19,6 +19,10 @@ means this directory.
 "<skill-dir>/../../scripts/options.sh" summary_dir
 ```
 
+When it also prints a line saying the configured value is unusable, the
+directory it printed is the default rather than the one the user chose: pass
+that line on in your reply.
+
 ## Writing or updating a summary file
 
 Read `<skill-dir>/references/summary.md` and follow it. That covers setting a summary's status when

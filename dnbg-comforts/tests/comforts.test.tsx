@@ -43,10 +43,10 @@ const OPTIONS = {"data_dir":"~/.local/share/dnbg-plugins","standard_model":"opus
 type Ran = { exitCode: number; stdout: string; stderr: string }
 const ran = (stdout = ''): Ran => ({ exitCode: 0, stdout, stderr: '' })
 
-// The world's processes: the resolver answers with `options`, or fails when they
-// are null, and any other command goes to `run`, which by default succeeds and
-// prints nothing.
-type Extra = { options?: Partial<typeof OPTIONS> | null; run?: (argv: string[]) => Ran }
+// The world's processes: the resolver answers with `options` and any `refusals`
+// on stderr, or fails when they are null, and any other command goes to `run`,
+// which by default succeeds and prints nothing.
+type Extra = { options?: Partial<typeof OPTIONS> | null; refusals?: string; run?: (argv: string[]) => Ran }
 
 function world(on: On, model: string, files: Record<string, string> = {}, usage: SessionUsage = SUBSCRIPTION, reads = { usage: 0 }, extra: Extra = {}) {
   const clock = mock.clock(on, { now: NOW })
@@ -57,7 +57,7 @@ function world(on: On, model: string, files: Record<string, string> = {}, usage:
     const result = argv[0]?.endsWith('/dnbg-comforts/scripts/options.sh')
       ? extra.options === null
         ? { exitCode: 1, stdout: '', stderr: 'options.sh: broken' }
-        : ran(JSON.stringify({ ...OPTIONS, ...extra.options }))
+        : { ...ran(JSON.stringify({ ...OPTIONS, ...extra.options })), stderr: extra.refusals ?? '' }
       : (extra.run ?? (() => ran()))(argv)
     return { value: { ...result, isStdoutTruncated: false, isStderrTruncated: false } }
   })
@@ -273,6 +273,19 @@ test('options that cannot be read leave the band off and the rest of the session
   await ui.unmount()
   expect(logs.some(line => line.includes('dnbg options could not be read'))).toBe(true)
   expect(answered).toBeDefined()
+})
+
+test('a value the resolver refused is logged, and the session runs on its default', async ($, on) => {
+  const refusal = "options.sh: dnbg-comforts data_dir 'rel' is unusable: it is neither an absolute path nor one under `~/`; using the default"
+  world(on, 'claude-opus-5-5', {}, SUBSCRIPTION, { usage: 0 }, { refusals: `${refusal}\n` })
+  const logs: string[] = []
+  on('ui.log', (_, e) => (logs.push(e.text), { value: undefined }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /context/ }))?.text).toBeDefined()
+  await ui.unmount()
+  expect(logs).toContain(refusal)
 })
 
 test('a model switch leaves the cache cold', async ($, on) => {

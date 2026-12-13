@@ -104,13 +104,8 @@ SPELLED_DATA_DIR='~/.local/share/dnbg-plugins'
 DEFAULT_WORKTREE_PATH=$(option_default worktree_path)
 DEFAULT_CLAIM_LABEL=$(option_default claim_label)
 
-# Each judged in the form `option` judges it, so this note and the value in
-# force never disagree.
-configured_rejection() {  # <key>
-  local value
-  value=$(normalized_option "$1")
-  [ -z "$value" ] || option_value_rejection "$1" "$value"
-}
+# Each judged in the form `option` judges it (`configured_rejection`), so this
+# note and the value in force never disagree.
 CONFIGURED_OWNERS=$(normalized_option owners)
 CONFIGURED_WORKTREE_PATH=$(normalized_option worktree_path)
 CONFIGURED_CLAIM_LABEL=$(normalized_option claim_label)

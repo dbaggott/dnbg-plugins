@@ -7,7 +7,9 @@
 #   options.sh <key>     the value in force for one of this plugin's keys
 #   options.sh --json    every one of this plugin's keys, as one JSON object
 #
-# `<key>` exits 2 for a key the plugin does not declare.
+# `<key>` exits 2 for a key the plugin does not declare. Both print a line on
+# stderr for each value they refuse, and for an options file they cannot read,
+# so whoever ran them can tell the user the value in force is not theirs.
 #
 # A value comes from the first of:
 #   1. `DNBG_<PLUGIN>_<KEY>`, when that variable is set, even empty. `<PLUGIN>`
@@ -198,9 +200,18 @@ option_value_rejection() {  # <key> <value>
   printf '%s' "$why"
 }
 
+# Why the value configured for <key> is refused, or nothing when it is unset or
+# usable.
+configured_rejection() {  # <key>
+  local value
+  value=$(normalized_option "$1")
+  [ -z "$value" ] || option_value_rejection "$1" "$value"
+}
+
 # The value in force for <key>. A rejected value falls back rather than failing:
-# a gate that blocked every edit over a bad value would punish the wrong thing,
-# and the plugin's session start is where the operator is told why.
+# a gate that blocked every edit over a bad value would punish the wrong thing.
+# The command line reports the refusal (refusal_notes), and so does
+# dnbg-workflow's session start for its own keys.
 option() {  # <key>
   local value
   value=$(normalized_option "$1")
@@ -239,16 +250,35 @@ options_json() {
   printf '%s}\n' "$out"
 }
 
+# A line on stderr for the options file when it cannot be read, and for each of
+# <keys> whose configured value is refused.
+refusal_notes() {  # <key>...
+  local key why
+  if [ -n "$OPTIONS_FILE_UNREADABLE" ]; then
+    printf 'options.sh: %s is not a JSON object with an object for each plugin, so none of %s options in it is read; using the defaults\n' \
+      "$(options_file)" "$OPTIONS_PLUGIN's" >&2
+  fi
+  for key in "$@"; do
+    why=$(configured_rejection "$key")
+    [ -z "$why" ] ||
+      printf "options.sh: %s %s '%s' is unusable: %s; using the default\n" \
+        "$OPTIONS_PLUGIN" "$key" "$(normalized_option "$key")" "$why" >&2
+  done
+}
+
 # shellcheck source=./plugin-options.sh
 . "$(dirname "${BASH_SOURCE[0]}")/plugin-options.sh"
 load_options_file
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   case "${1:-}" in
-    --json) [ $# -eq 1 ] || exit 2; options_json ;;
+    --json)
+      [ $# -eq 1 ] || exit 2
+      # shellcheck disable=SC2086  # the keys are space-separated words
+      refusal_notes $OPTIONS_KEYS; options_json ;;
     *)
       case "$#: $OPTIONS_KEYS " in
-        "1:"*" $1 "*) option "$1"; echo ;;
+        "1:"*" $1 "*) refusal_notes "$1"; option "$1"; echo ;;
         *) echo "usage: options.sh <key> | --json, where <key> is one of: $OPTIONS_KEYS" >&2; exit 2 ;;
       esac ;;
   esac

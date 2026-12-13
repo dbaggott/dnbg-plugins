@@ -25,6 +25,7 @@
 # shellcheck source=./options.sh
 . "$(dirname "${BASH_SOURCE[0]}")/options.sh"
 
+# Every dnbg plugin with options of its own.
 DNBG_PLUGINS="dnbg-workflow dnbg-agent-summaries dnbg-comforts dnbg-work-summary"
 
 # Claude Code's user settings, where `/plugin configure` kept each dnbg plugin's
