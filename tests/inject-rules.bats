@@ -398,6 +398,16 @@ run_hook_retrospectives() {  # [option-value]
   [[ "$output" == *'`/srv/data/dnbg-plugins/findings/<owner>/<repo>/`'* ]]
 }
 
+@test "a value the session uses is never reported as invalid, and bad owners are" {
+  stub_path jq git gh
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" DNBG_WORKFLOW_CLAIM_LABEL=' assigned:bot ' "$HOOK"
+  [[ "$output" != *"INVALID configuration"* ]]
+  [[ "$output" == *'**The claim label is `assigned:bot`**'* ]]
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" DNBG_WORKFLOW_OWNERS='acme corp' "$HOOK"
+  [[ "$output" == *"INVALID configuration"* ]]
+  [[ "$output" == *'The configured owners `acme corp` cannot be used'* ]]
+}
+
 @test "an options file that is not a JSON object is reported as invalid" {
   stub_path jq git gh
   mkdir -p "$TMP/.config/dnbg-plugins"

@@ -5,9 +5,8 @@
 #   ready-handoff.sh --agent=<id> [--size=<tokens>]
 #
 # <id> is the agent id the Agent tool returned on dispatch, without the
-# transcript's `agent-` prefix. `--size` is the dispatched handoff size. It
-# defaults to the `dispatched_handoff_size` default in scripts/plugin-options.sh; pass the value a
-# session-start note names, since plugin options reach no script an agent runs.
+# transcript's `agent-` prefix. `--size` is the dispatched handoff size, and
+# defaults to the `dispatched_handoff_size` option in force.
 #
 # Prints exactly one line, then exits 0:
 #   result=OK next=SHEPHERD tokens=<n> size=<n>        at the size or above
@@ -24,7 +23,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 bad_args() { echo "result=ERROR reason=bad-args"; echo "ready-handoff.sh: $1" >&2; exit 0; }
 
-AGENT=""; SIZE=$(option_default dispatched_handoff_size)
+AGENT=""; SIZE=$(option dispatched_handoff_size)
 for arg in "$@"; do
   case "$arg" in
     --agent=*) AGENT="${arg#*=}" ;;

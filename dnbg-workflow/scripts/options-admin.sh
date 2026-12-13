@@ -51,6 +51,9 @@ write_options_file() {  # <json> [--new]
 
 set_option() {  # <plugin> <key> <value>
   local file current json env
+  # A write into a config directory created before the old one moved would
+  # leave both, which no later move resolves.
+  move_config_dir > /dev/null
   case " $DNBG_PLUGINS " in *" $1 "*) ;; *) echo "options-admin.sh: unknown plugin '$1'" >&2; return 2 ;; esac
   case "$2" in '' | *[!a-z_]*) echo "options-admin.sh: malformed key '$2'" >&2; return 2 ;; esac
   command -v jq >/dev/null 2>&1 || { echo "options-admin.sh: set needs jq" >&2; return 1; }
@@ -105,7 +108,13 @@ move_dir() {  # <old> <new>
   if [ -d "$new" ] && [ ! -L "$new" ]; then rmdir "$new" 2>/dev/null; fi
   if [ -e "$new" ] || [ -L "$new" ]; then
     [ -L "$old" ] || echo "both=$old and=$new"
-  elif ! { mkdir -p "$(dirname "$new")" && mv "$old" "$new"; }; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$new")" || { echo "failed=$old to=$new"; return 0; }
+  # Checked again just before the move, which narrows the window in which a
+  # session starting beside this one moves it first.
+  [ -d "$old" ] && [ ! -L "$old" ] && [ ! -e "$new" ] || return 0
+  if ! mv "$old" "$new"; then
     echo "failed=$old to=$new"
   elif ! ln -s "$new" "$old"; then
     echo "unlinked=$old to=$new"
@@ -127,6 +136,39 @@ move_data_dir() {
   # shellcheck disable=SC2088
   case "$new" in '~/'*) new="$HOME/${new#\~/}" ;; esac
   move_dir "$HOME/.claude/dnbg" "$new"
+}
+
+# What a session start changes, as the lines it tells the user, one a line:
+# the config directory's move, which comes before the import writes into it,
+# the import, an options file that cannot be read, and the data directory's
+# move. Every option read after this sees the imported file.
+session_start_notices() {
+  move_notice "its settings" "$(move_config_dir)"
+  load_options_file
+  local imported
+  imported=$(import_options 2>/dev/null) || imported=""
+  if [ -n "$imported" ]; then
+    echo "NOTICE: dnbg's settings now live in ${imported#imported=}, copied from your Claude Code plugin settings. Change them there or with /dnbg-workflow:setup."
+    load_options_file
+  fi
+  [ -z "$OPTIONS_FILE_UNREADABLE" ] ||
+    echo "WARNING: dnbg could not read its settings file $(options_file), which must be a JSON object with a section per plugin, so every dnbg-workflow setting in it is ignored, and no repo it names is covered. Fix it, or remove it and run /dnbg-workflow:setup."
+  move_notice "its files" "$(move_data_dir)"
+}
+
+# One line for a `move` result, naming what moved.
+move_notice() {  # <what> <result line>
+  local r="$2" old new
+  case "$r" in
+    moved=*) old=${r#moved=}; new=${old#* to=}; old=${old% to=*}
+      echo "NOTICE: dnbg moved $1 from $old to $new, and left $old as a link to it." ;;
+    unlinked=*) old=${r#unlinked=}; new=${old#* to=}; old=${old% to=*}
+      echo "WARNING: dnbg moved $1 from $old to $new, but could not leave a link at $old. Make one, so whatever still names $old reaches $new." ;;
+    failed=*) old=${r#failed=}; new=${old#* to=}; old=${old% to=*}
+      echo "WARNING: dnbg could not move $1 from $old to $new. Move them yourself, then leave $old as a link to $new." ;;
+    both=*) old=${r#both=}; new=${old#* and=}; old=${old% and=*}
+      echo "WARNING: dnbg found $1 in both $old and $new, so it moved neither. It uses $new: move what you want to keep out of $old, then delete $old." ;;
+  esac
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

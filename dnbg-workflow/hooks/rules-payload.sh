@@ -104,27 +104,25 @@ SPELLED_DATA_DIR='~/.local/share/dnbg-plugins'
 DEFAULT_WORKTREE_PATH=$(option_default worktree_path)
 DEFAULT_CLAIM_LABEL=$(option_default claim_label)
 
-CONFIGURED_WORKTREE_PATH=$(configured_option worktree_path)
-CONFIGURED_CLAIM_LABEL=$(configured_option claim_label)
-CONFIGURED_DATA_DIR=$(configured_option data_dir)
-CONFIGURED_RETROSPECTIVE_DIR=$(configured_option retrospective_dir)
-CONFIGURED_FINDINGS_DIR=$(configured_option findings_dir)
-
-WORKTREE_PATH_BAD=""
-CLAIM_LABEL_BAD=""
-DATA_DIR_BAD=""
-RETROSPECTIVE_DIR_BAD=""
-FINDINGS_DIR_BAD=""
-[ -n "$CONFIGURED_WORKTREE_PATH" ] &&
-  WORKTREE_PATH_BAD=$(worktree_path_rejection "$CONFIGURED_WORKTREE_PATH")
-[ -n "$CONFIGURED_CLAIM_LABEL" ] &&
-  CLAIM_LABEL_BAD=$(claim_label_rejection "$CONFIGURED_CLAIM_LABEL")
-[ -n "$CONFIGURED_DATA_DIR" ] &&
-  DATA_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_DATA_DIR")
-[ -n "$CONFIGURED_RETROSPECTIVE_DIR" ] &&
-  RETROSPECTIVE_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_RETROSPECTIVE_DIR")
-[ -n "$CONFIGURED_FINDINGS_DIR" ] &&
-  FINDINGS_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_FINDINGS_DIR")
+# Each judged in the form `option` judges it, so this note and the value in
+# force never disagree.
+configured_rejection() {  # <key>
+  local value
+  value=$(normalized_option "$1")
+  [ -z "$value" ] || option_value_rejection "$1" "$value"
+}
+CONFIGURED_OWNERS=$(normalized_option owners)
+CONFIGURED_WORKTREE_PATH=$(normalized_option worktree_path)
+CONFIGURED_CLAIM_LABEL=$(normalized_option claim_label)
+CONFIGURED_DATA_DIR=$(normalized_option data_dir)
+CONFIGURED_RETROSPECTIVE_DIR=$(normalized_option retrospective_dir)
+CONFIGURED_FINDINGS_DIR=$(normalized_option findings_dir)
+OWNERS_BAD=$(configured_rejection owners)
+WORKTREE_PATH_BAD=$(configured_rejection worktree_path)
+CLAIM_LABEL_BAD=$(configured_rejection claim_label)
+DATA_DIR_BAD=$(configured_rejection data_dir)
+RETROSPECTIVE_DIR_BAD=$(configured_rejection retrospective_dir)
+FINDINGS_DIR_BAD=$(configured_rejection findings_dir)
 
 WORKTREE_PATH=$(option worktree_path)
 CLAIM_LABEL=$(option claim_label)
@@ -135,7 +133,7 @@ FINDINGS_DIR=$(option findings_dir)
 # Rejections first. A reader who sees only the override note below would take the
 # default it names as their configuration working, when in fact their value was
 # thrown away — so the reason has to arrive before, not after.
-if [ -n "$OPTIONS_FILE_UNREADABLE" ] ||
+if [ -n "$OPTIONS_FILE_UNREADABLE" ] || [ -n "$OWNERS_BAD" ] ||
    [ -n "$WORKTREE_PATH_BAD" ] || [ -n "$CLAIM_LABEL_BAD" ] || [ -n "$DATA_DIR_BAD" ] ||
    [ -n "$RETROSPECTIVE_DIR_BAD" ] || [ -n "$FINDINGS_DIR_BAD" ] ; then
   printf '\n## dnbg-workflow: INVALID configuration (ignored)\n\n'
@@ -147,6 +145,11 @@ for each plugin's section, so nothing in it is read: **every dnbg-workflow
 option it sets is at its default**, and an \`owners\` set only there covers no
 repo. Fix it, or set the options again with \`/dnbg-workflow:setup\` once it is
 removed.
+EOF
+
+[ -n "$OWNERS_BAD" ] && cat <<EOF
+The configured owners \`$CONFIGURED_OWNERS\` cannot be used: $OWNERS_BAD.
+**No repo is covered** until \`owners\` is set again with \`/dnbg-workflow:setup\`.
 EOF
 
 [ -n "$WORKTREE_PATH_BAD" ] && cat <<EOF

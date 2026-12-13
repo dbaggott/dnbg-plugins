@@ -12,11 +12,26 @@
 # left here is the dependency preflight, which is deliberately *not* shared: it
 # is operator-facing ("install jq"), it is answered once per session rather than
 # once per spawn, and a subagent can act on none of it.
+#
+# Before anything reads an option, it makes the changes a session start owes
+# (`options-admin.sh`'s `session_start_notices`: the directory moves and the
+# import), so the rules below are told what the import wrote. Here, on every
+# SessionStart, rather than in a hook of their own: hooks on one event run in
+# parallel, so a separate one could import after these rules were read. When
+# there is something to tell the user, the output becomes JSON, carrying those
+# lines as a `systemMessage` and the rules as `additionalContext` (both
+# observed on v2.1.332); otherwise it stays the plain text it always was.
 
 set -u
 # shellcheck source=./lib.sh
 . "$(dirname "$0")/lib.sh"
+# shellcheck source=../scripts/options-admin.sh
+. "$(dirname "$0")/../scripts/options-admin.sh"
 
+NOTICES=$(session_start_notices)
+load_options_file
+
+context() {
 "$(dirname "$0")/rules-payload.sh"
 
 # --- spec reviews without asking ---------------------------------------------
@@ -150,5 +165,12 @@ Every workflow skill drives the GitHub CLI for its PR, issue, and review
 operations, so they cannot run without it. Install it from https://cli.github.com
 and authenticate with `gh auth login`.
 EOF
+}
 
+if [ -z "$NOTICES" ]; then
+  context
+else
+  printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' \
+    "$(system_message_text "$NOTICES")" "$(json_string "$(context)")"
+fi
 exit 0

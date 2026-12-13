@@ -1,11 +1,9 @@
 #!/usr/bin/env bats
 #
-# Tests for the SessionStart setup nudge, and the options import and data
-# directory move it makes first. Each runs a copy of the hooks and scripts
-# beside its own roles/ (role-tree.bash), where the shipped reviewer role
-# refuses to fall back and starts with no App. `claude` is a stub at a
+# Tests for the SessionStart setup nudge. Each runs a copy of the hooks and
+# scripts beside its own roles/ (role-tree.bash), where the shipped reviewer
+# role refuses to fall back and starts with no App. `claude` is a stub at a
 # supported version, so the client on the developer's PATH decides nothing.
-# HOME is the test's own: the hook moves `~/.claude/dnbg`.
 
 load role-tree
 
@@ -149,129 +147,4 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   run jq -r '[.hooks | to_entries[] | select(.key != "SessionStart") | .value[].hooks[].command
               | select(endswith("/hooks/setup-nudge.sh"))] | length' "$hooks"
   [ "$output" = 0 ]
-}
-
-# --- the options import ---------------------------------------------------------
-
-OPTIONS_FILE() { printf '%s/dnbg-plugins/config.json' "$XDG_CONFIG_HOME"; }
-
-claude_settings() {  # <pluginConfigs json>
-  mkdir -p "$CLAUDE_CONFIG_DIR"
-  jq -n --argjson p "$1" '{pluginConfigs: $p}' > "$CLAUDE_CONFIG_DIR/settings.json"
-}
-
-@test "settings made in Claude Code are imported per plugin, with one notice line naming the file" {
-  export DNBG_REVIEWER_APP_ID=42
-  claude_settings '{"dnbg-workflow@dnbg": {"options": {"owners": "acme", "version_stamp": "true"}},
-                    "dnbg-work-summary@dnbg": {"options": {"owners": "other"}}}'
-  run "$NUDGE"
-  [ "$status" -eq 0 ]
-  [ "$(jq -cS . "$(OPTIONS_FILE)")" = '{"dnbg-work-summary":{"owners":"other"},"dnbg-workflow":{"owners":"acme","version_stamp":"true"}}' ]
-  [ "$(message)" = "NOTICE: dnbg's settings now live in $(OPTIONS_FILE), copied from your Claude Code plugin settings. Change them there or with /dnbg-workflow:setup." ]
-  run "$NUDGE"
-  [ -z "$output" ]
-}
-
-@test "an import with owners empty still points at the setup command" {
-  claude_settings '{"dnbg-workflow@dnbg": {"options": {"owners": "", "retrospectives": "true"}}}'
-  run "$NUDGE"
-  [ "$(jq -c . "$(OPTIONS_FILE)")" = '{"dnbg-workflow":{"retrospectives":"true"}}' ]
-  [ "$(message | sed -n 2p)" = "$NOTICE" ]
-  [ "$(message | wc -l | tr -d ' ')" -eq 2 ]
-}
-
-@test "the import notice is printed with the setup notice turned off" {
-  export DNBG_REVIEWER_APP_ID=42
-  claude_settings '{"dnbg-workflow@dnbg": {"options": {"setup_notice": "false"}}}'
-  run "$NUDGE"
-  [[ "$(message)" == "NOTICE: dnbg's settings now live in "* ]]
-  [ "$(message | wc -l | tr -d ' ')" -eq 1 ]
-}
-
-@test "an options file that is not a JSON object of sections is a warning the user sees" {
-  export DNBG_REVIEWER_APP_ID=42
-  mkdir -p "$(dirname "$(OPTIONS_FILE)")"
-  echo '{"dnbg-workflow": {"owners": "acme",}}' > "$(OPTIONS_FILE)"
-  run "$NUDGE"
-  [[ "$(message | sed -n 1p)" == "WARNING: dnbg could not read its settings file $(OPTIONS_FILE), which must be a JSON object with a section per plugin,"* ]]
-  [ "$(message | sed -n 2p)" = "$NOTICE" ]
-}
-
-# --- the directory moves ----------------------------------------------------------
-
-OLD_DATA() { printf '%s/.claude/dnbg' "$HOME"; }
-NEW_DATA() { printf '%s/.local/share/dnbg-plugins' "$HOME"; }
-OLD_CONFIG() { printf '%s/dnbg' "$XDG_CONFIG_HOME"; }
-NEW_CONFIG() { printf '%s/dnbg-plugins' "$XDG_CONFIG_HOME"; }
-
-@test "the old data directory is moved to the default and left as a link to it" {
-  export DNBG_WORKFLOW_OWNERS=acme DNBG_REVIEWER_APP_ID=42
-  mkdir -p "$(OLD_DATA)/findings/acme/r"
-  echo entry > "$(OLD_DATA)/findings/acme/r/one.md"
-  run "$NUDGE"
-  [ "$(message)" = "NOTICE: dnbg moved its files from $(OLD_DATA) to $(NEW_DATA), and left $(OLD_DATA) as a link to it." ]
-  [ -L "$(OLD_DATA)" ] && [ "$(readlink "$(OLD_DATA)")" = "$(NEW_DATA)" ]
-  [ "$(cat "$(NEW_DATA)/findings/acme/r/one.md")" = entry ]
-  # Through the link, a session still on an older release writes into it.
-  [ "$(cat "$(OLD_DATA)/findings/acme/r/one.md")" = entry ]
-}
-
-@test "the old config directory moves first, and its role configuration is read from the new one" {
-  export DNBG_WORKFLOW_OWNERS=acme
-  mkdir -p "$(OLD_CONFIG)/reviewer"
-  echo '{"app_id": 42, "slug": "agent-reviewer-x"}' > "$(OLD_CONFIG)/reviewer/config.json"
-  claude_settings '{"dnbg-workflow@dnbg": {"options": {"owners": "acme"}}}'
-  run "$NUDGE"
-  [ "$(message | sed -n 1p)" = "NOTICE: dnbg moved its settings from $(OLD_CONFIG) to $(NEW_CONFIG), and left $(OLD_CONFIG) as a link to it." ]
-  [[ "$(message | sed -n 2p)" == "NOTICE: dnbg's settings now live in $(NEW_CONFIG)/config.json"* ]]
-  [ -L "$(OLD_CONFIG)" ] && [ -f "$(NEW_CONFIG)/reviewer/config.json" ] && [ -f "$(NEW_CONFIG)/config.json" ]
-  . "$TREE/scripts/lib-role.sh"
-  [ "$(role_config_dir reviewer)" = "$(NEW_CONFIG)/reviewer" ]
-}
-
-@test "an existing link at the old path is a move already made" {
-  export DNBG_WORKFLOW_OWNERS=acme DNBG_REVIEWER_APP_ID=42
-  mkdir -p "$(NEW_DATA)" "$HOME/.claude" "$(NEW_CONFIG)"
-  ln -s "$(NEW_DATA)" "$(OLD_DATA)"
-  ln -s "$(NEW_CONFIG)" "$(OLD_CONFIG)"
-  run "$NUDGE"
-  [ -z "$output" ]
-  [ -L "$(OLD_DATA)" ] && [ -d "$(NEW_DATA)" ] && [ -L "$(OLD_CONFIG)" ]
-}
-
-@test "with both directories real, nothing moves and the warning names both" {
-  export DNBG_WORKFLOW_OWNERS=acme DNBG_REVIEWER_APP_ID=42
-  mkdir -p "$(OLD_DATA)/a" "$(NEW_DATA)/b" "$(OLD_CONFIG)/c" "$(NEW_CONFIG)/d"
-  run "$NUDGE"
-  [ "$(message | sed -n 1p)" = "WARNING: dnbg found its settings in both $(OLD_CONFIG) and $(NEW_CONFIG), so it moved neither. It uses $(NEW_CONFIG): move what you want to keep out of $(OLD_CONFIG), then delete $(OLD_CONFIG)." ]
-  [ "$(message | sed -n 2p)" = "WARNING: dnbg found its files in both $(OLD_DATA) and $(NEW_DATA), so it moved neither. It uses $(NEW_DATA): move what you want to keep out of $(OLD_DATA), then delete $(OLD_DATA)." ]
-  [ -d "$(OLD_DATA)/a" ] && [ ! -L "$(OLD_DATA)" ] && [ -d "$(NEW_DATA)/b" ] && [ ! -L "$(OLD_CONFIG)" ]
-}
-
-@test "the data move reads no plugin's options, and a data_dir set to the old path still reaches its files" {
-  export DNBG_WORKFLOW_OWNERS=acme DNBG_REVIEWER_APP_ID=42
-  mkdir -p "$(OLD_DATA)/findings" "$(dirname "$(OPTIONS_FILE)")"
-  echo '{"dnbg-workflow": {"data_dir": "~/.claude/dnbg"}, "dnbg-comforts": {"data_dir": "~/.claude/dnbg"}}' > "$(OPTIONS_FILE)"
-  run "$NUDGE"
-  [[ "$(message)" == "NOTICE: dnbg moved its files from $(OLD_DATA)"* ]]
-  local dir
-  dir=$("$TREE/scripts/options.sh" findings_dir)
-  [ "$dir" = '~/.claude/dnbg/findings' ]
-  [ -d "$HOME/${dir#\~/}" ]
-}
-
-@test "an empty directory at the new path does not stop the move" {
-  export DNBG_WORKFLOW_OWNERS=acme DNBG_REVIEWER_APP_ID=42
-  mkdir -p "$(OLD_DATA)/a" "$(NEW_DATA)"
-  run "$NUDGE"
-  [[ "$(message)" == "NOTICE: dnbg moved its files"* ]]
-  [ -d "$(NEW_DATA)/a" ] && [ -L "$(OLD_DATA)" ]
-}
-
-@test "the move goes to XDG_DATA_HOME when that names the default" {
-  export DNBG_WORKFLOW_OWNERS=acme DNBG_REVIEWER_APP_ID=42
-  mkdir -p "$(OLD_DATA)/a"
-  XDG_DATA_HOME="$BATS_TEST_TMPDIR/data" run "$NUDGE"
-  [ -d "$BATS_TEST_TMPDIR/data/dnbg-plugins/a" ]
-  [ "$(readlink "$(OLD_DATA)")" = "$BATS_TEST_TMPDIR/data/dnbg-plugins" ]
 }

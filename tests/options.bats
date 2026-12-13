@@ -234,3 +234,19 @@ CLAUDE_CONFIGS='{"pluginConfigs": {
   [ -z "$output" ]
   [ ! -e "$FILE" ]
 }
+
+@test "owners with a character no login holds is refused, not mended into another name" {
+  DNBG_WORKFLOW_OWNERS='Acme , Me' run "$WORKFLOW" owners
+  [ "$output" = acme,me ]
+  DNBG_WORKFLOW_OWNERS='acme corp,me' run "$WORKFLOW" owners
+  [ -z "$output" ]
+  DNBG_WORK_SUMMARY_OWNERS='acme;rm' run "$RECAP" owners
+  [ -z "$output" ]
+}
+
+@test "a directory with a .. segment is refused" {
+  DNBG_COMFORTS_DATA_DIR='~/../shared' run "$COMFORTS" data_dir
+  [ "$output" = '~/.local/share/dnbg-plugins' ]
+  DNBG_COMFORTS_DATA_DIR='/srv/a..b' run "$COMFORTS" data_dir
+  [ "$output" = /srv/a..b ]
+}

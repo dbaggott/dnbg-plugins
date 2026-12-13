@@ -75,6 +75,9 @@ outside_repo_dir_rejection() {  # <configured-value>
     /?* | '~/'?*) ;;
     *) printf "it is neither an absolute path nor one under \`~/\`"; return ;;
   esac
+  case "/$value/" in
+    */../*) printf "it contains a \`..\` segment"; return ;;
+  esac
   path_charset_rejection "${value#\~}"
 }
 
@@ -143,11 +146,51 @@ configured_option() {  # <key>
   fi
 }
 
-# Why <value> cannot be used for <key>: its type's rule, then the plugin's.
+# The value configured for <key> in its type's form, before any rule or
+# default, so what a session start reports as rejected is what `option` judges.
+# Surrounding whitespace goes from a string, path or list, and a path's
+# trailing slashes, so `/` is no path at all. A `logins` list is lower-cased with the spaces around its commas
+# gone. A boolean reads `true` only in any casing, so a value nobody can make
+# sense of fails toward doing nothing; `bool-on` the other way round. A size is
+# a positive whole number of tokens, leading zeros dropped; more than nine
+# digits is past any context window and refused rather than risk shell
+# arithmetic overflow.
+normalized_option() {  # <key>
+  local value
+  value=$(configured_option "$1")
+  case "$(option_type "$1")" in
+    string | dir | path | logins)
+      value="${value#"${value%%[![:space:]]*}"}"; value="${value%"${value##*[![:space:]]}"}" ;;
+  esac
+  case "$(option_type "$1")" in
+    dir | path) while [ "${value%/}" != "$value" ]; do value="${value%/}"; done ;;
+    logins)
+      while [[ "$value" == *[[:space:]],* || "$value" == *,[[:space:]]* ]]; do
+        value=${value//[[:space:]],/,}; value=${value//,[[:space:]]/,}
+      done
+      value=$(change_case "$UPPER_LETTERS" "$LOWER_LETTERS" "$value") ;;
+    bool) case "$value" in [Tt][Rr][Uu][Ee]) value=true ;; *) value=false ;; esac ;;
+    bool-on) case "$value" in [Ff][Aa][Ll][Ss][Ee]) value=false ;; *) value=true ;; esac ;;
+    size)
+      case "$value" in ''|*[!0-9]*) value="" ;; esac
+      while [ "${value#0}" != "$value" ]; do value=${value#0}; done
+      [ "${#value}" -le 9 ] || value="" ;;
+  esac
+  printf '%s' "$value"
+}
+
+# Why <value> cannot be used for <key>: its type's rule, then the plugin's. A
+# login holds letters, digits, `-`, `_` and `.`; anything else in the list,
+# such as a space between two names, is refused rather than mended into a name
+# nobody meant, since the list goes into shell commands.
 option_value_rejection() {  # <key> <value>
   local why=""
   case "$(option_type "$1")" in
     dir) why=$(outside_repo_dir_rejection "$2") ;;
+    logins)
+      case "$2" in
+        *[![:alnum:],_.-]*) why="it holds a character a GitHub login cannot, outside letters, digits and \`-\` \`_\` \`.\` with commas between" ;;
+      esac ;;
   esac
   if [ -z "$why" ] && declare -F option_rejection >/dev/null; then
     why=$(option_rejection "$1" "$2")
@@ -157,30 +200,10 @@ option_value_rejection() {  # <key> <value>
 
 # The value in force for <key>. A rejected value falls back rather than failing:
 # a gate that blocked every edit over a bad value would punish the wrong thing,
-# and the plugin's session start is where the operator is told why. Trailing
-# slashes go from a path before the emptiness test, so `/` is no path at all.
+# and the plugin's session start is where the operator is told why.
 option() {  # <key>
   local value
-  value=$(configured_option "$1")
-  case "$(option_type "$1")" in
-    dir | path) while [ "${value%/}" != "$value" ]; do value="${value%/}"; done ;;
-    string) value="${value#"${value%%[![:space:]]*}"}"; value="${value%"${value##*[![:space:]]}"}" ;;
-    # Lower-case, keeping only the characters a GitHub login holds and the
-    # commas between them: the list is rendered into shell commands, and
-    # nothing else in it names anyone.
-    logins) value=$(change_case "$UPPER_LETTERS" "$LOWER_LETTERS" "${value//[^[:alnum:],_.-]/}") ;;
-    # Off unless the value reads `true` in any casing, so one nobody can make
-    # sense of fails toward doing nothing; `bool-on` the other way round.
-    bool) case "$value" in [Tt][Rr][Uu][Ee]) value=true ;; *) value=false ;; esac ;;
-    bool-on) case "$value" in [Ff][Aa][Ll][Ss][Ee]) value=false ;; *) value=true ;; esac ;;
-    # A positive whole number of tokens, leading zeros dropped; more than nine
-    # digits is past any context window and refused rather than risk shell
-    # arithmetic overflow.
-    size)
-      case "$value" in ''|*[!0-9]*) value="" ;; esac
-      while [ "${value#0}" != "$value" ]; do value=${value#0}; done
-      [ "${#value}" -le 9 ] || value="" ;;
-  esac
+  value=$(normalized_option "$1")
   if [ -n "$value" ] && [ -z "$(option_value_rejection "$1" "$value")" ]; then
     printf '%s' "$value"
   else

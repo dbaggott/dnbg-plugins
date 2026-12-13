@@ -99,6 +99,21 @@ remote_is_covered() {
   owner_is_covered "$(owner_from_remote "${1:-}")"
 }
 
+# The text of a `systemMessage`, ready to sit between the quotes of a JSON
+# string: <lines>, one a line, escaped. Claude Code prints the message in grey,
+# which is easy to read past, and passes ANSI colour through to the terminal
+# (observed on v2.1.311). Only the terminal client is known to render it, so
+# every other entry point gets plain text.
+system_message_text() {  # <lines>
+  local msg
+  msg=$(json_string "$1")
+  msg=${msg#\"}; msg=${msg%\"}
+  if [ "${CLAUDE_CODE_ENTRYPOINT:-}" = cli ] && [ -z "${NO_COLOR:-}" ]; then
+    msg="\\u001b[1;33m$msg\\u001b[0m"
+  fi
+  printf '%s' "$msg"
+}
+
 # --- matching a command, not a mention of one --------------------------------
 #
 # A Bash hook that gates a command has to tell an invocation from text that
