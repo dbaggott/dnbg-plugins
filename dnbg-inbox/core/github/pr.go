@@ -9,10 +9,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
 )
@@ -55,6 +57,9 @@ type ExecRunner struct{}
 
 func (ExecRunner) Run(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "gh", args...)
+	// A child gh leaves holding the pipes open would otherwise keep Output
+	// waiting past ctx's deadline.
+	cmd.WaitDelay = time.Second
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -67,7 +72,8 @@ func (ExecRunner) Run(ctx context.Context, args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// PRProvider describes a subject whose URL is a GitHub pull request.
+// PRProvider claims a subject whose URL is a GitHub pull request, and reads
+// its facts.
 type PRProvider struct {
 	Runner Runner
 }
@@ -96,8 +102,13 @@ func (p PRProvider) Facts(ctx context.Context, url string) []inbox.Fact {
 		return []inbox.Fact{unreadable(fmt.Errorf("%q is not a pull request URL", url))}
 	}
 	pr, err := p.view(ctx, "https://github.com/"+m[1]+"/pull/"+m[2])
-	if err != nil && ctx.Err() != nil {
+	// gh killed at the context's end reports only the kill, so say why.
+	switch {
+	case err == nil:
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		err = fmt.Errorf("gh pr view did not answer in time: %w", ctx.Err())
+	case ctx.Err() != nil:
+		err = fmt.Errorf("gh pr view was stopped: %w", ctx.Err())
 	}
 	if err != nil {
 		return []inbox.Fact{unreadable(err)}
@@ -174,10 +185,10 @@ type rollupCheck struct {
 	State        string `json:"state"`
 }
 
-// checks counts the rollup's checks as passing, failing and pending the way
-// `gh pr checks` buckets them (cli/cli pkg/cmd/pr/checks/aggregate.go): only
-// the latest run of each check counts, so a re-run replaces the run it
-// repeats; and cancelled, which gh buckets on its own, counts as failing.
+// checks counts the latest run of each check, keyed as `gh pr checks` keys
+// them (cli/cli pkg/cmd/pr/checks/aggregate.go), so a re-run replaces the
+// run it repeats. A check is pending until it finishes; a finished one passes
+// on SUCCESS, SKIPPED or NEUTRAL and fails on anything else.
 func (pr prView) checks() string {
 	latest := map[string]rollupCheck{}
 	for _, c := range pr.StatusCheckRollup {
@@ -185,8 +196,7 @@ func (pr prView) checks() string {
 		if c.Context == "" {
 			key = "run/" + c.Name + "/" + c.WorkflowName
 		}
-		// startedAt is RFC 3339 in UTC, so it orders as a string.
-		if prev, ok := latest[key]; !ok || c.StartedAt > prev.StartedAt {
+		if prev, ok := latest[key]; !ok || c.newerThan(prev) {
 			latest[key] = c
 		}
 	}
@@ -195,23 +205,43 @@ func (pr prView) checks() string {
 	}
 	var passing, failing, pending int
 	for _, c := range latest {
-		result := c.State
-		if result == "" {
-			result = c.Status
-			if c.Status == "COMPLETED" {
-				result = c.Conclusion
-			}
-		}
-		switch result {
-		case "SUCCESS", "SKIPPED", "NEUTRAL":
-			passing++
-		case "ERROR", "FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "CANCELLED":
-			failing++
-		default:
+		switch {
+		case !c.finished():
 			pending++
+		case c.result() == "SUCCESS" || c.result() == "SKIPPED" || c.result() == "NEUTRAL":
+			passing++
+		default:
+			failing++
 		}
 	}
 	return fmt.Sprintf("%d passing, %d failing, %d pending", passing, failing, pending)
+}
+
+// finished reports whether the check has a result: a check run that is
+// COMPLETED, or a status context that is neither PENDING nor EXPECTED.
+func (c rollupCheck) finished() bool {
+	if c.Context != "" {
+		return c.State != "PENDING" && c.State != "EXPECTED"
+	}
+	return c.Status == "COMPLETED"
+}
+
+func (c rollupCheck) result() string {
+	if c.Context != "" {
+		return c.State
+	}
+	return c.Conclusion
+}
+
+// newerThan orders two runs of one check. A run still to finish is newer
+// than a finished one, since a queued run has no start time yet; otherwise
+// the later start is newer. startedAt is RFC 3339 in UTC, so it orders as a
+// string.
+func (c rollupCheck) newerThan(prev rollupCheck) bool {
+	if c.finished() != prev.finished() {
+		return !c.finished()
+	}
+	return c.StartedAt > prev.StartedAt
 }
 
 // words turns a GraphQL enum value such as CHANGES_REQUESTED into

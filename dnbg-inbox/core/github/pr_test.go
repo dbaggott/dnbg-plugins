@@ -28,8 +28,8 @@ func (f *fakeGH) Run(_ context.Context, args ...string) ([]byte, error) {
 const prURLText = "https://github.com/o/r.x/pull/57"
 
 // viewJSON is `gh pr view --json <viewFields>` output with a check in every
-// state the summary counts, and a cancelled run of check a that a later run
-// replaced.
+// state the summary counts, a cancelled run of check a that a later run
+// replaced, and a failed run of check i whose re-run is queued.
 const viewJSON = `{
   "title": "Add the thing",
   "state": "OPEN",
@@ -40,7 +40,9 @@ const viewJSON = `{
     {"__typename": "CheckRun", "name": "a", "workflowName": "Lint", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "SKIPPED"},
     {"__typename": "CheckRun", "name": "c", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "FAILURE"},
     {"__typename": "CheckRun", "name": "d", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "IN_PROGRESS", "conclusion": ""},
-    {"__typename": "CheckRun", "name": "h", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "STALE"},
+    {"__typename": "CheckRun", "name": "h", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "STARTUP_FAILURE"},
+    {"__typename": "CheckRun", "name": "i", "workflowName": "CI", "startedAt": "2026-12-13T10:00:00Z", "status": "COMPLETED", "conclusion": "FAILURE"},
+    {"__typename": "CheckRun", "name": "i", "workflowName": "CI", "startedAt": "0001-01-01T00:00:00Z", "status": "QUEUED", "conclusion": ""},
     {"__typename": "StatusContext", "context": "e", "state": "SUCCESS"},
     {"__typename": "StatusContext", "context": "f", "state": "PENDING"},
     {"__typename": "StatusContext", "context": "g", "state": "ERROR"}
@@ -95,7 +97,7 @@ func TestFactsPR(t *testing.T) {
 		{Name: FactTitle, Value: "Add the thing"},
 		{Name: FactState, Value: "open"},
 		{Name: FactReview, Value: "changes requested"},
-		{Name: FactChecks, Value: "3 passing, 2 failing, 3 pending"},
+		{Name: FactChecks, Value: "3 passing, 3 failing, 3 pending"},
 		{Name: FactMergeable, Value: "mergeable (blocked)"},
 		{Name: FactDiff, Value: "+120 -7"},
 		{Name: FactCloses, Value: "https://github.com/o/r.x/issues/3, https://github.com/o/r.x/issues/9"},
@@ -134,7 +136,9 @@ func (blockingGH) Run(ctx context.Context, _ ...string) ([]byte, error) {
 }
 
 func TestFactsUnreadablePR(t *testing.T) {
-	expired, cancel := context.WithCancel(t.Context())
+	timedOut, cancelTimeout := context.WithTimeout(t.Context(), 0)
+	defer cancelTimeout()
+	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 	for name, c := range map[string]struct {
 		runner Runner
@@ -146,7 +150,8 @@ func TestFactsUnreadablePR(t *testing.T) {
 		"gh prints junk": {&fakeGH{out: "<html>"}, t.Context(), prURLText, "something other than a PR"},
 		"gh prints null": {&fakeGH{out: "null"}, t.Context(), prURLText, "no PR state"},
 		"gh prints {}":   {&fakeGH{out: "{}"}, t.Context(), prURLText, "no PR state"},
-		"gh hangs":       {blockingGH{}, expired, prURLText, "did not answer in time"},
+		"gh hangs":       {blockingGH{}, timedOut, prURLText, "did not answer in time"},
+		"ls cancelled":   {blockingGH{}, cancelled, prURLText, "context canceled"},
 		"not a PR URL":   {&fakeGH{out: viewJSON}, t.Context(), "https://github.com/o/r/issues/5", "not a pull request URL"},
 	} {
 		facts := PRProvider{Runner: c.runner}.Facts(c.ctx, c.url)
