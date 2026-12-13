@@ -381,7 +381,7 @@ SOURCE='"source": {"source": "github", "repo": "dbaggott/dnbg-plugins"}'
 
 @test "a harness with no entry file has an unknown client, and it is not open" {
   export DNBG_REVIEWER_APP_ID=42
-  check DNBG_HARNESS=codex DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=client state=unknown harness=codex version=unknown floor=unknown"
+  check DNBG_HARNESS=no-entry-file DNBG_WORKFLOW_OWNERS=acme
+  has_line "check=client state=unknown harness=no-entry-file version=unknown floor=unknown"
   has_line "result=OK setup=complete open=none"
 }
