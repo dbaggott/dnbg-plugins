@@ -65,6 +65,11 @@ harness_client_version() {
 
 harness_client_floor() { echo "$OPENCODE_FLOOR"; }
 
+# A dispatch returns the child session's id (decision log 2026-12-13, 200-D3).
+harness_agent_id() {  # <id>
+  [[ $1 =~ ^ses_[A-Za-z0-9]+$ ]] || { echo 'an opencode session id, ses_ then letters and digits'; return 1; }
+}
+
 # The wrapper's hook input carries the session's parent id, set only on the
 # child session a dispatch creates.
 harness_hook_dispatched() {  # <hook-json>
@@ -81,7 +86,7 @@ _opencode_query() {  # <sql>
   local db
   db=$(_opencode_db)
   [ -r "$db" ] && command -v sqlite3 >/dev/null 2>&1 || return 1
-  sqlite3 -readonly -separator $'\t' "file:$db?mode=ro" "$1" 2>/dev/null
+  sqlite3 -readonly -separator $'\t' "$db" "$1" 2>/dev/null
 }
 
 # A session id usable inside a quoted SQL literal: opencode's ids are letters,
@@ -154,6 +159,7 @@ harness_session_usage() {  # <nonce>
     select id, depth, parent from d order by depth, id;") || { echo "result=UNKNOWN reason=parse"; return 0; }
   while IFS=$'\t' read -r id depth up; do
     [ -n "$id" ] || continue
+    _opencode_sid "$id" >/dev/null || { echo "result=UNKNOWN reason=parse"; return 0; }
     row=$(_opencode_counts "$id") && [ -n "$row" ] || { echo "result=UNKNOWN reason=parse"; return 0; }
     IFS=$'\t' read -r agent r i cw cr o <<< "$row"
     R=$((R + r)); I=$((I + i)); CW=$((CW + cw)); CR=$((CR + cr)); O=$((O + o))

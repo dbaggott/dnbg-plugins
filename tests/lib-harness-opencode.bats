@@ -82,6 +82,13 @@ store() {
   [ "$output" = "result=OK tokens=7426" ]
 }
 
+@test "an agent id is an opencode session id; anything else is a bad argument" {
+  store
+  run "$WORKFLOW/scripts/context-size.sh" --agent=a1b2c3
+  [ "$status" -eq 2 ]
+  [ "${lines[1]}" = "context-size.sh: an agent id is an opencode session id, ses_ then letters and digits: a1b2c3" ]
+}
+
 @test "no store, or a session with no assistant message, is unknown" {
   lib 'harness_context_size'
   [ "$output" = "result=UNKNOWN reason=no-transcript" ]

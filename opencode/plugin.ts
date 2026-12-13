@@ -145,10 +145,13 @@ export default {
     const session = (sessionID: string) => {
       let info = sessions.get(sessionID)
       if (!info) {
-        info = ctx.session.get({ sessionID }).then((s: any) => ({
-          directory: s?.location?.directory ?? ctx.location.directory,
-          parentID: s?.parentID,
-        }))
+        // A session the server cannot read is taken as a main session in the
+        // plugin's own directory, rather than failing every tool call with an
+        // error no check raised.
+        info = ctx.session.get({ sessionID }).then(
+          (s: any) => ({ directory: s?.location?.directory ?? ctx.location.directory, parentID: s?.parentID }),
+          () => ({ directory: ctx.location.directory }),
+        )
         sessions.set(sessionID, info!)
       }
       return info!

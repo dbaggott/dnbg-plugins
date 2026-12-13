@@ -21,7 +21,7 @@ SID=${1:?usage: capture-opencode-store.sh <session-id>}
 DB="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db"
 OUT="$(cd "$(dirname "$0")" && pwd)/opencode/store.sql"
 mkdir -p "$(dirname "$OUT")"
-q() { sqlite3 -readonly "file:$DB?mode=ro" "$@"; }
+q() { sqlite3 -readonly "$DB" "$@"; }
 
 TREE="with recursive t(id) as (select '$SID' union all
   select s.id from session_v2 s join t on s.parent_id = t.id) select id from t"
