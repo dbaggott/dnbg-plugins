@@ -319,3 +319,14 @@ record() {  # <command>
   script=$(sed -n 's/^AGY_FLOOR=//p' "$WORKFLOW/scripts/harness/agy.sh")
   [ -n "$doc" ] && [ "$doc" = "$script" ]
 }
+
+@test "below agy's floor, the session start tells the user to update agy" {
+  mkdir -p "$TMP/bin"
+  printf '#!/bin/sh\necho 1.5.29\n' > "$TMP/bin/agy"
+  chmod +x "$TMP/bin/agy"
+  session_input "$CID" "$CID" > "$TMP/main"
+  PATH="$TMP/bin:$PATH" DNBG_WORKFLOW_OWNERS= adapter "$HOOKS/adapters/agy.sh" run setup-nudge.sh main < "$TMP/main"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.injectSteps[0].systemMessage.metadata.user_markdown' <<<"$output")" = \
+    "NOTICE: dnbg needs agy 1.5.30 or newer, and this is 1.5.29. Run \`agy update\` in a terminal, or \`brew upgrade --cask antigravity-cli\` where Homebrew installed it." ]
+}

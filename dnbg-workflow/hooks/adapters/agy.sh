@@ -54,10 +54,12 @@ if [ "$MODE" = run ]; then
   # model's context under hookSpecificOutput.additionalContext and the user's
   # notice as systemMessage. agy injects steps: a system message the model
   # reads, and one with an empty text and user_markdown that only the user sees.
+  # A notice's terminal colour codes would show as text in markdown.
   printf '%s' "$OUT" | jq -R -s -c '
     (try fromjson catch null) as $j
     | (if ($j | type) == "object" then
-         [($j.hookSpecificOutput.additionalContext // ""), ($j.systemMessage // "")]
+         [($j.hookSpecificOutput.additionalContext // ""),
+          ($j.systemMessage // "" | gsub("\u001b\\[[0-9;]*m"; ""))]
        else [., ""] end) as [$model, $user]
     | [ (select($model != "") | {systemMessage: {systemMessage: $model}}),
         (select($user != "")

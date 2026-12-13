@@ -1,1 +1,2 @@
-- Runs on Google Antigravity's CLI, `agy`, in progress: a root `plugin.json` and `hooks.json` for agy, its hook adapter, which blocks through agy's JSON deny, and its capability block.
+- Runs on Google Antigravity's CLI, `agy` 1.5.30 or newer. Install the four plugins with the line in the README's harness table. On agy, the hooks block through agy's JSON deny. The rules and agy's capability block reach every conversation, dispatched agents' included. The orchestrated author and reviewer are defined at dispatch from the same agent files, and the hook liveness check identifies a call by agy's tool-call id.
+- A harness started inside a Claude Code session, such as `agy` run from Claude's terminal, is now detected as itself rather than as Claude.
