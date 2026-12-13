@@ -13,11 +13,14 @@
 #                                         dispatched agent, from a hook's input
 #   harness_context_size [agent]          context-size.sh's result line
 #   harness_session_usage <nonce>         session-usage.sh's result lines
-#   harness_call_shell                    the current call's shell process: sets
-#                                         CALL_PID, CALL_START and CALL_COMMANDS,
-#                                         the command's possible spellings, or
-#                                         returns 2 when its argv is not in the
-#                                         shape the entry expects
+#   harness_call_shell                    the current call: sets CALL_PID and
+#                                         CALL_START, which name it in a claim
+#                                         (its shell's pid and start time where
+#                                         a shell carries the call), and
+#                                         CALL_COMMANDS, the command's possible
+#                                         spellings, or returns 2 when what it
+#                                         reads is not in the shape the entry
+#                                         expects
 #   harness_phrase_entry <key> [args]     the phrase for <key>, one line, for
 #                                         every key harness_phrase_neutral
 #                                         answers, or returns 1
