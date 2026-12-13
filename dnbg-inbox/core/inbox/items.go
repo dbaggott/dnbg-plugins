@@ -54,7 +54,6 @@ type AskResolver interface {
 // it recognises. Claim reads nothing, so computing items for `act` costs no
 // fetch; only `ls` asks for Facts.
 type SubjectProvider interface {
-	Name() string
 	// Claim reports whether the provider recognises url, and if so the
 	// subject's kind and the actions it adds.
 	Claim(url string) (kind string, actions []Action, ok bool)

@@ -78,8 +78,6 @@ type PRProvider struct {
 	Runner Runner
 }
 
-func (PRProvider) Name() string { return "github-pr" }
-
 // Claim claims a URL that matches prURL, with an Open action, and leaves any
 // other alone.
 func (PRProvider) Claim(url string) (string, []inbox.Action, bool) {

@@ -11,22 +11,20 @@ import (
 )
 
 // fakeProvider claims URLs under https://p/ and records each Facts call. Each
-// call waits until want calls have started, or a second has passed, so a test
-// can tell whether the calls ran at the same time.
+// call waits until want calls have started, or a second has passed; a call
+// that waits out the second sets timedOut, which only happens when the calls
+// run one after another.
 type fakeProvider struct {
-	want    int
-	mu      sync.Mutex
-	urls    []string
-	overlap bool
-	started chan struct{}
-	release chan struct{}
+	want     int
+	mu       sync.Mutex
+	urls     []string
+	timedOut bool
+	release  chan struct{}
 }
 
 func newFakeProvider(want int) *fakeProvider {
-	return &fakeProvider{want: want, started: make(chan struct{}, 100), release: make(chan struct{})}
+	return &fakeProvider{want: want, release: make(chan struct{})}
 }
-
-func (*fakeProvider) Name() string { return "fake" }
 
 func (*fakeProvider) Claim(url string) (string, []Action, bool) {
 	if !strings.HasPrefix(url, "https://p/") {
@@ -39,7 +37,6 @@ func (p *fakeProvider) Facts(ctx context.Context, url string) []Fact {
 	p.mu.Lock()
 	p.urls = append(p.urls, url)
 	if len(p.urls) == p.want {
-		p.overlap = true
 		close(p.release)
 	}
 	p.mu.Unlock()
@@ -49,6 +46,9 @@ func (p *fakeProvider) Facts(ctx context.Context, url string) []Fact {
 	select {
 	case <-p.release:
 	case <-time.After(time.Second):
+		p.mu.Lock()
+		p.timedOut = true
+		p.mu.Unlock()
 	}
 	return []Fact{{Name: "url", Value: url}}
 }
@@ -84,7 +84,7 @@ func TestItemsFetchFactsOncePerURL(t *testing.T) {
 	if want := []string{"https://p/a", "https://p/b"}; !reflect.DeepEqual(p.urls, want) {
 		t.Errorf("Facts calls = %v, want %v", p.urls, want)
 	}
-	if !p.overlap {
+	if p.timedOut {
 		t.Error("Facts calls ran one after another")
 	}
 	for _, it := range its {
