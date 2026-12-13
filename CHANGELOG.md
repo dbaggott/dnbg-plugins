@@ -10,6 +10,22 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-practices 2026.12.3 — 2026-12-13
+
+- Installs on OpenAI's Codex CLI, from `.codex-plugin/plugin.json` and the repo's Codex marketplace.
+
+## dnbg-workflow 2026.12.46 — 2026-12-13
+
+- Runs on OpenAI's Codex CLI, 0.177.3 or newer, started with `--sandbox danger-full-access`: inside Codex's sandbox a command cannot write `.git`, reach GitHub or keep dnbg's state. Install the four plugins with the line in the README's harness table, then run the setup skill. It grants Codex's trust to dnbg's hooks, which Codex revokes on every dnbg update, and can make `danger-full-access` Codex's default. On Codex, the hooks block with exit 2, an `apply_patch` edit is checked file by file, and the rules and Codex's capability block reach dispatched agents too. A watch is an agent that `wait_agent` waits on. The hook liveness check identifies a call by Codex's tool-call id, and stops with "run the setup again" when Codex no longer trusts a dnbg hook.
+
+## dnbg-work-summary 2026.12.3 — 2026-12-13
+
+- Installs on OpenAI's Codex CLI, from `.codex-plugin/plugin.json` and the repo's Codex marketplace.
+
+## dnbg-agent-summaries 2026.12.3 — 2026-12-13
+
+- Installs on OpenAI's Codex CLI, from `.codex-plugin/plugin.json` and the repo's Codex marketplace.
+
 ## dnbg-workflow 2026.12.45 — 2026-12-13
 
 dnbg now runs on opencode 2.5.1 or newer. `opencode plugin add
