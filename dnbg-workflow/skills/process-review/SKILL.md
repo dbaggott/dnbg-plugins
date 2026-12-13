@@ -150,7 +150,9 @@ records and the sweep, in raw counts:
 - **The sweep**: the path of the `.md` report beside the twin step 1 read, its
   `range`, and the twin's `agents` rows quoted for `main` and for each agent
   type starting `dnbg-workflow:`, the plugin's own agents; and the sweep's
-  `UNKNOWN` reason if it gave one. With no twin to read, say so.
+  `UNKNOWN` reason if it gave one. With no twin to read, say so. Say too, in
+  one line, that the sweep counts Claude Code sessions only, so sessions on any
+  other harness are missing from it.
 - **No usage**: each file step 1 gathered without a usable `usage`, by file
   name, with its reason.
 

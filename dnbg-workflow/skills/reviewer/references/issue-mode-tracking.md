@@ -84,7 +84,7 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    verdicts there, then gives the merged-PR union by URL and **one line per
    `A#`, every one named**: met, with its evidence (a PR, a file at the merged
    commit, a recorded run), or a finding with the ID `<parent>-B<n>`, or
-   `<parent>-O<n>` for a note `SKILL.md`'s "Sort each note" makes Not this PR or
+   `<parent>-O<n>` for a note `references/sorting.md` makes Not this PR or
    Author's call, under that label. Every round carries every `A#` line,
    re-graded rather than carried over: this overrides `SKILL.md`'s rule that a
    re-verdict body states only what changed, since these lines are what closes

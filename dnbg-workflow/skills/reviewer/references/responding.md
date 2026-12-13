@@ -87,7 +87,7 @@ blanket-resolve — a thread where the author pushed or replied but didn't addre
 your point stays open so they know to come back to it.
 
 The exception is a thread that should never have been filed: if a thread of
-yours that "Sort each note" in `SKILL.md` would not make Fix before merge is the
+yours that `references/sorting.md` would not make Fix before merge is the
 last thing blocking the merge, resolve it, and restate the point under
 `**Not this PR**` in the re-verdict body that follows, or drop it. The author
 reads labelled items from review bodies, not thread replies. A nit filed while

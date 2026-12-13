@@ -15,6 +15,11 @@ install it. Sort the checks by cost:
 - **Left to CI**: image builds, smoke tests, end-to-end runs, and anything that
   needs credentials or a platform this machine lacks.
 
+Run any check that prints more than its result with its output sent to a log
+file in your draft directory, and read only the result from it, such as the
+last lines or the failures: output a command prints enters your context, and a
+long build's or suite's fills it.
+
 ## Fast checks
 
 Run them once the self-review's fixes are committed, and before every push

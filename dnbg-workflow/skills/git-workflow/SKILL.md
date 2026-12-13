@@ -66,7 +66,7 @@ applies on any forge.
 
    On a stacked branch, `references/stacked-branch.md` adds a flag to this call and a step after it.
 9. After each commit, push, and update the PR description if needed so it reflects the **as-built** state, written per **"Writing the PR description"** below — we do not narrate the development history in the description. Once the self-review is done, run the fast checks (`references/local-checks.md`) before every push, whatever prompts it: a draft revision, a review finding, a red check, a stacked PR's rebase. On a stacked branch, keep the lines `references/stacked-branch.md` names. The new description goes in your draft directory too, per `references/draft-files.md`: `"<skill-dir>/../../scripts/as-role.sh" author <owner>/<repo> -- gh pr edit <number> --repo <owner>/<repo> --body-file <file>`.
-10. **Announce the PR and ask the operator with a picker** to ask whether to send it to review — see "After opening a draft PR" below for the exact picker. Do **not** mark it ready yourself, and do **not** substitute a prose question for the picker. In delegated mode, follow `<skill-dir>/../issue-workflow/references/delegated.md`.
+10. **Announce the PR and ask the operator with a picker** to ask whether to send it to review — see "After opening a draft PR" below and `references/send-to-review.md` for the exact picker. Do **not** mark it ready yourself, and do **not** substitute a prose question for the picker. In delegated mode, follow `<skill-dir>/../issue-workflow/references/delegated.md`.
 11. When the operator picks a "Send to review" option (or later says "ready" / "go"), mark it ready with `"<skill-dir>/../../scripts/mark-ready.sh" <owner>/<repo> <number> --round-dir=<draft directory>`, adding `--retrospective` when the session-start note says retrospectives are on and you are dispatched or will hand off (`references/review-rounds.md` step 1 has its results), hand it off if "Handing off at ready" below says so, and, keeping it, start watching for the first review and start the reviewer if that was the choice — see `references/review-rounds.md`, which carries the mark-ready step and the watch, and `references/watch-results.md` for what each of its results means. A review that comes in goes to `references/review-received.md`, findings to `references/review-findings.md`, and a clean verdict to `references/merge.md` for the handoff.
 12. Never merge. Only a human merges PRs.
 
@@ -221,37 +221,7 @@ A PR resolving an issue whose title starts with a `[<slug>]` tag — a tracking 
 
 **Before this picker, if you made a substantive design change mid-implementation** — a departure from the design agreed at pickup or in chat, a contract or interface change, anything a reviewer would be surprised by — surface it first, per `issue-workflow`'s `references/resolving.md`, "Surface design changes that emerge mid-implementation", on any PR, with an issue or without.
 
-Announce the draft PR with its full URL and the self-review's outcome — what it fixed, in a line, and each finding you declined with its reason, since those are what the operator is deciding to send on. Process friction that did not stop the task is not part of this announcement and is not offered for filing here: it waits for your close-out, per `<skill-dir>/../findings-review/references/report.md`'s "At a close-out". Then ask, per "The picker" below.
-
-### The picker
-
-In delegated mode, ask per `<skill-dir>/../issue-workflow/references/delegated.md`. A dispatched agent asks only "Send to review" or "Not yet", and skips the rest of this section: its dispatcher starts the reviewer.
-
-In a main session, read two things first, and again when the operator says "ready" later. Pass one `--pr` per sibling PR, in merge order (`references/multi-repo.md`), and one `--issue` per issue the work resolves:
-
-```bash
-"<skill-dir>/../../scripts/reviewer-start.sh" --pr=<PR URL> [--issue=<issue URL>]
-"<skill-dir>/../../scripts/context-size.sh"
-```
-
-The second decides whether you will hand off, per "Handing off at ready". At `reviewer=ready`, ask the operator with a picker with three options:
-
-1. **"Send to review, and start the reviewer (Recommended)"**: "I mark the PR ready, start a reviewer subagent, and answer its rounds. You can't talk to the reviewer directly. To always start the reviewer this way, turn on `auto_start_pr_reviewer` with `/dnbg-workflow:setup`."
-2. **"Send to review, you start the reviewer"**: "I mark the PR ready and give you the prompt that starts a reviewer in a new session."
-3. **"Not yet"**: "The PR stays in draft. Say 'ready' when you want it reviewed."
-
-What changes them:
-
-- **You will hand off**: option 1 is **"Send to review, and hand off (Recommended)"**: "I mark the PR ready and give you one prompt to paste into a fresh session. The fresh session starts the reviewer and answers its rounds.", followed by option 1's sentence about the setting.
-- **The session-start context says sending a PR to review starts its reviewer** (`auto_start_pr_reviewer`): two options, **"Send to review (Recommended)"**, with option 1's description for your case minus the sentence about the setting, and "Not yet". Sending takes option 1.
-- **`assigned=` is a URL or `unknown`**: a reviewer may already be waiting on the issue. Ask with all three options, even with the setting on or after a plain "ready", and recommend option 2 instead of 1. The question links the comment, or says the issue's comments could not be read.
-- **`reviewer=` is anything but `ready`**, or the script failed: two options, "Send to review (Recommended)", "I mark the PR ready and tell you what the reviewer still needs.", and "Not yet". Sending takes option 2.
-
-What the operator has already said in this session about who starts the reviewer, that they will or that one is already on the PR included, wins over the setting and over `assigned=`. With the reviewer `ready`, a plain "ready" or "go", given in advance or later, takes option 1 unless they said so or `assigned=` has you ask.
-
-On either "Send to review", run the flow in `references/review-rounds.md`, which sends you to `references/spawned-reviewer.md` when you start the reviewer. On "Not yet", leave the PR in draft and carry on — the operator saying "ready" later re-enters the same flow.
-
-Don't offer "or run `gh pr ready` yourself" as an option. The watch and the review handling only fire when you run the mark-ready step, so an operator who does it out-of-band gets no follow-up from you and has been told otherwise.
+Announce the draft PR with its full URL and the self-review's outcome — what it fixed, in a line, and each finding you declined with its reason, since those are what the operator is deciding to send on. Process friction that did not stop the task is not part of this announcement and is not offered for filing here: it waits for your close-out, per `<skill-dir>/../findings-review/references/report.md`'s "At a close-out". Then ask, per `references/send-to-review.md`, which goes on to `references/review-rounds.md` and, when you start the reviewer, `references/spawned-reviewer.md`.
 
 ## Issue and PR references
 

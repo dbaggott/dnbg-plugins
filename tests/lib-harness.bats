@@ -110,6 +110,14 @@ ps -ww -o command= -p $p | sed "s#/Users/someone/#/Users/someone/#g" > /Users/so
   [ "$output" = $'echo "a b"\nls' ]
 }
 
+@test "a wrapper in front of the shell, and a braced eval, still read" {
+  fake_ps_setup
+  fake_shell 4303 "Sat Dec 12 20:00:00 2026" \
+    "/usr/bin/sandbox-exec -p (version 1) /bin/zsh -c source /s.sh && { eval 'echo '\"'\"'x y'\"'\"''; } && pwd -P >| /tmp/c"
+  run env FAKE_CALLER=4303 bash -c ". '$LIB'; harness_call_shell; printf '%s' \"\$CALL_COMMAND\""
+  [ "$output" = "echo 'x y'" ]
+}
+
 @test "an argv of an unknown shape fails with its own message, not the hooks fix" {
   fake_ps_setup
   fake_shell 4302 "Sat Dec 12 20:00:00 2026" "/bin/zsh -c run-something-else"

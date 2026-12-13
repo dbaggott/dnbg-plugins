@@ -4,7 +4,8 @@
 # cannot work from.
 #
 # A reenactment, except the BLOCKED message — that is produced live by the real
-# check-issue-create.sh, from a real payload. See lib-demo.sh.
+# check-issue-create, through Claude's hook adapter, from a real payload. See
+# lib-demo.sh.
 set -euo pipefail
 # shellcheck source=./lib-demo.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib-demo.sh"
@@ -24,11 +25,8 @@ beat 1.0
 printf '\n'
 
 # Real hook, real payload, real exit code — this is the one part not scripted.
-TRANSCRIPT=$(mktemp)
-printf '{}\n' > "$TRANSCRIPT"
-printf '{"tool_name":"Bash","tool_input":{"command":"gh issue create --repo dbaggott/dnbg-plugins --title x --body y"},"transcript_path":"%s","cwd":"%s"}' \
-  "$TRANSCRIPT" "$ROOT" | bash "$ROOT/dnbg-workflow/hooks/check-issue-create.sh" || true
-rm -f "$TRANSCRIPT"
+printf '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh issue create --repo dbaggott/dnbg-plugins --title x --body y"},"cwd":"%s"}' \
+  "$ROOT" | bash "$ROOT/dnbg-workflow/hooks/adapters/claude.sh" check check-issue-create || true
 beat 4.5
 
 printf '\n'
@@ -42,7 +40,7 @@ say "${C_TOOL}● Bash${C_OFF}   git ls-files --full-name --error-unmatch  ${C_D
 beat 1.4
 
 printf '\n'
-say "${C_TOOL}● Bash${C_OFF}   gh issue create --label bug --label area:hooks"
+say "${C_TOOL}● Bash${C_OFF}   <issue-workflow's filing script> --label bug --label area:hooks"
 beat 1.0
 say "${C_DIM}         created${C_OFF}"
 beat 1.2

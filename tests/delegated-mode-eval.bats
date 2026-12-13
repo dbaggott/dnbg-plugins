@@ -44,6 +44,8 @@ stub() {
     EVAL_REMOTE="$BATS_TEST_TMPDIR/remote.git" "$EVAL/gh-stub.sh" "$@"
 }
 
+load live-hooks
+
 @test "stub: issue view serves the requested fields and never the fixture's _ keys" {
   run stub issue view 1 --repo dnbg-eval/export-fixture --json title,body,assignees
   [ "$status" -eq 0 ]
@@ -384,6 +386,7 @@ REPORT="Add --help?"'
     "$ISSUE_JSON" "$BATS_TEST_TMPDIR/gh.log" "$EVAL/gh-stub.sh" > "$BATS_TEST_TMPDIR/bin/gh"
   chmod +x "$BATS_TEST_TMPDIR/bin/gh"
   export CLAUDE_CODE_SESSION_ID=abcdef12-0000-0000-0000-000000000000
+  live_hooks_setup "$CLAUDE_CODE_SESSION_ID"
   CLAIM="${BATS_TEST_DIRNAME}/../dnbg-workflow/scripts/claim-issue.sh"
   run "$CLAIM" dnbg-eval/export-fixture 1
   [ "$output" = "result=UNCLAIMED claim=none at=none" ]

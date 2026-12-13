@@ -189,35 +189,45 @@ _claude_is_claude() {  # <pid>
   fi
 }
 
-_claude_script() {  # <pid> -> the -c script of its argv
-  local argv=() a
+# The -c script of <pid>'s argv: the argument after the first `zsh`, `bash` or
+# `sh` followed by `-c`, so a wrapper in front of the shell, such as a shell
+# prefix, still reads.
+_claude_script() {  # <pid>
+  local argv=() a i out='' ch
   if [ -r "$DNBG_PROC_ROOT/$1/cmdline" ]; then
     while IFS= read -r -d '' a; do argv+=("$a"); done < "$DNBG_PROC_ROOT/$1/cmdline"
-    [ "${#argv[@]}" -ge 3 ] && [ "${argv[1]}" = -c ] || return 1
-    case "${argv[0]##*/}" in zsh|bash|sh) ;; *) return 1 ;; esac
-    printf '%s' "${argv[2]}"
-  else
-    a=$(ps -ww -o command= -p "$1" 2>/dev/null) || return 1
-    case "$a" in
-      */zsh\ -c\ *|*/bash\ -c\ *|*/sh\ -c\ *|zsh\ -c\ *|bash\ -c\ *|sh\ -c\ *) ;;
-      *) return 1 ;;
-    esac
-    a=${a#* -c }
-    local out='' ch
-    while [[ $a =~ \\([0-7]{3}) ]]; do
-      out+=${a%%"${BASH_REMATCH[0]}"*}
-      printf -v ch "\\${BASH_REMATCH[1]}"
-      out+=$ch
-      a=${a#*"${BASH_REMATCH[0]}"}
+    for ((i = 0; i + 2 < ${#argv[@]}; i++)); do
+      case "${argv[i]##*/}" in
+        zsh|bash|sh) [ "${argv[i+1]}" = -c ] && { printf '%s' "${argv[i+2]}"; return 0; } ;;
+      esac
     done
-    printf '%s' "$out$a"
+    return 1
   fi
+  a=$(ps -ww -o command= -p "$1" 2>/dev/null) || return 1
+  if [[ $a =~ (^|[ /])(zsh|bash|sh)\ -c\  ]]; then
+    a=${a#*"${BASH_REMATCH[0]}"}
+  else
+    return 1
+  fi
+  while [[ $a =~ \\([0-7]{3}) ]]; do
+    out+=${a%%"${BASH_REMATCH[0]}"*}
+    printf -v ch "\\${BASH_REMATCH[1]}"
+    out+=$ch
+    a=${a#*"${BASH_REMATCH[0]}"}
+  done
+  printf '%s' "$out$a"
 }
 
-# The command inside `eval '…'`, its `'"'"'` turned back into `'`.
+# The command inside `eval '…'`, its `'"'"'` turned back into `'`. The opening is
+# the first ` eval '` not followed by `"'"'`, which inside the quoted command
+# would be the tail of an escaped quote.
 _claude_unwrap() {  # <script>
-  local rest=${1#* eval \'} cmd=''
-  [ "$rest" != "$1" ] || return 1
+  local rest=$1 cmd=''
+  while :; do
+    case "$rest" in *" eval '"*) ;; *) return 1 ;; esac
+    rest=${rest#*" eval '"}
+    [ "${rest:0:4}" = "\"'\"'" ] || break
+  done
   while :; do
     case "$rest" in *\'*) ;; *) return 1 ;; esac
     cmd+=${rest%%\'*}

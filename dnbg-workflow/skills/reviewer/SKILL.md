@@ -134,27 +134,9 @@ review.
 
 ## Repo settings you cannot read
 
-Branch protection and rulesets take **admin** to read, so from write access the
-endpoint answers 403 or 404 rather than the truth —
-`<skill-dir>/../git-workflow/references/approval.md`
-refuses the call for exactly that reason. These follow
-from not knowing, and point in opposite directions on purpose:
-
-- **Assume the direction that makes your behavior safe, not the convenient one.**
-  For `required_conversation_resolution` (see "Post the review") that means
-  assuming it is *on*: an open thread you called non-blocking would then stop the
-  merge. For a merge gate it means assuming there is *none*: a red build that
-  nobody blocks is the case that ships broken code.
-- **Never rest an instruction on one being on.** Rulesets are plan-gated — an
-  organization ruleset needs GitHub Team or Enterprise — and plenty of repos that
-  could have protection have simply never had it configured. On those repos
-  nothing is ever `BLOCKED`, no check is required, and `reviewDecision` is always
-  `null`, so a rule justified by "the merge is gated anyway" is justified by
-  nothing. Every branch written to catch a bad state is then dead, and the
-  permissive branch takes all the traffic.
-
-`git-workflow`'s `plain` form, in that skill's `references/merge.md`, is the same posture
-applied on the author's side.
+Branch protection and rulesets take **admin** to read, so from write access you
+cannot know them. Read `references/repo-settings.md` before resting a decision
+on one, such as whether an open thread or a red check would stop the merge.
 
 ## How to do the work
 
@@ -195,47 +177,13 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
    gh api "repos/<repo>/contents/CLAUDE.md?ref=<head-sha>" -H "Accept: application/vnd.github.raw"
    ```
 
-2. **Read the diff.** First, **read `references/reading-the-diff.md` when** the
-   PR changes, gates or removes an existing feature (its identifier families
-   are swept before the diff), the ask is that something no longer appears
-   anywhere, you need one file's patch, more than about two questions of the
-   tree or any repo-wide sweep, you derive the changed set locally, or the review needs to run the
-   tree, which takes a worktree per `references/worktree.md`.
-
-   `gh pr diff <n> --repo <repo>` for the full unified diff;
-   `gh pr view <n> --repo <repo> --json files,additions,deletions` for the
-   file-level summary. For larger PRs, read the changed files directly — prefer
-   fetching them over checking the branch out, since a remote read leaves nothing
-   behind:
-
-   ```bash
-   gh api "repos/<repo>/contents/<path>?ref=<head-sha>" -H "Accept: application/vnd.github.raw"
-   ```
-
-   **Read PR content at the head SHA, never at a local branch name.** A stale
-   `origin/<branch>` reads exactly like a current one, so you report a version of
-   the code nobody is merging. In a checkout, `git show` and `git grep` take
-   `<head-sha>` (from `gh pr view <n> --repo <repo> --json headRefOid`) the same
-   way `?ref=` does above.
-
-   **Read as little of each file as answers the question.** The `--json files`
-   call above already returns `changeType` per entry — let it decide:
-
-   - **`ADDED`** — the diff *is* the file, every line prefixed `+`. Fetching it
-     again duplicates what you have; fetch only if you skipped the full diff.
-   - **`MODIFIED`** — read the hunks. Fetch whole only when they don't carry
-     enough to judge the change — an invariant, type, or caller you can't see.
-
-   **Batch fetches by the question you're answering, not by directory
-   adjacency** — that's how a +22/−1 change costs a 750-line read. And filter at
-   the pipe: a whole-file fetch goes through `grep -n`, `sed -n` or `--jq`, not
-   into context, when three lines of it are the answer.
-
-   When the PR description references an issue or another PR, read it only if a
-   specific question blocks your review — not for general background. Honor
-   reference labels: links an issue marks skippable ("Related (optional — do not
-   read unless blocked)") are skippable by construction. Depth 1 only; never
-   chase links transitively.
+2. **Read the diff**, per `references/reading-the-diff.md`: its first section,
+   "The diff itself", for every PR, and the rest of it when the PR changes,
+   gates or removes an existing feature (its identifier families are swept
+   before the diff), the ask is that something no longer appears anywhere, you
+   need one file's patch, more than about two questions of the tree or any
+   repo-wide sweep, you derive the changed set locally, or the review needs to
+   run the tree, which takes a worktree per `references/worktree.md`.
 
 3. **Check CI status.** `gh pr checks <n> --repo <repo>`. If a check completed
    non-passing (`fail`, `cancel`, `timed_out`, `action_required`) **and** the
@@ -325,7 +273,7 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
 Pick exactly **one of two outcomes**:
 
 - **`--approve`** — nothing is left for this PR: no note is Fix before merge,
-  per "Sort each note" below. `--approve` does NOT mean "ship it"; the merge is
+  per "Sort each note" below (`references/sorting.md`). `--approve` does NOT mean "ship it"; the merge is
   still the operator's.
 - **`--request-changes`** — at least one note is Fix before merge. That
   includes blocking bugs, security issues, deterministic test failures clearly
@@ -347,7 +295,7 @@ prevent, one level up.
 An inline comment creates a review thread GitHub surfaces as unresolved until
 someone resolves it: the human merging reads that as an outstanding ask, and
 where `required_conversation_resolution` is on it blocks the merge outright.
-Assume it may be on, per "Repo settings you cannot read".
+Assume it may be on, per "Repo settings you cannot read" (`references/repo-settings.md`).
 
 "Does it request action" is the wrong test, because a nit passes it. A note
 that isn't Fix before merge never gets a thread: it is Not this PR or Author's
@@ -360,92 +308,11 @@ over, it belongs in the body and the thread should not exist.
 
 ### Sort each note
 
-You decide what each note leads to; after an approval, the author weighs
-nothing on its own judgement. Each note goes in one of the following
-categories:
-
-1. **Fix before merge**: a change you expect in this PR. Any one makes the
-   verdict `--request-changes`, whether it sits inline or in the body.
-2. **Not this PR**: worth a record, but it doesn't belong here. It says where
-   it goes: a findings entry you write at your handoff, or the open issue that
-   already covers it, by URL. The author doesn't act on it in this PR.
-3. **Author's call**: it looks like a problem, but whether it is one turns on
-   something only the author can see — their session, injected context, plugin
-   version, environment, intent. It goes in the body and doesn't hold the
-   merge; the author fixes it if it is real, drops it if not, and owes you no
-   reply either way. It is for missing information only: whether a note is
-   worth fixing is yours to decide.
-4. **Cut**: everything else, including anything you would be content to see
-   merged over with no record.
-
-In the review body, under either verdict, group Not this PR and Author's call
-items under a bold `**Not this PR**` or `**Author's call**` line. Every note in
-an `--approve` body sits under one of them; the author reads that as an
-approval with nothing left to weigh. The SHA, what you verified, and the lines
-a review format prescribes, such as issue mode's `A#` grading or a conditional
-approval's run, are not notes.
-
-**First, cut what is worth nothing:**
-
-- acting on it could change neither a tracked file nor the PR description;
-- your own phrasing argues it down — "defensible", "reasonable either way",
-  "just noting" — so you have already reached "no change needed". ("Avoid
-  noise" bans content-free commentary, not the well-argued note that talks
-  itself out.)
-- you are re-reviewing, and it would not have been worth raising in round 1
-  had the text shipped this way. A correct fix wants confirming, not
-  annotating.
-
-**Fix before merge is:**
-
-- a defect this diff caused: an acceptance criterion it doesn't meet, a
-  regression, new behavior with no test, or something it made wrong elsewhere —
-  a flipped default leaves a documented command wrong in a file the diff never
-  touched;
-- a design finding `design-check.md` makes blocking, however large the fix;
-- a serious pre-existing bug in code you read, when the fix is local and needs
-  no new design.
-
-**A criterion met by a run** (an eval, a live exercise), or a run the PR
-description records or says is pending, is graded per
-`references/recorded-runs.md`: read it before you sort a missing run.
-
-**Not this PR is** a small pre-existing bug that isn't serious, when no round is
-otherwise due, and any fix that is larger or needs its own design, however
-related to the PR, unless the previous list names it.
-
-**Code comments and the PR description clear a higher bar.** A comment is Fix
-before merge only when it actively misleads *and* the code beside it doesn't
-make the error obvious, so a reader is likely to make a real mistake from it.
-The description is only for a statement that misleads in a way that could
-cause a later problem; a missing detail, or an error that changes nothing
-anyone does, is cut. A `Design:` line in it is not held to this bar: it is the
-answer to its finding, graded per step 6.
-
-**Once a blocker holds the merge, lower the bar.** The round is already paid
-for, so add what you would otherwise cut or defer: small pre-existing bugs,
-marginal fixes in scope, and comments and description text below their bar.
-For a comment that fails in a minor way, ask for it to be deleted or cut down
-rather than reworded, so the churn leaves less to go stale.
-
-**With no blocker, the price of a round decides the borderline.** A round costs
-a push, a CI run and a fresh verdict, and it grows with the size of the PR and
-the context both sides carry to re-read it. On a small PR a marginal fix can
-justify a round; on a large one it is Not this PR, or cut.
-
-**Keep CI status out of the body.** A check result that changes your verdict is a
-finding and goes in as one (step 3 of "How to do the work"); one that does not
-belongs only on the PR page, where it is live rather than a stale snapshot.
-
-**Report verification selectively.** Verify as broadly as the review needs; say
-so only where the author flagged an uncertainty, you swept wider than the check
-they stated, or you disagree. Keep that narration on `APPROVE`, where it
-justifies the verdict; on `REQUEST_CHANGES` compress it to a bare list of
-surfaces checked.
-
-**A re-verdict body states the SHA, the verdict, and what changed** — it does not
-ratify the author's reasoning back at them or restate fixes they can read in
-their own diff.
+Before writing the review, sort each note per `references/sorting.md`, which
+says what each category leads to, what is Fix before merge, and what the body
+says; a criterion met by a run is graded per `references/recorded-runs.md`,
+which it sends you to. Read it before your first review of a session, and again after a
+compaction.
 
 **Post one review, with the verdict and every inline comment in it.** Write the
 review body, and each inline comment's body, to its own file in your draft
@@ -509,61 +376,13 @@ next poll catches up on wake; after quitting the session, re-invoke the skill
 on the PR to resume (it re-assesses current state and runs the `── re-arm ──`
 line `watch-arm.sh` prints, per `references/watch.md`).
 
-1. **Record state** after each action: the HEAD SHA you last reviewed, a
-   timestamp marking "handled up to here" (on the first arm, the review's
-   `submitted_at`, per the first-arm rule in
-   `watch-issue.sh`'s header; a re-arm runs the printed `── re-arm ──` line, which carries it, per
-   `references/watch.md`), and the SHA of the verdict you last handled — nothing
-   yet, on a first arm.
-
-   ⚠️ **`<last_head>` is the full 40-character SHA** — take it from
-   `gh pr view <n> --repo <repo> --json headRefOid --jq .headRefOid`, never an
-   abbreviated one you happened to print for a human. The watcher compares it as a
-   string against what GitHub returns, so a short SHA can never match; it is
-   refused (`result=ERROR reason=bad-args`). `<last_verdict_sha>` is compared
-   against `commit.oid` the same way and is refused the same way.
-2. **Start `watch-pr.sh` as a watch**: on a first arm after a review by
-   running the line `post-review.sh` printed under `── arm ──`, and on a re-arm
-   its printed `── re-arm ──` line. It blocks until something happens, so its idle polling never
-   enters the conversation; the harness wakes you when it returns:
-
-   ```bash
-   # --last-verdict makes the verdict check level-triggered rather than counted
-   # against <since_iso>, so another reviewer's verdict that landed while no watch
-   # was running still wakes you. Your own verdicts never do — the same slug filter
-   # that keeps you from waking on your own comments applies here. Empty means "I
-   # have handled no verdict yet"; on a re-arm pass the SHA of the one you last
-   # handled, or the watch wakes on it again on its first tick, every time.
-   "<skill-dir>/../../scripts/watch-pr.sh" <owner>/<repo> <n> <last_head> <since_iso> \
-     <slug> \
-     --role=reviewer [--was-draft] [--last-verdict=<sha>] \
-     [--last-checks=<names>] [--last-checks-head=<sha>] \
-     --round-dir=<draft directory>
-   ```
-
-   `--round-dir` is where the watch writes the round it fetches on a wake: your
-   draft directory (`<skill-dir>/../git-workflow/references/draft-files.md`),
-   which the re-arm line keeps.
-
-   `--role=reviewer` is what makes this the reviewer's watch: the author's pushes
-   are the wake rather than noise, merge state is not your business, `IDLE` is
-   routine, and the window is the long one. The slug is your bot's and must be
-   passed — only the author role can derive its own.
-
-   **Re-arm from the `── re-arm ──` line the watch prints**, not from values you
-   reconstruct. It carries `since` set to that run's own `now`, which is the only
-   value that leaves no gap; a clock reading taken when you re-arm skips whatever
-   landed in between, and activity is counted against `since`, so it is lost
-   rather than deferred.
-
-   It reads with your own `gh` auth (so it doesn't expire mid-watch), tolerates
-   transient `gh` failures, and excludes the bot's own activity under *both*
-   login forms (`<slug>` from GraphQL, `<slug>[bot]` from REST), so you never wake
-   to react to your own posts. `IDLE` is normal for a quiet PR — just re-arm.
-
-   `--was-draft` is for waiting on a draft to be marked ready, per
-   `references/draft-pr.md`.
-3. **On the session's first return, read `references/watch.md` before
+1. **Record state and start `watch-pr.sh` as a watch**, per
+   `references/arming.md`: on a first arm after a review by running the line
+   `post-review.sh` printed under `── arm ──`, and on a re-arm its printed
+   `── re-arm ──` line. Read that file before your first arm of a session. The
+   watch blocks until something happens, so its idle polling never enters the
+   conversation; the harness wakes you when it returns.
+2. **On the session's first return, read `references/watch.md` before
    branching on `result=`.** On a later return, act on the copy you already
    hold, unless the result is `ERROR`, there is no `result=` line, or the
    context has been compacted since you read it: then read it again. Every
@@ -571,7 +390,7 @@ line `watch-arm.sh` prints, per `references/watch.md`).
    Don't branch from the result names alone — the two `ERROR` codes take opposite
    remedies, and a missing `result=` line reads like a quiet PR while meaning the
    opposite.
-4. **Where the return carries a `── round ── <path>` line, read the round**:
+3. **Where the return carries a `── round ── <path>` line, read the round**:
    its contents follow that line, closed by `── end round ──`, or, when nothing
    follows it, they are in the file it names. The watch has already run
    `pr-round.sh` for the burst: the delta diff, the activity *with* bodies, every unresolved thread
@@ -592,36 +411,9 @@ as above (a re-arm runs its printed `── re-arm ──` line), then end the t
 with the handoff report `references/watch.md`'s "Report the review" describes.
 The watch runs on: the review ends at `CLOSED`, not here.
 
-## Avoid noise
+## Avoid noise, and when to ask
 
-Don't post comments that are neither actionable nor informative — no "Reviewed,
-looks good, posting approval" filler. The verdict and body carry the signal.
-
-This does **not** cover a re-verdict (`references/re-review.md`), on a moved
-HEAD or after the last blocker is answered on an unmoved one. It is informative
-even when its body is a single sentence: it is the only thing that attaches an
-`APPROVED` `commit_id` to a moved HEAD, or replaces a `CHANGES_REQUESTED` you no
-longer stand behind. The rule bans content-free commentary, not a verdict whose
-content is the verdict.
-
-## When to ask, when to skip
-
-- **Don't hold a merge for a style nit alone**, by verdict or by thread. Cut
-  it, unless a blocker already holds the merge, when it is Fix before merge
-  with the rest.
-- **One back-and-forth max on disagreements.** If you and the author disagree on
-  a design point after one exchange, state your position briefly, defer to the
-  human(s) on the PR, and stop.
-- **Raise a message-only finding as "cut it", not "correct it".** Where the whole
-  remedy is editing prose that ships — a PR body, a commit message, a changelog
-  fragment — and nobody acts on the detail, say the claim should come out. Both
-  readings are correct and only one ends the exchange: a corrected number drifts
-  again on the next commit, and the round repeats.
-
-## Style
-
-- Reference files and lines as `api/server.go:42`, not "in api/server.go".
-- Reference issues and PRs by full URL, per the always-on rule.
-- Be concrete: "this returns `nil` when `lookup()` fails on line 67" beats
-  "consider error handling".
-- Be brief. Long reviews lose attention.
+`references/sorting.md`'s last three sections say what not to post, a
+re-verdict (`references/re-review.md`) included, when to defer to the humans on
+the PR, and the review's style. Read them with the rest
+of it.

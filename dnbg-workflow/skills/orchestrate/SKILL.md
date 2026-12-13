@@ -200,46 +200,9 @@ of draft. Skip it when the operator said they will review the PR themselves.
 
 ## Hand a ready PR to a shepherd
 
-The author marks its PR ready and ends its turn without arming a watch, with a
-report naming the PR, its worktree and its branch (`git-workflow`'s "Handing
-off at ready"). Dispatch the reviewer as above, then run this with the agent id
-the author's dispatch returned, adding `--size=<tokens>` when a `dnbg-workflow`
-note at session start names a dispatched handoff size:
-
-```bash
-"<skill-dir>/../../scripts/ready-handoff.sh" --agent=<author's id>
-```
-
-- **`next=SHEPHERD`**: resume the author, telling it to write its
-  retrospective, covering claim to ready, and end, then dispatch the shepherd as
-  `dnbg-workflow:author-orchestrated`, with its own draft directory and the
-  prompt from `dispatch-prompt.sh shepherd --pr='<PR URL>' --branch='<branch>'
-  --worktree='<path>'`, plus `--issue` per issue the PR resolves. Sibling PRs
-  (`git-workflow`'s `references/multi-repo.md`) share a claim and a merge order,
-  so they get one shepherd: repeat `--pr` and its two flags per sibling, in the
-  order the author's report gave.
-- **`next=CARRY_ON`**: resume the author, telling it to carry on to its
-  watch.
-- **`reason=bad-args`**: the id or the size is wrong. Run it again with the id
-  the author's dispatch returned, without the transcript's `agent-` prefix.
-- **Any other `result=ERROR`**: as `next=SHEPHERD`.
-
-With no live author to measure, as for an out-of-draft PR that step 3 found or
-that a dead agent left, dispatch the shepherd at once, one for a set of
-siblings. With no author report to give their merge order, the sibling that
-carries the closing keyword merges last, which settles a pair; for three or
-more, ask the operator for the order of the rest first.
-
-Whichever agent arms the first watch takes its `since` by its own rule, so no
-prompt carries one: an author told to carry on by `git-workflow`'s
-`references/review-rounds.md`, "Watching for the first review", step 1, and a
-shepherd by `shepherd-start.sh`. Each rule's time precedes the pause, so
-nothing the reviewer posts meanwhile is lost. From the
-shepherd's dispatch on, every event below and in this skill's references that
-is the author's after ready (its merge handoff, its reminder that the PR is
-still open, its final report, its PR closing unmerged, its questions, the
-safety net, a resume about the PR's base) is the shepherd's, and its
-close-out is collected beside the author's.
+When the author reports its PR ready, without a watch armed, or step 3 finds a
+PR out of draft with no live author, follow `references/shepherd-handoff.md`:
+it decides whether a shepherd takes the PR from here.
 
 ## Wait on subagent reports
 
@@ -332,44 +295,8 @@ several agents watch one PR, and a pattern reaches theirs too.
 ## Answer or escalate
 
 A question reaches you as the asking agent's report, which links its
-`Delegated question:` comment. That comment's URL is the question's key in the
-log. Send the answer to the agent that asked.
-
-A departure from the design that an author reports as made rather than asks is
-a question it skipped: it is posted first ("Wait on subagent reports"), then
-triaged the same way. An answer other than the change as built sends the author
-back to rework it.
-
-Triage it against the design (step 5) under the allowlist in
-`references/triage.md`, which also gives the log row's exact shape. You read it
-before the first question; triage each later one from that copy, reading it
-again only when the context has been compacted since. Each citation of it below
-points into that copy.
-
-- **Answerable** — the answer is on the allowlist and meets the condition
-  `references/triage.md` sets for it. Post the `Decision log:` row on the issue with the
-  command `references/triage.md` gives, then resume the agent that asked,
-  carrying the same answer and the row's URL.
-- **Not answerable** — post a `proposed` row, the same way, then ask the
-  operator with a picker, giving the question, the options it names,
-  and your recommendation. Post the operator's answer as a `decided` row, the
-  same way again, then continue the agent that asked. An escalation asked
-  without a picker, for any reason (a declined picker, or questions one picker
-  cannot hold), ends on **Your move:** answer the question(s) above: an
-  outstanding action under the always-on rule "Notify when the operator owes an action".
-
-Every answer, every escalation outcome, and every application of a decision
-already in the log to a new case is a row. Applying a prior decision without a
-row is the failure the log exists to prevent.
-
-A `decided` row is promoted into the issue body by the author, per
-`references/triage.md`.
-
-The author's stop at its operator check before review always escalates, asked
-and recorded per `references/triage.md`, "The operator check before review".
-
-The author's stop at an operator step always escalates too, asked and recorded
-per `references/operator-steps.md`, "At the author's stop".
+`Delegated question:` comment. Answer it, or escalate it to the operator, per
+`references/answer-or-escalate.md`, reading it before the first question.
 
 ## Relay the merge handoff
 

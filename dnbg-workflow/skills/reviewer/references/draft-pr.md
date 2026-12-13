@@ -18,7 +18,7 @@ yet endorsed for review, and a verdict on a draft spends the attention that
 signal is asking you to withhold — the same reason a *discovered* draft is held
 back without asking at all.
 
-On 1, post nothing now: arm the watch with `--was-draft` (`SKILL.md`'s "Watch the PR", which gives the first-arm rule)
+On 1, post nothing now: arm the watch with `--was-draft` (`references/arming.md`, which gives the first-arm rule)
 and review when it reports `READY`. **Without `--was-draft` the ready
 is missed:** marking a PR ready is neither a push nor a review nor a comment, so
 `READY` is emitted only when the flag is set — the PR would be picked up on its

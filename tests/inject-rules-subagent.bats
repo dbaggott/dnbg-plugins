@@ -184,7 +184,11 @@ context_of() {  # <hook stdout>
 # The default payload is the rules file, a blank line, and the retrospectives-off
 # line, so a byte-exact comparison appends that line to the file it reads.
 expected_payload() {  # <rules-file>
-  cat "$1"; printf '\n%s\n' "$RETROSPECTIVES_OFF_TEXT"
+  cat "$1"
+  # The capability block beside the rules file, where there is one.
+  local block="${1%/always-on-rules.md}/capabilities/claude.md"
+  [ ! -f "$block" ] || { echo; cat "$block"; }
+  printf '\n%s\n' "$RETROSPECTIVES_OFF_TEXT"
 }
 
 @test "round-trips quotes, backslashes and tabs" {
@@ -200,7 +204,8 @@ expected_payload() {  # <rules-file>
   # Pointed at the real plugin, so the bytes under test are the ones a real
   # session gets rather than this suite's two-line fixture. Nothing is configured
   # and the stamp is off, which is a default install — so the payload is the
-  # rules file and the retrospectives-off line, and the comparison can be exact.
+  # rules file, Claude's capability block and the retrospectives-off line, and
+  # the comparison can be exact.
   local rules="${BATS_TEST_DIRNAME}/../dnbg-workflow/always-on-rules.md"
   stub_path jq
   run_hook "${BATS_TEST_DIRNAME}/../dnbg-workflow"
