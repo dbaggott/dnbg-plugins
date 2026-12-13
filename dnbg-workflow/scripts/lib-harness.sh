@@ -22,6 +22,7 @@
 # session-state directory, and the hook liveness records.
 
 # The exit a hook check denies with, its reason on stdout (hooks/adapters/).
+# shellcheck disable=SC2034  # read by the checks and adapters that source this
 DNBG_DENY=10
 
 LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

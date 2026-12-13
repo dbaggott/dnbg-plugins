@@ -193,7 +193,7 @@ _claude_is_claude() {  # <pid>
 # `sh` followed by `-c`, so a wrapper in front of the shell, such as a shell
 # prefix, still reads.
 _claude_script() {  # <pid>
-  local argv=() a i out='' ch
+  local argv=() a i decoded='' ch
   if [ -r "$DNBG_PROC_ROOT/$1/cmdline" ]; then
     while IFS= read -r -d '' a; do argv+=("$a"); done < "$DNBG_PROC_ROOT/$1/cmdline"
     for ((i = 0; i + 2 < ${#argv[@]}; i++)); do
@@ -210,12 +210,12 @@ _claude_script() {  # <pid>
     return 1
   fi
   while [[ $a =~ \\([0-7]{3}) ]]; do
-    out+=${a%%"${BASH_REMATCH[0]}"*}
-    printf -v ch "\\${BASH_REMATCH[1]}"
-    out+=$ch
+    decoded+=${a%%"${BASH_REMATCH[0]}"*}
+    printf -v ch '%b' "\\0${BASH_REMATCH[1]}"
+    decoded+=$ch
     a=${a#*"${BASH_REMATCH[0]}"}
   done
-  printf '%s' "$out$a"
+  printf '%s' "$decoded$a"
 }
 
 # The command inside `eval '…'`, its `'"'"'` turned back into `'`. The opening is
@@ -250,5 +250,6 @@ harness_call_shell() {
   script=$(_claude_script "$pid"; printf x) || return 2
   cmd=$(_claude_unwrap "${script%x}" && printf x) || return 2
   [ -n "$cmd" ] || return 2
+  # shellcheck disable=SC2034  # lib-harness.sh's harness_hooks_live reads them
   CALL_PID=$pid CALL_START=$start CALL_COMMAND=${cmd%x}
 }
