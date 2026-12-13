@@ -6,6 +6,7 @@
 | --- | --- |
 | Claude Code | v2.1.207 |
 | Google Antigravity CLI (`agy`) | v1.5.30 |
+| opencode | v2.5.1 |
 
 ## Claude Code
 
@@ -24,6 +25,17 @@ fails, says so in a toast, and the compaction goes ahead.
 `orchestrate`'s author and reviewer keep a 1-hour prompt cache only on a client
 that reads the experimental `cacheTtl` agent option, verified on v2.1.300. An
 older client runs them on the 5-minute cache, without any error.
+
+## opencode
+
+**opencode v2.5.1 or newer**, the first version with the plugin API the
+package uses. Below it, `dnbg-workflow` tells you at session start to run
+`opencode upgrade`.
+
+The context-size and usage readers read opencode's own store with `sqlite3`.
+Without it every size reads `UNKNOWN`, so a size-based handoff fires at once,
+and a dispatched author cannot find its dispatcher, so it reads the
+orchestrator's claim on the issue as another session's and stops.
 
 ## Command-line tools
 

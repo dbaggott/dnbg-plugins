@@ -61,6 +61,10 @@ install_at() {  # <dir>
   run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a ANTIGRAVITY_ROOT_CONVERSATION_ID=a \
     bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
   [ "$output" = "claude $SID" ]
+  lib=$(install_at "$home/.cache/opencode/npm/git-dnbg-plugins-0d/179/node_modules/dnbg-plugins/dnbg-workflow")
+  run env HOME="$home" OPENCODE_SESSION_ID=o ANTIGRAVITY_CONVERSATION_ID=a \
+    bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "opencode o" ]
 }
 
 @test "a copy no harness installed is Claude's, unless DNBG_HARNESS names one" {
@@ -80,6 +84,13 @@ install_at() {  # <dir>
   [ -z "$output" ] || { echo "$output"; false; }
   run git -C "$root" grep -n -E '\$\{?DNBG_HARNESS' -- 'dnbg-*' ':!*.md'
   [ "$(cut -d: -f1 <<<"$output" | sort -u)" = dnbg-workflow/scripts/lib-harness.sh ] || { echo "$output"; false; }
+}
+
+@test "Claude's root session is its own, and its claim id is that id's first 8 characters" {
+  lib 'harness_root_session_id; harness_claim_id'
+  [ "$output" = "$SID"$'\n'"${SID:0:8}" ]
+  run env -u CLAUDE_CODE_SESSION_ID bash -c ". '$LIB'; harness_claim_id"
+  [ -z "$output" ]
 }
 
 @test "the session-state directory is per harness and session under XDG_STATE_HOME" {

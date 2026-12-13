@@ -347,11 +347,36 @@ jobs:
           parallel --version | grep -q 'GNU parallel'
           npx --yes bats@1.13.0 -j 8 tests/
 
+  opencode:
+    # opencode's static check (parent R15): the package loads in opencode with
+    # no model call, and its wrapper runs dnbg's shell checks on fixture events.
+    # Pinned to the floor docs/requirements.md states, the version the port was
+    # run on. `npx`, as for bats above, needs no global install.
+    name: opencode
+    if: >-
+      github.event.pull_request.user.login != 'dnbg-plugins-dbaggott[bot]'
+      && !startsWith(github.event.head_commit.message, 'auto: release')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The wrapper's tests
+        run: npx --yes bun@1.4.5 test opencode/
+      - name: The package loads, registering both orchestrate agents
+        # `debug agents` starts a private server, which loads every configured
+        # plugin, and prints the agents; no session, so no model call.
+        run: |
+          set -euo pipefail
+          proj=$(mktemp -d)
+          jq -n --arg p "$GITHUB_WORKSPACE" '{plugins: [$p]}' > "$proj/opencode.jsonc"
+          cd "$proj"
+          npx --yes @opencode/cli@2.5.1 debug agents --standalone > agents.json
+          jq -e '[.[] | select(.mode == "subagent") | .id] | index("dnbg-workflow:author-orchestrated") and index("dnbg-workflow:reviewer-orchestrated")' agents.json
+
   ci-required:
     # Single umbrella job. New fanout jobs added above gate merges by being
     # added to `needs:` here.
     if: always()
-    needs: [lint, hook-tests]
+    needs: [lint, hook-tests, opencode]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all required jobs succeeded

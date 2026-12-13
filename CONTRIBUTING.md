@@ -85,7 +85,7 @@ you want it.
 Reference issues and PRs by full URL rather than `#19` — it is the only form
 that stays clickable and unambiguous when copied between surfaces.
 
-## Two mechanics you cannot guess
+## Mechanics you cannot guess
 
 **A change under a plugin directory needs a changelog fragment.** This one is a
 CI gate, and not for the reason you would assume: a plugin's version is Claude
@@ -97,6 +97,13 @@ is silent and can sit for months. Add
 user-visible effect, end one commit's message with a `No-changelog: <why users
 see no change>` trailer instead.
 
+**A plugin loaded from a checkout runs as Claude Code's unless you say otherwise.**
+`lib-harness.sh` tells the harness from where its copy is installed, so it
+cannot tell from a checkout. To run another harness on your working tree, such
+as opencode with the checkout as a local plugin, export `DNBG_HARNESS=<name>`
+(`opencode`) in the shell you start it from. Without that, its hooks and
+scripts run with Claude's entries.
+
 **You can run CI's checks locally.** From the repo root:
 
 ```bash
@@ -107,6 +114,7 @@ jq -r '.plugins[].source' .claude-plugin/marketplace.json \
   | xargs -I{} find {} -name '*.json' | xargs -n1 jq empty
 claude plugin validate . --strict
 claude plugin test dnbg-comforts            # the hooks module's own tests
+bun test opencode/                          # the opencode wrapper's tests
 actionlint                                  # brew install actionlint
 docs/media/check-render.sh                  # README demos; a hook reword stales one
 .github/test-release-scripts.sh             # the release scripts
