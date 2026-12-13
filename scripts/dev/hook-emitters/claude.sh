@@ -10,7 +10,7 @@
 set -euo pipefail
 
 if [ "${1:-}" = --path ]; then
-  echo dnbg-workflow/hooks/hooks.json
+  echo dnbg-workflow/hooks/claude-hooks.json
   exit 0
 fi
 

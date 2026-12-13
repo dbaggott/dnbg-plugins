@@ -428,6 +428,25 @@ check "  … the README kept" test -f "$repo/changelog.d/README.md"
 check "  … and out of the section" fails grep -q readme "$repo/CHANGELOG.md"
 
 # Several units: a repo shaped like dnbg-plugins.
+agy_repo=$(new_marketplace calver alpha=2026.3.7 beta=2026.2.4)
+printf '{\n  "name": "alpha",\n  "version": "2026.3.7"\n}\n' >"$agy_repo/alpha/plugin.json"
+cp "$agy_repo/alpha/plugin.json" "$sandbox/unlisted.json"
+echo 'version_copies=(plugin.json)' >>"$agy_repo/.github/release.conf"
+git -C "$agy_repo" add -A && git -C "$agy_repo" commit -qm "agy manifest"
+fragment "$agy_repo" alpha change "- Alpha's change."
+fragment "$agy_repo" beta change "- Beta's change."
+check "a plugin with agy's manifest at its root" plan "$agy_repo"
+check "  … that manifest gets the same version" test "$(jq -r .version "$agy_repo/alpha/plugin.json")" = 2026.3.8
+check "  … and keeps its other fields" test "$(jq -r .name "$agy_repo/alpha/plugin.json")" = alpha
+check "  … a plugin without one gets none" test ! -e "$agy_repo/beta/plugin.json"
+
+agy_repo=$(new_marketplace calver alpha=2026.3.7)
+cp "$sandbox/unlisted.json" "$agy_repo/alpha/plugin.json"
+git -C "$agy_repo" add -A && git -C "$agy_repo" commit -qm "a root plugin.json release.conf does not list"
+fragment "$agy_repo" alpha change "- Alpha's change."
+check "a root plugin.json release.conf does not list" plan "$agy_repo"
+check "  … keeps its version" test "$(jq -r .version "$agy_repo/alpha/plugin.json")" = 2026.3.7
+
 
 repo=$(new_marketplace calver alpha=2026.3.7 beta=2026.2.4 gamma=2026.3.1)
 fragment "$repo" beta b-second "- Beta's second change."

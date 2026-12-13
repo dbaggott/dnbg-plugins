@@ -89,6 +89,9 @@ It finishes with one list of every setting, what it is now and how to change it,
 | Harness | Supported | Install |
 | --- | --- | --- |
 | Claude Code | Yes | `claude plugin marketplace add dbaggott/dnbg-plugins && claude plugin install dnbg-all@dnbg` |
+| Google Antigravity CLI (`agy`) | Yes | `for p in dnbg-workflow dnbg-practices dnbg-work-summary dnbg-agent-summaries; do agy plugin install https://github.com/dbaggott/dnbg-plugins/tree/main/$p; done` |
+
+agy has no plugin that installs others, so its line installs the four plugins one by one; `dnbg-comforts` is Claude Code's alone.
 
 Each harness's minimum version is in [`docs/requirements.md`](docs/requirements.md).
 

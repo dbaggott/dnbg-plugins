@@ -5,6 +5,7 @@
 | Harness | Minimum version |
 | --- | --- |
 | Claude Code | v2.1.207 |
+| Google Antigravity CLI (`agy`) | v1.5.30 |
 
 ## Claude Code
 

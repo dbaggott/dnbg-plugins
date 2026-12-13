@@ -208,6 +208,65 @@ jobs:
         with:
           args: -verbose
 
+      - name: Verify each agy manifest matches its Claude manifest
+        if: ${{ !cancelled() }}
+        # A plugin that ships on agy has a second manifest at its root
+        # (`<plugin>/plugin.json`). The release script writes the version into
+        # both; this catches the two drifting apart, on the release PR too,
+        # where hook-tests and its bats copy of this check skip.
+        run: |
+          set -euo pipefail
+          fail=0
+          fields='{name, version, description, author, homepage, repository}'
+          while IFS=$'\t' read -r name source; do
+            [ -f "$source/plugin.json" ] || continue
+            if [ "$(jq -S "$fields" "$source/plugin.json")" != "$(jq -S "$fields" "$source/.claude-plugin/plugin.json")" ]; then
+              echo "::error::${name}: plugin.json (agy) and .claude-plugin/plugin.json differ"
+              fail=1
+            else
+              echo "  ${name} ok"
+            fi
+          done < <(jq -r '.plugins[] | "\(.name)\t\(.source)"' .claude-plugin/marketplace.json)
+          exit "$fail"
+
+      - name: Install the agy CLI
+        if: ${{ !cancelled() }}
+        # Pinned by version and checksum, from the URL agy's own updater
+        # manifest names. Neither moves on its own, so they are bumped by hand:
+        # take both from
+        # https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
+        # Validating needs no sign-in and makes no model call.
+        env:
+          AGY_URL: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-x64/cli_linux_x64.tar.gz
+          AGY_SHA512: de52a594377781005cf96e28736e15f9e198abec6c473a366ada3c96072798d37a6327c8af4e6297e9bada5f3a1419c686588d85d09ac59a38335525d99dc868
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/agy"
+          curl -fsSL "$AGY_URL" -o "$RUNNER_TEMP/agy.tar.gz"
+          echo "$AGY_SHA512  $RUNNER_TEMP/agy.tar.gz" | sha512sum -c -
+          tar -xzf "$RUNNER_TEMP/agy.tar.gz" -C "$RUNNER_TEMP/agy"
+          bin=$(find "$RUNNER_TEMP/agy" -type f -name antigravity -perm -u+x | head -n 1)
+          [ -n "$bin" ] || { echo "::error::no antigravity binary in the tarball"; exit 1; }
+          ln -s "$bin" "$RUNNER_TEMP/agy/agy"
+          echo "$RUNNER_TEMP/agy" >> "$GITHUB_PATH"
+
+      - name: Validate every plugin that ships on agy
+        if: ${{ !cancelled() }}
+        # `--strict` fails on warnings too, among them a `hooks.json` agy would
+        # never load. A plugin ships on agy when it has a root plugin.json.
+        env:
+          AGY_CLI_DISABLE_AUTO_UPDATE: 'true'
+        run: |
+          set -euo pipefail
+          checked=0
+          while IFS= read -r src; do
+            [ -f "$src/plugin.json" ] || continue
+            echo "  $src"
+            agy plugin validate "$src" --strict
+            checked=$((checked + 1))
+          done < <(jq -r '.plugins[].source | select(type == "string")' .claude-plugin/marketplace.json)
+          [ "$checked" -gt 0 ] || { echo "::error::no plugin has an agy manifest"; exit 1; }
+
       - name: Install Claude Code
         if: ${{ !cancelled() }}
         # The runner does not ship it. This is the cost of the step below; if

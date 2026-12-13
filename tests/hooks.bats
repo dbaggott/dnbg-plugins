@@ -745,13 +745,13 @@ core() {  # <check> <capability> [command]
   [ -e "$TMP/state/dnbg-plugins/claude/s1/hooks/record-call" ]
 }
 
-@test "the committed hooks.json is the one generated from the hook list" {
+@test "the committed hook configs are the ones generated from the hook list" {
   run "$BATS_TEST_DIRNAME/../scripts/dev/gen-hooks.sh" --check
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
-@test "hooks.json runs every hook through Claude's adapter" {
-  run jq -r '.hooks[][].hooks[].command' "$HOOKS/hooks.json"
+@test "claude-hooks.json runs every hook through Claude's adapter" {
+  run jq -r '.hooks[][].hooks[].command' "$HOOKS/claude-hooks.json"
   [ "$status" -eq 0 ]
   while IFS= read -r c; do
     [[ "$c" == '"${CLAUDE_PLUGIN_ROOT}"/hooks/adapters/claude.sh '* ]]

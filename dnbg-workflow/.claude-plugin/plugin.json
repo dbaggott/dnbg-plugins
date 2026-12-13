@@ -12,5 +12,6 @@
   },
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0 OR LicenseRef-PolyForm-Strict-1.0.0",
   "homepage": "https://github.com/dbaggott/dnbg-plugins",
-  "repository": "https://github.com/dbaggott/dnbg-plugins"
+  "repository": "https://github.com/dbaggott/dnbg-plugins",
+  "hooks": "./hooks/claude-hooks.json"
 }

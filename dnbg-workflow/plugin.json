@@ -1,0 +1,11 @@
+{
+  "name": "dnbg-workflow",
+  "version": "2026.12.43",
+  "description": "Opinionated GitHub workflow: worktree + draft PR flow, self-documenting issues, and an independent PR reviewer bot.",
+  "author": {
+    "name": "Dan Baggott",
+    "url": "https://github.com/dbaggott"
+  },
+  "homepage": "https://github.com/dbaggott/dnbg-plugins",
+  "repository": "https://github.com/dbaggott/dnbg-plugins"
+}

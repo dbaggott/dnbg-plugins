@@ -11,7 +11,21 @@
 # shellcheck source=../lib-usage.sh
 . "$LIB_HARNESS_DIR/lib-usage.sh"
 
+# Claude Code copies an installed plugin to
+# <config dir>/plugins/cache/<marketplace>/<plugin>/<version>.
+harness_install_patterns() { echo '*/plugins/cache/*/dnbg-workflow/'; }
+
 harness_session_id() { printf '%s\n' "${CLAUDE_CODE_SESSION_ID:-}"; }
+
+# A subagent sees its parent's session id, so every session in a dispatch tree
+# has the root's.
+harness_root_session_id() { harness_session_id; }
+
+harness_claim_id() {
+  local root
+  root=$(harness_root_session_id)
+  [ -z "$root" ] || printf '%s\n' "${root:0:8}"
+}
 
 harness_plugin_root() {
   if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then printf '%s\n' "$CLAUDE_PLUGIN_ROOT"
@@ -75,6 +89,13 @@ harness_client_floor() {
   else
     echo "$CLAUDE_CODE_FLOOR"
   fi
+}
+
+# A dispatched agent's id, as the Agent tool returns it, is letters and digits.
+harness_agent_id() {  # <id>
+  case "$1" in
+    ''|*[!A-Za-z0-9]*) echo 'letters and digits'; return 1 ;;
+  esac
 }
 
 # A subagent's hook input carries `agent_id`; the main session's does not.

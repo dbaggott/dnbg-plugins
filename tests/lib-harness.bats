@@ -42,20 +42,44 @@ calls_dir() { echo "$XDG_STATE_HOME/dnbg-plugins/claude/$SID/calls"; }
   [ "$output" = "claude $SID" ]
 }
 
-@test "each harness is told apart by the variables it sets" {
-  run env -u CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID=t CLAUDE_PLUGIN_ROOT=/x bash -c ". '$LIB'; echo \$HARNESS"
-  [ "$output" = codex ]
-  run env -u CLAUDE_CODE_SESSION_ID ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$LIB'; echo \$HARNESS"
-  [ "$output" = agy ]
-  run env -u CLAUDE_CODE_SESSION_ID OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS"
-  [ "$output" = opencode ]
-  run env -u CLAUDE_CODE_SESSION_ID DNBG_HARNESS=claude CODEX_THREAD_ID=t bash -c ". '$LIB'; echo \$HARNESS"
-  [ "$output" = claude ]
+# A copy of the scripts at <dir>, as a harness's install would hold them.
+install_at() {  # <dir>
+  mkdir -p "$1"
+  cp -R "$SCRIPTS" "$1/scripts"
+  echo "$1/scripts/lib-harness.sh"
 }
 
-@test "a Claude session started from another harness's shell is Claude's" {
-  run env CODEX_THREAD_ID=t OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS \$(harness_session_id)"
+@test "the harness is the one whose install holds the copy, whatever the environment inherited" {
+  local home="$BATS_TEST_TMPDIR/home" lib
+  lib=$(install_at "$home/.gemini/config/plugins/dnbg-workflow")
+  run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "agy a" ]
+  lib=$(install_at "$BATS_TEST_TMPDIR/workspace/.agents/plugins/dnbg-workflow")
+  run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "agy a" ]
+  lib=$(install_at "$CLAUDE_CONFIG_DIR/plugins/cache/dnbg/dnbg-workflow/2026.12.1")
+  run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a ANTIGRAVITY_ROOT_CONVERSATION_ID=a \
+    bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
   [ "$output" = "claude $SID" ]
+}
+
+@test "a copy no harness installed is Claude's, unless DNBG_HARNESS names one" {
+  run env ANTIGRAVITY_CONVERSATION_ID=a CODEX_THREAD_ID=t OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS"
+  [ "$output" = claude ]
+  run env DNBG_HARNESS=agy ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$LIB'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "agy a" ]
+}
+
+# The install decides the harness, so nothing else reads a harness's own
+# variables to choose one: they are read only in its entry file, for its
+# identities. DNBG_HARNESS is read only by the one detection.
+@test "no code but an entry file reads a harness's variables, and only the detection reads DNBG_HARNESS" {
+  local root="${BATS_TEST_DIRNAME}/.."
+  run git -C "$root" grep -n -E 'CLAUDE_CODE_SESSION_ID|ANTIGRAVITY_[A-Z_]+|CODEX_(THREAD|SESSION)_ID|OPENCODE_SESSION_ID' -- \
+    'dnbg-*' ':!dnbg-workflow/scripts/harness/*' ':!*.md' ':!dnbg-workflow/evals/*'
+  [ -z "$output" ] || { echo "$output"; false; }
+  run git -C "$root" grep -n -E '\$\{?DNBG_HARNESS' -- 'dnbg-*' ':!*.md'
+  [ "$(cut -d: -f1 <<<"$output" | sort -u)" = dnbg-workflow/scripts/lib-harness.sh ] || { echo "$output"; false; }
 }
 
 @test "the session-state directory is per harness and session under XDG_STATE_HOME" {

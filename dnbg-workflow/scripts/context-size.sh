@@ -31,12 +31,12 @@ for arg in "$@"; do
     *) bad_args "unknown argument: $arg" ;;
   esac
 done
-case "$AGENT" in
-  *[!A-Za-z0-9]*) bad_args "an agent id is letters and digits: $AGENT" ;;
-esac
 if [ "$#" -gt 0 ] && [ -z "$AGENT" ]; then bad_args "--agent needs an id"; fi
 
 # shellcheck source=./lib-harness.sh
 . "$(dirname "$0")/lib-harness.sh"
 [ -n "$HARNESS_SUPPORTED" ] || unknown no-session-id
+if [ -n "$AGENT" ] && ! WHAT=$(harness_agent_id "$AGENT"); then
+  bad_args "an agent id is $WHAT: $AGENT"
+fi
 harness_context_size "$AGENT"

@@ -5,19 +5,40 @@
 # Each harness's entries live in `harness/<name>.sh` beside this file, so a port
 # adds its own file and edits nothing here. An entry file defines:
 #
+#   harness_install_patterns              case patterns, one per line, each
+#                                         matching the start of an installed
+#                                         copy of dnbg-workflow's directory, with
+#                                         a trailing `/`
 #   harness_session_id                    this session's id, or nothing
+#   harness_root_session_id               the id of the session at the root of
+#                                         this one's dispatch tree, which is this
+#                                         session's own in a main session, or
+#                                         nothing
+#   harness_claim_id                      the short id an issue claim is made,
+#                                         matched and released under, from the
+#                                         root session's id, so a dispatched
+#                                         agent's claims are its dispatcher's;
+#                                         or nothing
 #   harness_plugin_root                   the plugin's root directory
 #   harness_tool <capability>             the tool name, or names joined by `|`,
 #                                         for shell, file-edit, question, notify
 #   harness_hook_dispatched <hook-json>   0 for the main session, 1 for a
 #                                         dispatched agent, from a hook's input
+#   harness_agent_id <id>                 0 when <id> has the shape of the
+#                                         agent id a dispatch returns here;
+#                                         otherwise prints what one is, as a
+#                                         fragment completing "an agent id is",
+#                                         and returns 1
 #   harness_context_size [agent]          context-size.sh's result line
 #   harness_session_usage <nonce>         session-usage.sh's result lines
-#   harness_call_shell                    the current call's shell process: sets
-#                                         CALL_PID, CALL_START and CALL_COMMANDS,
-#                                         the command's possible spellings, or
-#                                         returns 2 when its argv is not in the
-#                                         shape the entry expects
+#   harness_call_shell                    the current call: sets CALL_PID and
+#                                         CALL_START, which name it in a claim
+#                                         (its shell's pid and start time where
+#                                         a shell carries the call), and
+#                                         CALL_COMMANDS, the command's possible
+#                                         spellings, or returns 2 when what it
+#                                         reads is not in the shape the entry
+#                                         expects
 #   harness_phrase_entry <key> [args]     the phrase for <key>, one line, for
 #                                         every key harness_phrase_neutral
 #                                         answers, or returns 1
@@ -35,20 +56,28 @@ DNBG_DENY=10
 
 LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-# The harness this process runs under, from the variables each one sets in the
-# commands its agent runs. A session started from inside another harness's
-# shell inherits that one's variables, so a session id of Claude's own wins;
-# `CLAUDE_PLUGIN_ROOT` decides nothing, since Codex hooks get it too. A hook
-# adapter, which knows its harness, sets DNBG_HARNESS. With nothing set it is
-# Claude, today's only supported harness.
+# The harness this process runs under, from the install the library was loaded
+# from: the entry file with a harness_install_patterns line that matches
+# dnbg-workflow's directory names it. The environment decides nothing here,
+# since a harness started from another's shell inherits that one's variables;
+# each entry reads its own variables once the harness is known (decision log
+# 2026-12-13, 200-D4).
+# DNBG_HARNESS overrides it, for a run from a repo checkout such as the tests.
+# A copy no entry claims, a checkout without the override, is Claude's.
 harness_name() {
-  if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"
-  elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then echo claude
-  elif [ -n "${CODEX_THREAD_ID:-}${CODEX_SESSION_ID:-}" ]; then echo codex
-  elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then echo agy
-  elif [ -n "${OPENCODE_SESSION_ID:-}" ]; then echo opencode
-  else echo claude
-  fi
+  if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"; return; fi
+  local dir entry patterns pattern
+  dir="$(cd "$LIB_HARNESS_DIR/.." && pwd -P)/"
+  for entry in "$LIB_HARNESS_DIR"/harness/*.sh; do
+    # shellcheck disable=SC1090  # each entry file in turn
+    patterns=$(. "$entry" >/dev/null 2>&1; harness_install_patterns 2>/dev/null) || continue
+    while IFS= read -r pattern; do
+      [ -n "$pattern" ] || continue
+      # shellcheck disable=SC2254  # each line is a pattern
+      case "$dir" in $pattern*) basename "$entry" .sh; return ;; esac
+    done <<<"$patterns"
+  done
+  echo claude
 }
 
 HARNESS=$(harness_name)
@@ -62,6 +91,8 @@ if [ -f "$LIB_HARNESS_DIR/harness/$HARNESS.sh" ]; then
 else
   HARNESS_SUPPORTED=
   harness_session_id() { :; }
+  harness_root_session_id() { :; }
+  harness_claim_id() { :; }
   harness_client_version() { :; }
   harness_client_floor() { :; }
 fi

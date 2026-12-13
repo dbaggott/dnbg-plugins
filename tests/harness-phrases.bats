@@ -15,7 +15,7 @@ A=https://github.com/acme/a/pull/1
 
 # What an entry file must define. Kept here rather than parsed from
 # lib-harness.sh's header, so that prose is no parse contract.
-CONTRACT="harness_session_id harness_plugin_root harness_tool harness_hook_dispatched
+CONTRACT="harness_install_patterns harness_session_id harness_root_session_id harness_claim_id harness_plugin_root harness_tool harness_hook_dispatched harness_agent_id
   harness_context_size harness_session_usage harness_call_shell harness_phrase_entry
   harness_client_version harness_client_floor"
 
@@ -86,7 +86,7 @@ ALLOWED=(
   done < <(git -C "$ROOT" grep -nE \
       '/clear([^a-zA-Z]|$)|/dnbg-[a-z-]+:|claude update|Claude Code|AskUserQuestion|PushNotification|SendMessage' \
       -- 'dnbg-*/scripts/*' 'dnbg-*/hooks/*' ':!dnbg-workflow/scripts/harness/*' \
-      ':!dnbg-workflow/hooks/adapters/*' ':!dnbg-workflow/hooks/hooks.json' ':!dnbg-comforts/*' \
+      ':!dnbg-workflow/hooks/adapters/*' ':!dnbg-workflow/hooks/claude-hooks.json' ':!dnbg-comforts/*' \
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#')
   [ "$bad" = 0 ]
 }

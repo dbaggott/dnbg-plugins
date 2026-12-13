@@ -122,6 +122,11 @@ setup() {
   run "$SIZE" --agent=../x
   [ "$status" -eq 2 ]
   [ "${lines[0]}" = "result=ERROR reason=bad-args" ]
+  [ "${lines[1]}" = "context-size.sh: an agent id is letters and digits: ../x" ]
+  # agy's id shape is not Claude's.
+  run "$SIZE" --agent=bc35770e-792f-49a8-8994-77ee87ae17f7
+  [ "$status" -eq 2 ]
+  [ "${lines[0]}" = "result=ERROR reason=bad-args" ]
   run "$SIZE" --agent=
   [ "$status" -eq 2 ]
   run "$SIZE" --other
