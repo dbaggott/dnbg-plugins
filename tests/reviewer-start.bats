@@ -118,6 +118,30 @@ assigned_is() { run "$START" --pr=$B --pr=$A --issue=$I/7 $TEN; [ "$output" = "r
   done; done; done; done
 }
 
+# Claude's handoff lines, as whole lines: the hand-off phrase is the harness's
+# (lib-harness.sh), and this is Claude's sentence around it.
+@test "on Claude each handoff line is word for word, for every state, starter and PR count" {
+  local s who n args want
+  local why='the reviewer bot cannot run until this is fixed: reason=no-login: the reviewer App is configured but its login is unknown: set slug in its config.json, or DNBG_REVIEWER_SLUG.'
+  local one="start a reviewer in a **new** session: \`review $A\`."
+  local two="start a reviewer for each PR, in a **new** session of its own: \`review $A\`, \`review $B\`."
+  local tail='Then run `/clear` here, and paste the prompt below.'
+  for s in ready not-configured error; do for who in agent operator; do for n in 1 2; do
+    state "$s"; args=(--pr=$A); [ "$n" = 1 ] || args+=(--pr=$B)
+    run "$START" "${args[@]}" --starts=$who --handoff
+    case "$s $who $n" in
+      "ready agent "*) want='**Your move:** run `/clear` here, then paste the prompt below. The fresh session starts the reviewer and answers its rounds.' ;;
+      "ready operator 1") want="**Your move:** if no reviewer is already on this PR, start one in a **new** session: \`review $A\`. $tail" ;;
+      "ready operator 2") want="**Your move:** for each PR with no reviewer already on it, start one in a **new** session of its own: \`review $A\`, \`review $B\`. $tail" ;;
+      "not-configured "*" 1") want="**Your move:** no reviewer bot is set up, so set one up first with \`reviewer-setup\`. Then $one $tail" ;;
+      "not-configured "*" 2") want="**Your move:** no reviewer bot is set up, so set one up first with \`reviewer-setup\`. Then $two $tail" ;;
+      "error "*" 1") want="**Your move:** $why Then $one $tail" ;;
+      "error "*" 2") want="**Your move:** $why Then $two $tail" ;;
+    esac
+    [ "${lines[1]}" = "$want" ] || { echo "== $s $who $n"; echo "got:  ${lines[1]}"; echo "want: $want"; false; }
+  done; done; done
+}
+
 @test "a missing PR, a URL that is no PR, a bad --starts and a lone --handoff are refused" {
   local args
   for args in "" "--pr=https://github.com/acme/a/issues/1" "--pr=$A --starts=me" "--pr=$A --handoff" "--pr=$A --issue=$A" "--pr=$A x"; do

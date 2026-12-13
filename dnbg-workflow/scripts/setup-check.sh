@@ -6,7 +6,7 @@
 # One line per check, then exactly one result line, then exit 0:
 #   check=tools state=<ok|missing> missing=<tool,…|none>
 #   check=gh-auth state=<ok|none|unknown>
-#   check=claude-code state=<ok|below|unknown> version=<x.y.z|unknown> floor=<x.y.z>
+#   check=client state=<ok|below|unknown> harness=<name> version=<x.y.z|unknown> floor=<x.y.z|unknown> [update=<instruction>]
 #   check=owners state=<set|empty> [value=<owner,…>]
 #   check=roles state=<ok|unconfigured|error|unknown> configured=<role,…|none> fallback=<role,…|none> unconfigured=<role,…|none> [reason=<reason>]
 #   check=retrospectives state=<on|off>
@@ -23,19 +23,19 @@
 #   result=ERROR reason=bad-args
 #
 # `open` names the checks that leave setup incomplete: `tools` missing,
-# `gh-auth` none, `claude-code` below, `owners` empty, and `roles` unconfigured
+# `gh-auth` none, `client` below, `owners` empty, and `roles` unconfigured
 # or error. `unknown` is a check that could not be read, and is never open:
-# `gh-auth` without `gh`, `claude-code` with no version in `AI_AGENT` and no
-# `claude` on PATH that prints one, `roles` and `plugins` without `jq`,
+# `gh-auth` without `gh`, `client` when the harness's entries give no version
+# or no floor, `roles` and `plugins` without `jq`,
 # `plugins` without Claude Code's record of installs, `auto-update` without
 # `jq`, at `self=none` or with no entry for the marketplace. `retrospectives`,
 # `version-stamp`, `auto-run-spec-reviews`, `auto-start-pr-reviewer`,
 # `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and
 # `plugin-options` are never open.
 #
-# The `claude-code` floor is `dnbg-comforts`' higher one while that plugin is
-# installed for the user or for this project, which is `CLAUDE_PROJECT_DIR` or
-# else the working directory.
+# `client` is the running harness's version and floor, from its lib-harness.sh
+# entries, and at `below` ends on `update=` and the harness's instruction for
+# updating, which runs to the end of the line.
 #
 # The options are the ones in force, as `options.sh` resolves them. `owners`
 # is set when it names an account. A handoff size is the option when it is a
@@ -71,9 +71,6 @@ SIBLING_PLUGINS="dnbg-practices dnbg-work-summary dnbg-agent-summaries"
 . "$HERE/options-admin.sh"
 # The plugins besides this one that have options of their own.
 OPTION_PLUGINS=" $DNBG_PLUGINS "; OPTION_PLUGINS=${OPTION_PLUGINS/ dnbg-workflow / }
-# The floors docs/requirements.md states; tests/coupling.bats holds them equal.
-CLAUDE_CODE_FLOOR=2.1.207
-COMFORTS_FLOOR=2.1.299
 
 [ $# -eq 0 ] || { echo "result=ERROR reason=bad-args"; exit 0; }
 
@@ -118,29 +115,15 @@ version_at_least() {  # <a> <b>
 CONFIG_DIR="${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}"
 RECORD="$CONFIG_DIR/plugins/installed_plugins.json"
 
-# The client running this names its own version in `AI_AGENT`, as
-# `claude-code_2-1-311_<kind>` (read from v2.1.197's bundle, observed in a hook
-# on v2.1.311). A `claude` on PATH can be a different install, so it is only the
-# fallback.
-VERSION=""
-if [[ "${AI_AGENT:-}" =~ ^claude-code_([0-9]+)-([0-9]+)-([0-9]+)_ ]]; then
-  VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
-elif has claude; then
-  RAW=$(claude --version 2>/dev/null </dev/null || true)
-  [[ "$RAW" =~ ^([0-9]+\.[0-9]+\.[0-9]+) ]] && VERSION="${BASH_REMATCH[1]}"
-fi
-FLOOR=$CLAUDE_CODE_FLOOR
-if has jq && jq -e --arg p "${CLAUDE_PROJECT_DIR:-$PWD}" '
-    any(.plugins | to_entries[] | select(.key | startswith("dnbg-comforts@")) | .value[]?;
-        .scope == "user" or .projectPath == $p)' "$RECORD" >/dev/null 2>&1; then
-  FLOOR=$COMFORTS_FLOOR
-fi
-if [ -z "$VERSION" ]; then
-  echo "check=claude-code state=unknown version=unknown floor=$FLOOR"
+VERSION=$(harness_client_version)
+FLOOR=$(harness_client_floor)
+CLIENT="harness=$HARNESS version=${VERSION:-unknown} floor=${FLOOR:-unknown}"
+if [ -z "$VERSION" ] || [ -z "$FLOOR" ]; then
+  echo "check=client state=unknown $CLIENT"
 elif version_at_least "$VERSION" "$FLOOR"; then
-  echo "check=claude-code state=ok version=$VERSION floor=$FLOOR"
+  echo "check=client state=ok $CLIENT"
 else
-  echo "check=claude-code state=below version=$VERSION floor=$FLOOR"; open claude-code
+  echo "check=client state=below $CLIENT update=$(harness_phrase client-update)"; open client
 fi
 
 # Commas alone name nobody.

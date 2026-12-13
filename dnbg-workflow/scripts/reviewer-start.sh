@@ -27,6 +27,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=./lib-harness.sh
+. "$HERE/lib-harness.sh"
 
 bad_args() { echo "result=ERROR reason=bad-args"; echo "reviewer-start.sh: $1" >&2; exit 0; }
 
@@ -97,7 +99,7 @@ take_block() {  # [suffix]
 if [ "$REVIEWER" = ready ] && [ "$STARTS" = agent ]; then
   if [ "$HANDOFF" = 1 ]; then
     echo "result=OK reviewer=ready spawn=no"
-    echo "**Your move:** run \`/clear\` here, then paste the prompt below. The fresh session starts the reviewer and answers its rounds."
+    echo "**Your move:** $(harness_phrase handoff), then paste the prompt below. The fresh session starts the reviewer and answers its rounds."
     take_block " and start its reviewer"
   else
     echo "result=OK reviewer=ready spawn=yes"
@@ -130,7 +132,7 @@ esac
 
 echo "result=OK reviewer=$REVIEWER spawn=no"
 if [ "$HANDOFF" = 1 ]; then
-  echo "**Your move:** $MOVE: $REVIEWS. Then run \`/clear\` here, and paste the prompt below."
+  echo "**Your move:** $MOVE: $REVIEWS. Then $(harness_phrase handoff), and paste the prompt below."
   take_block
 else
   echo "**Your move:** $MOVE: $REVIEWS. Leave this session open: it is watching for the first review."

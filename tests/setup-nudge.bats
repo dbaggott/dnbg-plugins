@@ -68,6 +68,9 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   [[ "$(message)" == 'NOTICE: dnbg needs Claude Code 2.1.207 '* ]]
   AI_AGENT=claude-code_2-1-197_harness DNBG_WORKFLOW_SETUP_NOTICE=false run "$NUDGE"
   [ -z "$output" ]
+  printf '#!/usr/bin/env bash\necho "2.1.200 (Claude Code)"\n' > "$STUB/claude"
+  run "$NUDGE"
+  [ "$(message)" = 'NOTICE: dnbg needs Claude Code 2.1.207 or newer, and this is 2.1.200. Run `claude update` in a terminal.' ]
 }
 
 @test "silent when owners is set and the reviewer configured" {

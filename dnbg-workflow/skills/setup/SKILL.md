@@ -45,7 +45,7 @@ its check is in `open`:
 
 | In `open` | Read |
 | --- | --- |
-| `tools`, `gh-auth` or `claude-code` | `references/environment.md` |
+| `tools`, `gh-auth` or `client` | `references/environment.md` |
 | `owners` | `references/owners.md` |
 | `roles` | `references/roles.md` |
 
@@ -108,8 +108,8 @@ it before or between:
 Every ❌ line comes first, then the rest, each group in the order above. Which
 lines there are, and what each says:
 
-- **Tools**, **gh login** and **Claude Code** each appear only while its check
-  is in `open`.
+- **Tools**, **gh login** and **Claude Code** each appear only while its check,
+  `tools`, `gh-auth` or `client`, is in `open`.
 - **Accounts** is the list set during this run, else `value=` on the
   `check=owners` line. Where `references/owners.md` left a value unsaved, the
   line is the ❌ it gives.

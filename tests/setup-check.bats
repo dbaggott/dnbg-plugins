@@ -61,13 +61,16 @@ check() {
   [[ "${lines[${#lines[@]}-1]}" == result=* ]] || { echo "$output"; false; }
 }
 
+# Claude's update instruction, which ends a `below` client line.
+UPDATE="Run \`claude update\` in a terminal, which names the package manager's command on an install it does not update itself."
+
 has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$output"; false; }; }
 
 @test "a fresh install reads every check, and is open on owners and roles" {
   check
   has_line "check=tools state=ok missing=none"
   has_line "check=gh-auth state=ok"
-  has_line "check=claude-code state=ok version=2.1.311 floor=2.1.207"
+  has_line "check=client state=ok harness=claude version=2.1.311 floor=2.1.207"
   has_line "check=owners state=empty"
   has_line "check=roles state=unconfigured configured=none fallback=author unconfigured=reviewer"
   has_line "check=retrospectives state=off"
@@ -172,29 +175,29 @@ STUB
   export DNBG_REVIEWER_APP_ID=42
   claude_version "2.1.206 (Claude Code)"
   check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=below version=2.1.206 floor=2.1.207"
-  has_line "result=OK setup=incomplete open=claude-code"
+  has_line "check=client state=below harness=claude version=2.1.206 floor=2.1.207 update=$UPDATE"
+  has_line "result=OK setup=incomplete open=client"
   local v
   for v in 2.1.207 2.10.0 3.0.0; do
     claude_version "$v (Claude Code)"
     check DNBG_WORKFLOW_OWNERS=acme
-    has_line "check=claude-code state=ok version=$v floor=2.1.207"
+    has_line "check=client state=ok harness=claude version=$v floor=2.1.207"
   done
   claude_version "1.9.999"
   check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=below version=1.9.999 floor=2.1.207"
+  has_line "check=client state=below harness=claude version=1.9.999 floor=2.1.207 update=$UPDATE"
 }
 
 @test "the running client's own version wins over a claude on PATH" {
   export DNBG_REVIEWER_APP_ID=42
   claude_version "2.1.311 (Claude Code)"
   AI_AGENT=claude-code_2-1-197_harness check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=below version=2.1.197 floor=2.1.207"
+  has_line "check=client state=below harness=claude version=2.1.197 floor=2.1.207 update=$UPDATE"
   AI_AGENT=claude-code_2-10-0_agent check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=ok version=2.10.0 floor=2.1.207"
+  has_line "check=client state=ok harness=claude version=2.10.0 floor=2.1.207"
   # Another tool's agent name says nothing about the client.
   AI_AGENT=cursor_1-2-3_agent check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=ok version=2.1.311 floor=2.1.207"
+  has_line "check=client state=ok harness=claude version=2.1.311 floor=2.1.207"
 }
 
 @test "dnbg-comforts installed raises the floor to its own" {
@@ -202,34 +205,34 @@ STUB
   record_installs dnbg-workflow@dnbg=here dnbg-comforts@dnbg
   claude_version "2.1.298 (Claude Code)"
   check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=below version=2.1.298 floor=2.1.299"
-  has_line "result=OK setup=incomplete open=claude-code"
+  has_line "check=client state=below harness=claude version=2.1.298 floor=2.1.299 update=$UPDATE"
+  has_line "result=OK setup=incomplete open=client"
   claude_version "2.1.299 (Claude Code)"
   check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=ok version=2.1.299 floor=2.1.299"
+  has_line "check=client state=ok harness=claude version=2.1.299 floor=2.1.299"
   record_installs dnbg-workflow@dnbg=here
   claude_version "2.1.298 (Claude Code)"
   check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=ok version=2.1.298 floor=2.1.207"
+  has_line "check=client state=ok harness=claude version=2.1.298 floor=2.1.207"
   # Installed only for another project: it never loads here.
   jq '.plugins["dnbg-comforts@dnbg"] = [{scope: "project", projectPath: "/elsewhere", installPath: "/x"}]' \
     "$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json" > "$BATS_TEST_TMPDIR/record"
   mv "$BATS_TEST_TMPDIR/record" "$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
   CLAUDE_PROJECT_DIR=/here check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=ok version=2.1.298 floor=2.1.207"
+  has_line "check=client state=ok harness=claude version=2.1.298 floor=2.1.207"
   CLAUDE_PROJECT_DIR=/elsewhere check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=below version=2.1.298 floor=2.1.299"
+  has_line "check=client state=below harness=claude version=2.1.298 floor=2.1.299 update=$UPDATE"
 }
 
 @test "a client version that cannot be read is unknown, and not open" {
   export DNBG_REVIEWER_APP_ID=42
   claude_version "Claude Code, some build"
   check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=unknown version=unknown floor=2.1.207"
+  has_line "check=client state=unknown harness=claude version=unknown floor=2.1.207"
   has_line "result=OK setup=complete open=none"
   rm "$BIN/claude"
   check DNBG_WORKFLOW_OWNERS=acme
-  has_line "check=claude-code state=unknown version=unknown floor=2.1.207"
+  has_line "check=client state=unknown harness=claude version=unknown floor=2.1.207"
 }
 
 @test "a resolver refusal opens roles with its reason" {
@@ -374,4 +377,11 @@ SOURCE='"source": {"source": "github", "repo": "dbaggott/dnbg-plugins"}'
   [ "$output" = "result=ERROR reason=bad-args" ]
   check acme
   [ "$output" = "result=ERROR reason=bad-args" ]
+}
+
+@test "a harness with no entry file has an unknown client, and it is not open" {
+  export DNBG_REVIEWER_APP_ID=42
+  check DNBG_HARNESS=codex DNBG_WORKFLOW_OWNERS=acme
+  has_line "check=client state=unknown harness=codex version=unknown floor=unknown"
+  has_line "result=OK setup=complete open=none"
 }

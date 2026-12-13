@@ -406,6 +406,7 @@ run_hook_retrospectives() {  # [option-value]
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" DNBG_WORKFLOW_OWNERS='acme corp' "$HOOK"
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *'The configured owners `acme corp` cannot be used'* ]]
+  grep -qxF '**No repo is covered** until `owners` is set again with `/dnbg-workflow:setup`.' <<<"$output"
 }
 
 @test "an options file that is not a JSON object is reported as invalid" {
@@ -415,6 +416,9 @@ run_hook_retrospectives() {  # [option-value]
   run_hook
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *"\`$TMP/.config/dnbg-plugins/config.json\` is not a JSON object with"* ]]
+  # The warning to the user makes the output JSON, the rules its additionalContext.
+  [[ "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$output")" == \
+     *$'\nrepo. Fix it, or set the options again with `/dnbg-workflow:setup` once it is\nremoved.'* ]]
 }
 
 @test "announces only the knob that moved" {

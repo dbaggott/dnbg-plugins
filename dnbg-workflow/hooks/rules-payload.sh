@@ -146,13 +146,13 @@ fi
 The dnbg options file \`$(options_file)\` is not a JSON object with an object
 for each plugin's section, so nothing in it is read: **every dnbg-workflow
 option it sets is at its default**, and an \`owners\` set only there covers no
-repo. Fix it, or set the options again with \`/dnbg-workflow:setup\` once it is
+repo. Fix it, or set the options again with $(harness_phrase skill dnbg-workflow:setup md) once it is
 removed.
 EOF
 
 [ -n "$OWNERS_BAD" ] && cat <<EOF
 The configured owners \`$CONFIGURED_OWNERS\` cannot be used: $OWNERS_BAD.
-**No repo is covered** until \`owners\` is set again with \`/dnbg-workflow:setup\`.
+**No repo is covered** until \`owners\` is set again with $(harness_phrase skill dnbg-workflow:setup md).
 EOF
 
 [ -n "$WORKTREE_PATH_BAD" ] && cat <<EOF
