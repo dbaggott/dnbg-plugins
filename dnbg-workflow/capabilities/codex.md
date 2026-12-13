@@ -10,13 +10,13 @@ The skills name what to do, not the tool that does it. Here:
   *delegated mode*: `issue-workflow`'s `references/delegated.md`.
 - **Notify the operator**: nothing to do; Codex alerts the operator on
   approvals and at a turn's end.
-- **Start a watch**: no command wakes you when it exits, so a watch is an
-  agent. `spawn_agent` with `fork_turns: "none"` and a `message` telling it
+- **Start a watch**: never run a watch command yourself: no command wakes you
+  when it exits, so you would be polling it. Start it with `spawn_agent`, with `fork_turns: "none"` and a `message` telling the agent
   to run the watch command, to poll it with an empty `write_stdin` and
   `yield_time_ms: 300000` until it exits, and to reply with its last line of
   output. Then `wait_agent` with `timeout_ms: 3600000`, again each time it
   times out, until the agent's reply arrives; that reply is the watch's
-  result. Don't poll the watch any other way.
+  result.
 - **Dispatch an agent**: for a dnbg agent type such as `author-orchestrated`,
   `spawn_agent` with `fork_turns: "none"`, a `task_name` of your own, and as
   `message` the body of `<skill-dir>/../../agents/<type>.md` after its
