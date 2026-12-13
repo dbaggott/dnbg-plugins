@@ -88,8 +88,8 @@ EOF
 
 # --- the owners ----------------------------------------------------------------
 #
-# The skills that need the list, `work-summary` and `reviewer-setup`, read it
-# here. Silent while it names nobody, which those skills read as unset.
+# `work-summary` reads the list here, since its plugin ships no loader. Silent
+# while it names nobody, which that skill reads as unset.
 OWNERS=$(resolve_owners)
 [ -n "${OWNERS//,/}" ] && [ -f "$RULES" ] && cat <<EOF
 

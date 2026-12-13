@@ -16,6 +16,8 @@ HOOKS="${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks"
 
 setup() {
   TMP="$(mktemp -d)"
+  # Options files of the test's own, so the operator's cannot answer.
+  export XDG_CONFIG_HOME="$TMP/xdg" CLAUDE_CONFIG_DIR="$TMP/claude"
   REPO="$TMP/repo"
   mkdir -p "$REPO"
   git -C "$REPO" init -q

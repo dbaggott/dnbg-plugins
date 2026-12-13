@@ -58,6 +58,11 @@ rows() { jq -c '.sessions[]' "$TWIN"; }
   [ -s "$TWIN" ]
 }
 
+@test "without --root the report goes under the retrospective directory in force" {
+  DNBG_RETROSPECTIVE_DIR="$ROOT/" run "$SWEEP" --since="$DAY" --until="$DAY"
+  [[ $output =~ ^result=OK\ report=$ROOT/_usage/ ]]
+}
+
 @test "the twin has exactly R9's top-level and per-object keys" {
   sweep
   [ "$(jq -c 'keys_unsorted' "$TWIN")" = '["range","ignored_reads","agents","files","sessions"]' ]

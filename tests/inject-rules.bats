@@ -324,7 +324,7 @@ run_hook_retrospectives() {  # [option-value]
 
 @test "says nothing when the retrospective directory is set to its default" {
   stub_path jq git gh
-  run_hook_configured '' '' '~/.claude/dnbg/retrospectives/'
+  run_hook_configured '' '' '~/.local/share/dnbg/retrospectives/'
   [ "$output" = "$DEFAULT_PAYLOAD" ]
 }
 
@@ -335,7 +335,7 @@ run_hook_retrospectives() {  # [option-value]
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *'`retros`'* ]]
   [[ "$output" == *"neither an absolute path"* ]]
-  [[ "$output" == *'`~/.claude/dnbg/retrospectives`'* ]]
+  [[ "$output" == *'`~/.local/share/dnbg/retrospectives`'* ]]
   [[ "$output" != *"configuration overrides"* ]]
 }
 
@@ -350,7 +350,7 @@ run_hook_retrospectives() {  # [option-value]
 
 @test "says nothing when the findings directory is set to its default" {
   stub_path jq git gh
-  run_hook_configured '' '' '' '~/.claude/dnbg/findings/'
+  run_hook_configured '' '' '' '~/.local/share/dnbg/findings/'
   [ "$output" = "$DEFAULT_PAYLOAD" ]
 }
 
@@ -361,7 +361,7 @@ run_hook_retrospectives() {  # [option-value]
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *'`findings`'* ]]
   [[ "$output" == *"neither an absolute path"* ]]
-  [[ "$output" == *'`~/.claude/dnbg/findings`'* ]]
+  [[ "$output" == *'`~/.local/share/dnbg/findings`'* ]]
   [[ "$output" != *"configuration overrides"* ]]
 }
 
@@ -379,7 +379,7 @@ run_hook_retrospectives() {  # [option-value]
   [ "$status" -eq 0 ]
   [[ "$output" == *"INVALID configuration"* ]]
   [[ "$output" == *'`dnbg`'* ]]
-  [[ "$output" == *'`~/.claude/dnbg`'* ]]
+  [[ "$output" == *'`~/.local/share/dnbg`'* ]]
   [[ "$output" != *"configuration overrides"* ]]
 }
 
@@ -387,6 +387,37 @@ run_hook_retrospectives() {  # [option-value]
   stub_path jq git gh
   run_hook_configured '' '' 'retros' '' '~/dnbg'
   [[ "$output" == *'Using `~/dnbg/retrospectives` instead'* ]]
+}
+
+@test "announces a configured summary directory, and reports a rejected one" {
+  stub_path jq git gh
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" DNBG_SUMMARY_DIR='~/notes/' "$HOOK"
+  [[ "$output" == *'**Summary files live in `~/notes/`**'* ]]
+  [[ "$output" != *"Retrospectives live under"* ]]
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" DNBG_SUMMARY_DIR='notes' "$HOOK"
+  [[ "$output" == *"INVALID configuration"* ]]
+  [[ "$output" == *'Using `~/.local/share/dnbg/agent-summaries` instead'* ]]
+}
+
+@test "a data directory moved by XDG_DATA_HOME is announced, though it is the default" {
+  # The skills spell out ~/.local/share/dnbg, which is not where this session
+  # writes.
+  stub_path jq git gh
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" XDG_DATA_HOME=/srv/data "$HOOK"
+  [[ "$output" == *'`/srv/data/dnbg/retrospectives/<owner>/<repo>/`'* ]]
+  [[ "$output" == *'`/srv/data/dnbg/findings/<owner>/<repo>/`'* ]]
+  [[ "$output" == *'`/srv/data/dnbg/agent-summaries/`'* ]]
+}
+
+@test "names the owners while they name anyone, from the options file" {
+  stub_path jq git gh
+  mkdir -p "$TMP/.config/dnbg"
+  echo '{"owners": "Acme-Corp, other"}' > "$TMP/.config/dnbg/config.json"
+  run_hook
+  [[ "$output" == *$'## dnbg options\n\n`owners` is `acme-corp,other`.'* ]]
+  echo '{"owners": " , "}' > "$TMP/.config/dnbg/config.json"
+  run_hook
+  [ "$output" = "$DEFAULT_PAYLOAD" ]
 }
 
 @test "announces only the knob that moved" {

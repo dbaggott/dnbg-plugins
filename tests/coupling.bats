@@ -163,174 +163,82 @@ EOF
   fi
 }
 
-# The manifest and lib.sh both state a default for each mechanical knob, and they
-# are read by different audiences at different times: the manifest's is what the
-# configuration dialog pre-fills, lib.sh's is what an unconfigured session
-# actually uses. Two statements of one value is a drift risk taken deliberately —
-# the manifest cannot supply the running default (an option nobody configured
-# exports nothing to a hook), and dropping it from the manifest would leave the
-# dialog offering an empty box for a knob that has a documented default. So they
-# are pinned together instead.
-@test "the manifest's declared defaults match the ones lib.sh falls back to" {
-  local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
-  # shellcheck source=../dnbg-workflow/hooks/lib.sh
-  . "$ROOT/dnbg-workflow/hooks/lib.sh"
+# scripts/options.sh is the one loader (D13), and dnbg-comforts, installed
+# without dnbg-workflow as often as with it, ships a copy of it (197-D1). A copy
+# that drifted would be a second set of defaults.
+loader_copy_mismatch() {  # <loader> <copy>
+  cmp -s "$1" "$2" || echo "$2 differs from $1: copy it over again"
+}
 
-  local from_manifest
-  from_manifest=$(jq -r '.userConfig.worktree_path.default' "$manifest")
-  [ "$from_manifest" = "$DEFAULT_WORKTREE_PATH" ] || {
-    echo "worktree_path default disagrees: manifest '$from_manifest', lib.sh '$DEFAULT_WORKTREE_PATH'"
-    false
-  }
+@test "dnbg-comforts' copy of the loader is byte-identical to dnbg-workflow's" {
+  run loader_copy_mismatch "$ROOT/dnbg-workflow/scripts/options.sh" "$ROOT/dnbg-comforts/scripts/options.sh"
+  [ -z "$output" ] || { echo "$output"; false; }
+  [ -x "$ROOT/dnbg-comforts/scripts/options.sh" ]
+}
 
-  from_manifest=$(jq -r '.userConfig.claim_label.default' "$manifest")
-  [ "$from_manifest" = "$DEFAULT_CLAIM_LABEL" ] || {
-    echo "claim_label default disagrees: manifest '$from_manifest', lib.sh '$DEFAULT_CLAIM_LABEL'"
-    false
-  }
+@test "a copy of the loader that differs by a byte is caught" {
+  local copy="$BATS_TEST_TMPDIR/options.sh"
+  cp "$ROOT/dnbg-workflow/scripts/options.sh" "$copy"
+  printf ' ' >> "$copy"
+  run loader_copy_mismatch "$ROOT/dnbg-workflow/scripts/options.sh" "$copy"
+  [[ "$output" == *"differs"* ]]
+}
 
-  from_manifest=$(jq -r '.userConfig.data_dir.default' "$manifest")
-  [ "$from_manifest" = "$DEFAULT_DATA_DIR" ] || {
-    echo "data_dir default disagrees: manifest '$from_manifest', lib.sh '$DEFAULT_DATA_DIR'"
-    false
-  }
+# What the loader prints with nothing configured, in a HOME of its own.
+unconfigured_options() {
+  env -i PATH="$PATH" HOME="$BATS_TEST_TMPDIR/empty-home" "$ROOT/dnbg-workflow/scripts/options.sh" --json
+}
 
-  from_manifest=$(jq -r '.userConfig.main_session_handoff_size.default' "$manifest")
-  [ "$from_manifest" = "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE" ] || {
-    echo "main_session_handoff_size default disagrees: manifest '$from_manifest', lib.sh '$DEFAULT_MAIN_SESSION_HANDOFF_SIZE'"
-    false
-  }
+# dnbg-comforts' tests stand the loader's answer in for the process, so that
+# answer has to be the one the loader gives.
+@test "dnbg-comforts' tests answer for the loader with its own unconfigured output" {
+  local fixture
+  fixture=$(sed -n 's/^const OPTIONS = //p' "$ROOT/dnbg-comforts/tests/comforts.test.tsx")
+  [ -n "$fixture" ] || { echo "no OPTIONS line in comforts.test.tsx"; false; }
+  [ "$(jq -cS . <<<"$fixture")" = "$(unconfigured_options | jq -cS .)" ] || {
+    echo "comforts.test.tsx: $fixture"; echo "options.sh: $(unconfigured_options)"; false; }
+}
 
-  from_manifest=$(jq -r '.userConfig.dispatched_handoff_size.default' "$manifest")
-  [ "$from_manifest" = "$DEFAULT_DISPATCHED_HANDOFF_SIZE" ] || {
-    echo "dispatched_handoff_size default disagrees: manifest '$from_manifest', lib.sh '$DEFAULT_DISPATCHED_HANDOFF_SIZE'"
-    false
-  }
+# The gates that publish, write files or spawn agents are off until asked for:
+# on by default, the next update would turn them on for every install that
+# never asked. The setup notice is the one on.
+@test "an unconfigured install has every opt-in gate off and the setup notice on" {
+  [ "$(unconfigured_options | jq -c '[.version_stamp, .retrospectives, .auto_run_spec_reviews, .auto_start_pr_reviewer, .setup_notice]')" \
+    = '[false,false,false,false,true]' ]
+}
 
-  # Empty, so a field cleared in the dialog follows the data directory rather
-  # than pinning the path under the default one.
-  local key
-  for key in retrospective_dir findings_dir; do
-    from_manifest=$(jq -r ".userConfig.$key.default" "$manifest")
-    [ -z "$from_manifest" ] || { echo "$key default is '$from_manifest', not empty"; false; }
+# Adding a key is a deliberate decision, and it gets a row in
+# docs/configuration.md.
+@test "every option the loader knows has a row in docs/configuration.md, and no other does" {
+  local keys rows
+  keys=$(unconfigured_options | jq -r 'keys[]' | sort)
+  rows=$(sed -n '/^## Settings/,/^## Agent roles/s/^| `\([a-z_]*\)` | .*/\1/p' "$ROOT/docs/configuration.md" | sort)
+  [ "$keys" = "$rows" ] || { echo "loader: $keys"; echo "docs: $rows"; false; }
+}
+
+# The skills spell the data directory's default out; rules-payload.sh announces
+# a directory only when it differs from what they spell.
+@test "the data directory the skills spell out is the loader's default" {
+  local default spelled
+  default=$(env -i PATH="$PATH" HOME=/h bash -c '. "$1"; default_data_dir' _ "$ROOT/dnbg-workflow/scripts/options.sh")
+  spelled=$(sed -n "s/^SPELLED_DATA_DIR='\(.*\)'$/\1/p" "$ROOT/dnbg-workflow/hooks/rules-payload.sh")
+  [ "$default" = "$spelled" ] || { echo "loader: $default, rules-payload.sh: $spelled"; false; }
+  local f
+  for f in dnbg-workflow/skills/process-review/SKILL.md dnbg-workflow/skills/findings-review/SKILL.md \
+           dnbg-agent-summaries/skills/summary-review/SKILL.md; do
+    grep -qF "\`$default/" "$ROOT/$f" || { echo "$f does not spell out $default"; false; }
   done
 }
 
-# The summary skill states the same data directory default in prose, so moving it
-# is one decision across both plugins.
-@test "dnbg-agent-summaries' data directory default is dnbg-workflow's" {
-  local manifest="$ROOT/dnbg-agent-summaries/.claude-plugin/plugin.json"
-  local skill="$ROOT/dnbg-agent-summaries/skills/summary-review/SKILL.md"
-  # shellcheck source=../dnbg-workflow/hooks/lib.sh
-  . "$ROOT/dnbg-workflow/hooks/lib.sh"
-
-  [ "$(jq -r '.userConfig.data_dir.default' "$manifest")" = "$DEFAULT_DATA_DIR" ]
-  [ -z "$(jq -r '.userConfig.summary_dir.default' "$manifest")" ]
-  grep -qF "\`$DEFAULT_DATA_DIR\`" "$skill" || { echo "$skill does not state $DEFAULT_DATA_DIR"; false; }
-}
-
-# dnbg-comforts' hooks module resolves its own defaults, since an unset option
-# reaches it as the manifest default only when the manifest declares one.
-@test "dnbg-comforts' option defaults are the ones its hooks module falls back to" {
-  local manifest="$ROOT/dnbg-comforts/.claude-plugin/plugin.json"
-  local options="$ROOT/dnbg-comforts/hooks/options.ts"
-  # shellcheck source=../dnbg-workflow/hooks/lib.sh
-  . "$ROOT/dnbg-workflow/hooks/lib.sh"
-
-  [ "$(jq -r '.userConfig.data_dir.default' "$manifest")" = "$DEFAULT_DATA_DIR" ]
-  grep -qF "const DEFAULT_DATA_DIR = '$DEFAULT_DATA_DIR'" "$options" || { echo "$options does not default to $DEFAULT_DATA_DIR"; false; }
-  local model
-  model=$(jq -r '.userConfig.standard_model.default' "$manifest")
-  grep -qF "const DEFAULT_STANDARD_MODEL = '$model'" "$options" || { echo "$options does not default to $model"; false; }
-}
-
-# `version_stamp` is pinned separately rather than as another arm above, because
-# it has no lib.sh constant to compare against: it is a gate, and what an
-# unconfigured session does is decided by how `version_stamp_enabled` reads an
-# unset variable. A constant nothing consults would pin nothing.
-#
-# Its default is also the one here that is a safety property rather than a
-# convenience — it puts text on PR descriptions, review bodies and issue comments
-# that people who never installed this plugin will read. A dialog pre-ticked to
-# on would opt every existing install in at the next update, which no amount of
-# documentation undoes after the fact.
-@test "the version stamp defaults to off on both sides" {
-  local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
-  # shellcheck source=../dnbg-workflow/hooks/lib.sh
-  . "$ROOT/dnbg-workflow/hooks/lib.sh"
-
-  [ "$(jq -r '.userConfig.version_stamp.default' "$manifest")" = "false" ] || {
-    echo "the manifest offers the version stamp pre-enabled"
-    false
-  }
-  # The resolver, not the constant: what an unconfigured session gets is decided
-  # by how the resolver reads an unset variable, and a constant nothing consults
-  # would pin nothing.
-  ( unset DNBG_VERSION_STAMP; ! version_stamp_enabled ) || {
-    echo "an unconfigured session stamps"
-    false
-  }
-}
-
-# `retrospectives` is pinned the same way and for a sibling reason: on, every
-# close-out writes a file under the operator's home directory, which only whoever
-# maintains these prompts reads. Pre-ticked, the next update would start leaving
-# those files on every install that never asked for them.
-@test "retrospectives default to off on both sides" {
-  local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
-  # shellcheck source=../dnbg-workflow/hooks/lib.sh
-  . "$ROOT/dnbg-workflow/hooks/lib.sh"
-
-  [ "$(jq -r '.userConfig.retrospectives.default' "$manifest")" = "false" ] || {
-    echo "the manifest offers retrospectives pre-enabled"
-    false
-  }
-  ( unset DNBG_RETROSPECTIVES; ! retrospectives_enabled ) || {
-    echo "an unconfigured session writes retrospectives"
-    false
-  }
-}
-
-# Pre-ticked, the next update would start spawning reviewers that post to
-# GitHub on every install that never asked for them.
-@test "auto_run_spec_reviews defaults to off on both sides" {
-  local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
-  # shellcheck source=../dnbg-workflow/hooks/lib.sh
-  . "$ROOT/dnbg-workflow/hooks/lib.sh"
-
-  [ "$(jq -r '.userConfig.auto_run_spec_reviews.default' "$manifest")" = "false" ] || {
-    echo "the manifest offers auto_run_spec_reviews pre-enabled"
-    false
-  }
-  ( unset DNBG_AUTO_RUN_SPEC_REVIEWS; ! auto_run_spec_reviews_enabled ) || {
-    echo "an unconfigured session runs spec reviews without asking"
-    false
-  }
-}
-
-@test "auto_start_pr_reviewer defaults to off on both sides" {
-  local manifest="$ROOT/dnbg-workflow/.claude-plugin/plugin.json"
-  # shellcheck source=../dnbg-workflow/hooks/lib.sh
-  . "$ROOT/dnbg-workflow/hooks/lib.sh"
-
-  [ "$(jq -r '.userConfig.auto_start_pr_reviewer.default' "$manifest")" = "false" ] || {
-    echo "the manifest offers auto_start_pr_reviewer pre-enabled"
-    false
-  }
-  ( unset DNBG_AUTO_START_PR_REVIEWER; ! auto_start_pr_reviewer_enabled ) || {
-    echo "an unconfigured session starts PR reviewers without asking"
-    false
-  }
-}
-
-@test "the plugin exposes exactly the intended configuration keys" {
-  local keys
-  keys=$(jq -r '.userConfig | keys_unsorted[]' "$ROOT/dnbg-workflow/.claude-plugin/plugin.json" | sort | tr '\n' ' ')
-  [ "$keys" = "auto_run_spec_reviews auto_start_pr_reviewer claim_label data_dir dispatched_handoff_size findings_dir main_session_handoff_size owners retrospective_dir retrospectives setup_notice version_stamp worktree_path " ] || {
-    echo "userConfig keys are: $keys"
-    echo "adding one is a deliberate decision, and it gets a row in docs/configuration.md"
-    false
-  }
+# Options come from the loader alone: nothing reads Claude Code's plugin
+# options, and no manifest declares any.
+@test "no plugin declares userConfig, and nothing reads Claude Code's plugin options" {
+  local p hits
+  for p in "$ROOT"/dnbg-*/.claude-plugin/plugin.json; do
+    [ "$(jq 'has("userConfig")' "$p")" = false ] || { echo "$p declares userConfig"; false; }
+  done
+  hits=$(cd "$ROOT" && git grep -n 'CLAUDE_PLUGIN_OPTION_\|user_config\.' -- ':!CHANGELOG.md' ':!tests/coupling.bats' || true)
+  [ -z "$hits" ] || { echo "$hits"; false; }
 }
 
 # "Which PRs belong to this issue?" is asked in three places, and each answer gates
@@ -2595,64 +2503,6 @@ closing_line_sites_cite() {  # <skills-dir>
   run closing_line_sites_cite "$skills"
   [ "$status" -ne 0 ] && [[ "$output" == *"x/notify.md names PushNotification"* ]] \
     || { echo "a skill naming PushNotification was not caught: $output"; false; }
-}
-
-# A `${user_config.<key>}` in a skill or an agent definition is filled only from
-# the options its own plugin declares, and one naming a key the manifest lacks
-# reaches the agent as the literal placeholder, which nothing reports.
-user_config_placeholders() {  # <plugin-dir> -> file:line:placeholder
-  local dir="${1%/}" sub
-  for sub in skills agents; do
-    [ -d "$dir/$sub" ] || continue
-    grep -rnoE '\$\{user_config\.[^}]*\}' "$dir/$sub" || true
-  done
-}
-
-undeclared_placeholders() {  # <plugin-dir>
-  local dir="${1%/}" manifest hit key
-  manifest="$dir/.claude-plugin/plugin.json"
-  while IFS= read -r hit; do
-    key=${hit##*\$\{user_config.}
-    key=${key%\}}
-    jq -e --arg k "$key" '.userConfig // {} | has($k)' "$manifest" > /dev/null \
-      || echo "${hit%:*}: \${user_config.$key} names no userConfig key in $manifest"
-  done < <(user_config_placeholders "$dir")
-}
-
-@test "every user_config placeholder in a skill or agent names a key its own plugin declares" {
-  local dir seen="$BATS_TEST_TMPDIR/seen" undeclared="$BATS_TEST_TMPDIR/undeclared"
-  for dir in "$ROOT"/dnbg-*/; do
-    user_config_placeholders "$dir" >> "$seen"
-    undeclared_placeholders "$dir" >> "$undeclared"
-  done
-  [ -s "$seen" ] || { echo "found no placeholders, so user_config_placeholders broke"; false; }
-  cat "$undeclared"
-  [ ! -s "$undeclared" ]
-}
-
-@test "a placeholder naming an undeclared key is caught, and one naming a declared key passes" {
-  local plugin="$BATS_TEST_TMPDIR/plugin"
-  mkdir -p "$plugin/.claude-plugin" "$plugin/skills/recap" "$plugin/agents"
-  printf '%s\n' '{"userConfig": {"summary_dir": {"type": "string"}}}' > "$plugin/.claude-plugin/plugin.json"
-  printf '%s\n' 'Write under `${user_config.summary_dir}`.' > "$plugin/skills/recap/SKILL.md"
-  run undeclared_placeholders "$plugin"
-  [ -z "$output" ] || { echo "a declared key was reported: $output"; false; }
-
-  printf '%s\n' 'Search `${user_config.owners}`.' >> "$plugin/skills/recap/SKILL.md"
-  run undeclared_placeholders "$plugin"
-  [[ "$output" == *'SKILL.md:2: ${user_config.owners} names no userConfig key'* ]] \
-    || { echo "an undeclared key was not caught: $output"; false; }
-  [[ "$output" != *summary_dir* ]] || { echo "the declared key was reported with it: $output"; false; }
-
-  printf '%s\n' 'Write under `${user_config.summary-dir}`.' > "$plugin/agents/writer.md"
-  run undeclared_placeholders "$plugin"
-  [[ "$output" == *'writer.md:1: ${user_config.summary-dir} names no'* ]] \
-    || { echo "a misspelled key in an agent definition was not caught: $output"; false; }
-
-  printf '%s\n' '{"name": "recap"}' > "$plugin/.claude-plugin/plugin.json"
-  run undeclared_placeholders "$plugin"
-  [[ "$output" == *'${user_config.summary_dir} names no'* && "$output" == *'${user_config.owners} names no'* ]] \
-    || { echo "a manifest with no userConfig did not fail both placeholders: $output"; false; }
 }
 
 # The requirements page states the floors. It is not shipped with the plugins,

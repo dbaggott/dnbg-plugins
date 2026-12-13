@@ -1,9 +1,11 @@
 #!/usr/bin/env bats
 #
-# Tests for the SessionStart setup nudge. Each runs a copy of the hooks and
-# scripts beside its own roles/ (role-tree.bash), where the shipped reviewer
-# role refuses to fall back and starts with no App. `claude` is a stub at a
+# Tests for the SessionStart setup nudge, and the options import and data
+# directory move it makes first. Each runs a copy of the hooks and scripts
+# beside its own roles/ (role-tree.bash), where the shipped reviewer role
+# refuses to fall back and starts with no App. `claude` is a stub at a
 # supported version, so the client on the developer's PATH decides nothing.
+# HOME is the test's own: the hook moves `~/.claude/dnbg`.
 
 load role-tree
 
@@ -14,8 +16,10 @@ setup() {
   NUDGE="$TREE/hooks/setup-nudge.sh"
   printf '#!/usr/bin/env bash\necho "2.1.311 (Claude Code)"\n' > "$STUB/claude"
   chmod +x "$STUB/claude"
-  export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/claude"
-  unset DNBG_OWNERS DNBG_SETUP_NOTICE CLAUDE_CODE_ENTRYPOINT NO_COLOR AI_AGENT
+  export HOME="$BATS_TEST_TMPDIR/home"
+  mkdir -p "$HOME"
+  export CLAUDE_CONFIG_DIR="$HOME/.claude"
+  unset DNBG_OWNERS DNBG_SETUP_NOTICE CLAUDE_CODE_ENTRYPOINT NO_COLOR AI_AGENT XDG_DATA_HOME
 }
 
 message() { jq -er '.systemMessage' <<<"$output"; }
@@ -86,7 +90,7 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   local bin="$BATS_TEST_TMPDIR/noopenssl" b; mkdir -p "$bin"
   for b in bash env dirname basename grep sed awk cat tr head sort jq git python3 curl; do ln -sf "$(command -v "$b")" "$bin/$b"; done
   ln -sf "$STUB/gh" "$bin/gh"; ln -sf "$STUB/claude" "$bin/claude"
-  run env PATH="$bin" "$TREE/scripts/setup-check.sh" --owners=acme
+  run env PATH="$bin" "$TREE/scripts/setup-check.sh"
   [[ "$output" == *"result=OK setup=incomplete open=tools" ]] || { echo "$output"; false; }
   run env PATH="$bin" "$NUDGE"
   [ "$(message)" = "$NOTICE" ]
@@ -145,4 +149,96 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   run jq -r '[.hooks | to_entries[] | select(.key != "SessionStart") | .value[].hooks[].command
               | select(endswith("/hooks/setup-nudge.sh"))] | length' "$hooks"
   [ "$output" = 0 ]
+}
+
+# --- the options import ---------------------------------------------------------
+
+claude_settings() {  # <pluginConfigs json>
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  jq -n --argjson p "$1" '{pluginConfigs: $p}' > "$CLAUDE_CONFIG_DIR/settings.json"
+}
+
+@test "settings made in Claude Code are imported, with one notice line naming the file" {
+  export DNBG_REVIEWER_APP_ID=42
+  claude_settings '{"dnbg-workflow@dnbg": {"options": {"owners": "acme", "version_stamp": "true"}}}'
+  run "$NUDGE"
+  [ "$status" -eq 0 ]
+  local file="$XDG_CONFIG_HOME/dnbg/config.json"
+  [ "$(jq -c . "$file")" = '{"owners":"acme","version_stamp":"true"}' ]
+  [ "$(message)" = "NOTICE: dnbg's settings now live in $file, copied from your Claude Code plugin settings. Change them there or with /dnbg-workflow:setup." ]
+  run "$NUDGE"
+  [ -z "$output" ]
+}
+
+@test "an import with owners empty still points at the setup command" {
+  claude_settings '{"dnbg-workflow@dnbg": {"options": {"owners": "", "retrospectives": "true"}}}'
+  run "$NUDGE"
+  [ "$(jq -c . "$XDG_CONFIG_HOME/dnbg/config.json")" = '{"retrospectives":"true"}' ]
+  [ "$(message | sed -n 2p)" = "$NOTICE" ]
+  [ "$(message | wc -l | tr -d ' ')" -eq 2 ]
+}
+
+@test "the import notice is printed with the setup notice turned off" {
+  export DNBG_REVIEWER_APP_ID=42
+  claude_settings '{"dnbg-workflow@dnbg": {"options": {"setup_notice": "false"}}}'
+  run "$NUDGE"
+  [[ "$(message)" == "NOTICE: dnbg's settings now live in "* ]]
+  [ "$(message | wc -l | tr -d ' ')" -eq 1 ]
+}
+
+# --- the data directory move -----------------------------------------------------
+
+OLD_DIR() { printf '%s/.claude/dnbg' "$HOME"; }
+NEW_DIR() { printf '%s/.local/share/dnbg' "$HOME"; }
+
+@test "the old data directory is moved to the default and left as a link to it" {
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  mkdir -p "$(OLD_DIR)/findings/acme/r"
+  echo entry > "$(OLD_DIR)/findings/acme/r/one.md"
+  run "$NUDGE"
+  [ "$(message)" = "NOTICE: dnbg moved its files from $(OLD_DIR) to $(NEW_DIR), and left $(OLD_DIR) as a link to it." ]
+  [ -L "$(OLD_DIR)" ] && [ "$(readlink "$(OLD_DIR)")" = "$(NEW_DIR)" ]
+  [ "$(cat "$(NEW_DIR)/findings/acme/r/one.md")" = entry ]
+  # Through the link, a session still on an older release writes into it.
+  [ "$(cat "$(OLD_DIR)/findings/acme/r/one.md")" = entry ]
+}
+
+@test "an existing link at the old path is a move already made" {
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  mkdir -p "$(NEW_DIR)" "$HOME/.claude"
+  ln -s "$(NEW_DIR)" "$(OLD_DIR)"
+  run "$NUDGE"
+  [ -z "$output" ]
+  [ -L "$(OLD_DIR)" ] && [ -d "$(NEW_DIR)" ]
+}
+
+@test "with both directories real, nothing moves and the warning names both" {
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  mkdir -p "$(OLD_DIR)/a" "$(NEW_DIR)/b"
+  run "$NUDGE"
+  [ "$(message)" = "WARNING: dnbg found its files in both $(OLD_DIR) and $(NEW_DIR), so it moved neither. It uses $(NEW_DIR): move what you want to keep out of $(OLD_DIR), then delete $(OLD_DIR)." ]
+  [ -d "$(OLD_DIR)/a" ] && [ ! -L "$(OLD_DIR)" ] && [ -d "$(NEW_DIR)/b" ]
+}
+
+@test "a data directory the user set is never moved, even one the loader rejects" {
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  mkdir -p "$(OLD_DIR)/a"
+  local v
+  for v in '~/.claude/dnbg' '~/elsewhere' 'relative'; do
+    DNBG_DATA_DIR="$v" run "$NUDGE"
+    [ -z "$output" ]
+    [ -d "$(OLD_DIR)/a" ] && [ ! -L "$(OLD_DIR)" ] && [ ! -e "$(NEW_DIR)" ]
+  done
+  mkdir -p "$XDG_CONFIG_HOME/dnbg"
+  echo '{"data_dir": "~/.claude/dnbg"}' > "$XDG_CONFIG_HOME/dnbg/config.json"
+  run "$NUDGE"
+  [ -z "$output" ] && [ ! -L "$(OLD_DIR)" ]
+}
+
+@test "the move goes to XDG_DATA_HOME when that names the default" {
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  mkdir -p "$(OLD_DIR)/a"
+  XDG_DATA_HOME="$BATS_TEST_TMPDIR/data" run "$NUDGE"
+  [ -d "$BATS_TEST_TMPDIR/data/dnbg/a" ]
+  [ "$(readlink "$(OLD_DIR)")" = "$BATS_TEST_TMPDIR/data/dnbg" ]
 }

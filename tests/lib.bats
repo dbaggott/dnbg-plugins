@@ -5,6 +5,8 @@
 # rather than an example of how the code happens to work today.
 
 setup() {
+  # Options files of the test's own, so the operator's cannot answer.
+  export XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/xdg" CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/claude"
   # shellcheck source=../dnbg-workflow/hooks/lib.sh
   . "${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks/lib.sh"
 }

@@ -157,8 +157,8 @@ claude_options_json() {
 }
 
 # Read the file's values into `_dnbg_file_<key>` once per process, so each
-# lookup costs no further `jq`. Runs when this file is sourced; a test that
-# writes the file afterwards calls it again.
+# lookup costs no further `jq`. Runs when this file is sourced; whatever writes
+# the file afterwards, as an import does, calls it again.
 load_options_file() {
   local key value file
   for key in $DNBG_OPTION_KEYS; do unset "_dnbg_file_$key"; done
