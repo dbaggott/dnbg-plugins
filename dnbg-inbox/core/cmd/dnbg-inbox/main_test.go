@@ -200,3 +200,26 @@ func TestLsGitHubUnreachable(t *testing.T) {
 		t.Errorf("facts = %+v, want one error fact carrying gh's error", f)
 	}
 }
+
+func TestLsNonPRSubjectRunsNoGH(t *testing.T) {
+	label := `{"version":1,"writer":"test","turn":4,"asks":[{"kind":"check","text":"Look","subject":"https://github.com/o/r/issues/5"}]}`
+	gh := &stubGH{}
+	code, out, errOut := runWith(t, &stubHC{label: label}, gh, "ls", "--json")
+	if code != 0 || strings.Contains(out, `"kind":"github-pr"`) || strings.Contains(out, `"facts"`) {
+		t.Errorf("exit %d, out %s, stderr %s", code, out, errOut)
+	}
+	if len(gh.calls) != 0 {
+		t.Errorf("gh calls = %q", gh.calls)
+	}
+}
+
+func TestActRunsNoGH(t *testing.T) {
+	gh := &stubGH{}
+	code, out, errOut := runWith(t, &stubHC{label: prLabel}, gh, "act", "t1:4:0", "dismiss")
+	if code != 0 || !strings.Contains(out, `"result":"ok"`) {
+		t.Fatalf("exit %d, out %s, stderr %s", code, out, errOut)
+	}
+	if len(gh.calls) != 0 {
+		t.Errorf("gh calls = %q", gh.calls)
+	}
+}

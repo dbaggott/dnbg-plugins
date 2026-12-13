@@ -54,8 +54,10 @@ are.
 
 An ask whose subject is a GitHub pull request URL gets the PR's title, state,
 review decision, checks, mergeable state, diff size and the issues it closes,
-read with `gh pr view`, and an `open` action. When `gh` cannot read the PR, the
-card gets an `error` fact instead, and `ls` still succeeds.
+and an `open` action. `ls` reads each PR once with `gh pr view`, all of them
+at the same time, and gives up on any not read within 10 seconds; a card whose
+PR could not be read gets an `error` fact instead, and `ls` still succeeds.
+`act` reads no facts, so a press never waits on GitHub.
 
 `act` carries out an effect action from an item: `reply` (`--text`),
 `dismiss`, `snooze` and `snooze-agent` (`--for`, Go duration syntax such as

@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
 )
@@ -29,10 +28,6 @@ var prURL = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9_-]+/[A-Za-z0-9.
 
 // viewFields are the fields of `gh pr view --json` the facts come from.
 const viewFields = "title,state,reviewDecision,statusCheckRollup,mergeable,mergeStateStatus,additions,deletions,closingIssuesReferences"
-
-// ViewTimeout bounds the `gh` call, so an unreachable GitHub costs a card its
-// facts rather than holding up `ls`.
-const ViewTimeout = 20 * time.Second
 
 // Fact names.
 const (
@@ -79,28 +74,39 @@ type PRProvider struct {
 
 func (PRProvider) Name() string { return "github-pr" }
 
-// Describe claims a subject whose URL matches prURL and leaves any other
-// alone. A PR it cannot read still gets its kind and Open action, with an
-// error fact in place of the others, so GitHub being unreachable never fails
-// `ls`.
-func (p PRProvider) Describe(ctx context.Context, item inbox.Item) (string, []inbox.Fact, []inbox.Action, bool, error) {
-	m := prURL.FindStringSubmatch(item.Subject.URL)
-	if m == nil {
-		return "", nil, nil, false, nil
+// Claim claims a URL that matches prURL, with an Open action, and leaves any
+// other alone.
+func (PRProvider) Claim(url string) (string, []inbox.Action, bool) {
+	if !prURL.MatchString(url) {
+		return "", nil, false
 	}
-	url := "https://github.com/" + m[1] + "/pull/" + m[2]
 	open := inbox.Action{
 		ID: ActOpen, Label: "Open", Kind: inbox.ActionNavigate, Scope: inbox.ScopeItem,
 		Target: &inbox.Target{URL: url},
 	}
-	ctx, cancel := context.WithTimeout(ctx, ViewTimeout)
-	defer cancel()
-	pr, err := p.view(ctx, url)
-	if err != nil {
-		facts := []inbox.Fact{{Name: FactError, Value: "could not read the PR from GitHub: " + err.Error()}}
-		return PRKind, facts, []inbox.Action{open}, true, nil
+	return PRKind, []inbox.Action{open}, true
+}
+
+// Facts reads a claimed PR's facts with one `gh pr view`. A PR it cannot read
+// gets one error fact in place of the others.
+func (p PRProvider) Facts(ctx context.Context, url string) []inbox.Fact {
+	// The argv is built from the pattern's parts, never from the URL as given.
+	m := prURL.FindStringSubmatch(url)
+	if m == nil {
+		return []inbox.Fact{unreadable(fmt.Errorf("%q is not a pull request URL", url))}
 	}
-	return PRKind, pr.facts(), []inbox.Action{open}, true, nil
+	pr, err := p.view(ctx, "https://github.com/"+m[1]+"/pull/"+m[2])
+	if err != nil && ctx.Err() != nil {
+		err = fmt.Errorf("gh pr view did not answer in time: %w", ctx.Err())
+	}
+	if err != nil {
+		return []inbox.Fact{unreadable(err)}
+	}
+	return pr.facts()
+}
+
+func unreadable(err error) inbox.Fact {
+	return inbox.Fact{Name: FactError, Value: "could not read the PR from GitHub: " + err.Error()}
 }
 
 func (p PRProvider) view(ctx context.Context, url string) (prView, error) {
