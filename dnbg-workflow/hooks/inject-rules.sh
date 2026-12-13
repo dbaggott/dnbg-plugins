@@ -12,11 +12,26 @@
 # left here is the dependency preflight, which is deliberately *not* shared: it
 # is operator-facing ("install jq"), it is answered once per session rather than
 # once per spawn, and a subagent can act on none of it.
+#
+# Before anything reads an option, it makes the changes a session start owes
+# (`options-admin.sh`'s `session_start_notices`: the directory moves and the
+# import), so the rules below are told what the import wrote. Here, on every
+# SessionStart, rather than in a hook of their own: hooks on one event run in
+# parallel, so a separate one could import after these rules were read. When
+# there is something to tell the user, the output becomes JSON, carrying those
+# lines as a `systemMessage` and the rules as `additionalContext` (both
+# observed on v2.1.332); otherwise it stays the plain text it always was.
 
 set -u
 # shellcheck source=./lib.sh
 . "$(dirname "$0")/lib.sh"
+# shellcheck source=../scripts/options-admin.sh
+. "$(dirname "$0")/../scripts/options-admin.sh"
 
+NOTICES=$(session_start_notices)
+load_options_file
+
+context() {
 "$(dirname "$0")/rules-payload.sh"
 
 # --- spec reviews without asking ---------------------------------------------
@@ -26,7 +41,7 @@ set -u
 # have each dispatched agent spawn spec reviewers of its own. A subagent keeps
 # the skills' default instead. It rides with the rules file, as the payload does,
 # so a broken install stays silent.
-auto_run_spec_reviews_enabled && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
+option_on auto_run_spec_reviews && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
 
 ## dnbg-workflow: spec reviews run without asking
 
@@ -40,7 +55,7 @@ EOF
 #
 # Here for the same reason: a dispatched author's reviewer is its dispatcher's to
 # start.
-auto_start_pr_reviewer_enabled && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
+option_on auto_start_pr_reviewer && [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ] && cat <<'EOF'
 
 ## dnbg-workflow: sending a PR to review starts its reviewer
 
@@ -56,10 +71,10 @@ EOF
 # orchestrator measuring a dispatched author, so a subagent has no use for
 # either value. Silent while both are at their defaults, which the skill text
 # states.
-MAIN_HANDOFF=$(main_session_handoff_size)
-DISPATCHED_HANDOFF=$(dispatched_handoff_size)
-if { [ "$MAIN_HANDOFF" != "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE" ] ||
-     [ "$DISPATCHED_HANDOFF" != "$DEFAULT_DISPATCHED_HANDOFF_SIZE" ]; } &&
+MAIN_HANDOFF=$(option main_session_handoff_size)
+DISPATCHED_HANDOFF=$(option dispatched_handoff_size)
+if { [ "$MAIN_HANDOFF" != "$(option_default main_session_handoff_size)" ] ||
+     [ "$DISPATCHED_HANDOFF" != "$(option_default dispatched_handoff_size)" ]; } &&
    [ -f "${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md" ]; then
   cat <<EOF
 
@@ -107,8 +122,10 @@ blocked, and `gh issue create` is **not** being gated. The PR and merge watchers
 cannot run either. **Subagents spawned this session do not receive the rules
 above** — `inject-rules-subagent.sh` builds its payload with `jq` too — so state
 the worktree and full-URL rules in the prompt of any subagent you delegate to.
-Treat the worktree and issue flows as advisory this session and follow them from
-the skills directly. Install `jq` to restore all of it.
+The dnbg options file cannot be read either, so every option is at its default
+unless a `DNBG_WORKFLOW_<KEY>` variable sets it. Treat the worktree and issue
+flows as advisory this session and follow them from the skills directly.
+Install `jq` to restore all of it.
 EOF
       ;;
     git)
@@ -148,5 +165,12 @@ Every workflow skill drives the GitHub CLI for its PR, issue, and review
 operations, so they cannot run without it. Install it from https://cli.github.com
 and authenticate with `gh auth login`.
 EOF
+}
 
+if [ -z "$NOTICES" ]; then
+  context
+else
+  printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' \
+    "$(system_message_text "$NOTICES")" "$(json_string "$(context)")"
+fi
 exit 0

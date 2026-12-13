@@ -46,16 +46,21 @@ each gather and present shipped first (what's done), then in-progress (what's op
 
 ## 2. Resolve scope + window
 
-**Owner scope** is this plugin's `owners` setting, spaces stripped:
-`${user_config.owners}`. Where nothing is left, or the value is still a `${…}`
-placeholder, the setting is unset: ask which org or login to search rather than
-guessing, and run no search before the answer; a search with no owner filter
-spans all of GitHub and returns noise. A value that is not a comma-separated
-list of logins, each of letters, digits, `-` and `_`, is not usable, since it
-goes into shell commands: say the setting is malformed and ask the same
-question. Without `AskUserQuestion`, end the turn with that question as your
-report. Hold the answer to the same form. `<owners>` below is the resulting
-list, spaces stripped, which `gh search`'s `--owner` takes as it stands.
+**Owner scope** is this plugin's `owners` setting, which this prints, where
+`<skill-dir>` is this skill's **Base directory**:
+
+```bash
+"<skill-dir>/../../scripts/options.sh" owners
+```
+
+When it prints nothing, the setting is unset: ask which org or login to search
+rather than guessing, and run no search before the answer; a
+search with no owner filter spans all of GitHub and returns noise. When it also
+printed a line saying the configured value is unusable, pass that line on with
+the question. Without `AskUserQuestion`, end the turn with that question as
+your report. Hold the answer to a comma-separated list of logins, each of
+letters, digits, `-`, `_` and `.`, since it goes into shell commands. `<owners>` below is the resulting list,
+spaces stripped, which `gh search`'s `--owner` takes as it stands.
 
 **Author scope** defaults to **your own** work. Resolve your login once
 (`ME=$(gh api user --jq .login)`); `--author "$ME"` filters server-side to just your

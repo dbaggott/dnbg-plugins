@@ -60,7 +60,7 @@ REL_PATH=$(git -C "$REPO_ROOT" \
 # otherwise be handed a `git worktree add` naming a directory the rest of the
 # session is told not to use, and told to retry the edit at a path that will
 # never exist. A block message is only worth printing if it is runnable.
-WORKTREE_PATH=$(resolve_worktree_path)
+WORKTREE_PATH=$(option worktree_path)
 
 cat >&2 <<EOF
 BLOCKED by dnbg-workflow:check-worktree — Edit/Write on a tracked file in the

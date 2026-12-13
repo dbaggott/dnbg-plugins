@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # What a dnbg-workflow install still needs, for the `setup` skill. Read-only.
 #
-#   setup-check.sh [--owners=<value>] [--retrospectives=<value>] [--version-stamp=<value>]
-#                  [--auto-run-spec-reviews=<value>] [--auto-start-pr-reviewer=<value>]
-#                  [--setup-notice=<value>]
-#                  [--main-session-handoff-size=<value>] [--dispatched-handoff-size=<value>]
+#   setup-check.sh
 #
 # One line per check, then exactly one result line, then exit 0:
 #   check=tools state=<ok|missing> missing=<tool,…|none>
@@ -21,7 +18,7 @@
 #   check=dispatched-handoff-size value=<tokens>
 #   check=plugins state=<ok|unknown> self=<plugin@marketplace|none> installed=<plugin,…|none>
 #   check=auto-update state=<on|off|unknown> [marketplace=<name>]
-#   check=summary-dir state=<ok|absent|unknown> [value=<path>]
+#   check=plugin-options plugin=<name> state=<ok|unknown> [values=<json>]
 #   result=OK setup=<complete|incomplete> open=<check,…|none>
 #   result=ERROR reason=bad-args
 #
@@ -33,29 +30,23 @@
 # `plugins` without Claude Code's record of installs, `auto-update` without
 # `jq`, at `self=none` or with no entry for the marketplace. `retrospectives`,
 # `version-stamp`, `auto-run-spec-reviews`, `auto-start-pr-reviewer`,
-# `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and `summary-dir` are never open.
+# `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and
+# `plugin-options` are never open.
 #
 # The `claude-code` floor is `dnbg-comforts`' higher one while that plugin is
 # installed for the user or for this project, which is `CLAUDE_PROJECT_DIR` or
 # else the working directory.
 #
-# The options are the plugin's own, which reach a hook as
-# CLAUDE_PLUGIN_OPTION_* and reach no script an agent runs, so the skill passes
-# each from `${user_config.<key>}` in its own text. An option nobody has set
-# substitutes nothing there, so a value that is still that placeholder is read
-# as unset, as an empty one and an absent flag are. Unset is off for
-# `retrospectives`, `version-stamp`, `auto-run-spec-reviews` and
-# `auto-start-pr-reviewer` and on for `setup-notice`, which is the session-start notice `hooks/setup-nudge.sh`
-# prints while this check's result is `setup=incomplete`. A handoff size is the
-# value in force: the option when it is a positive whole number, else the
-# default `hooks/lib.sh` falls back to, as `hooks/inject-rules.sh` reads it.
+# The options are the ones in force, as `options.sh` resolves them. `owners`
+# is set when it names an account. A handoff size is the option when it is a
+# positive whole number, else its default.
 #
 # `roles` is `as-role.sh --roles`, whose ERROR reason is passed through.
 # `gh-auth` asks `gh` for its stored login with no token in the environment, as
 # the resolver reads the operator's, and makes no network call. `plugins` reads
 # Claude Code's record of installs at any scope, `plugins/installed_plugins.json`
 # under its config directory: `self` is the id of the install this script is
-# running from, matched on its path, which `claude plugin configure` takes, and
+# running from, matched on its path, and
 # `installed` lists which of its marketplace's other plugins are there. A copy
 # loaded with `--plugin-dir` is not a recorded install, so its `self` is `none`
 # whatever else is installed. `auto-update` is for the marketplace in `self`,
@@ -63,13 +54,11 @@
 # `plugins/known_marketplaces.json` and `extraKnownMarketplaces` in the user's
 # `settings.json`. It is `on` when either entry has `autoUpdate` true, unless
 # `DISABLE_AUTOUPDATER` is set without `FORCE_AUTOUPDATE_PLUGINS=1`, which stops
-# plugin updates whatever the entries say. `summary-dir` is where
-# `dnbg-agent-summaries` writes, `absent` when that plugin is not installed: its
-# `summary_dir` option from the user's `settings.json` where that holds a value
-# its skill accepts, else `agent-summaries/` under its `data_dir` option held to
-# the same rule, else under the `data_dir` default its installed manifest states,
-# else that manifest's `summary_dir` default, which a release before `data_dir`
-# states instead.
+# plugin updates whatever the entries say. `plugin-options` is a line for each
+# of `dnbg-agent-summaries`, `dnbg-comforts` and `dnbg-work-summary` that is
+# installed, with the options its own copy of the resolver prints, read from
+# its user-scope install, else its first; `unknown` when that cannot be run,
+# as for a release from before the options file.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -78,37 +67,18 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 TOOLS="jq git gh python3 openssl curl"
 SIBLING_PLUGINS="dnbg-practices dnbg-work-summary dnbg-agent-summaries"
+# shellcheck source=./options-admin.sh
+. "$HERE/options-admin.sh"
+# The plugins besides this one that have options of their own.
+OPTION_PLUGINS=" $DNBG_PLUGINS "; OPTION_PLUGINS=${OPTION_PLUGINS/ dnbg-workflow / }
 # The floors docs/requirements.md states; tests/coupling.bats holds them equal.
 CLAUDE_CODE_FLOOR=2.1.207
 COMFORTS_FLOOR=2.1.299
 
-OWNERS=""; RETROSPECTIVES=""; VERSION_STAMP=""; AUTO_RUN_SPEC_REVIEWS=""; AUTO_START_PR_REVIEWER=""; SETUP_NOTICE=""
-MAIN_SESSION_HANDOFF_SIZE=""; DISPATCHED_HANDOFF_SIZE=""
-for arg in "$@"; do
-  case "$arg" in
-    --owners=*) OWNERS="${arg#*=}" ;;
-    --retrospectives=*) RETROSPECTIVES="${arg#*=}" ;;
-    --version-stamp=*) VERSION_STAMP="${arg#*=}" ;;
-    --auto-run-spec-reviews=*) AUTO_RUN_SPEC_REVIEWS="${arg#*=}" ;;
-    --auto-start-pr-reviewer=*) AUTO_START_PR_REVIEWER="${arg#*=}" ;;
-    --setup-notice=*) SETUP_NOTICE="${arg#*=}" ;;
-    --main-session-handoff-size=*) MAIN_SESSION_HANDOFF_SIZE="${arg#*=}" ;;
-    --dispatched-handoff-size=*) DISPATCHED_HANDOFF_SIZE="${arg#*=}" ;;
-    *) echo "result=ERROR reason=bad-args"; exit 0 ;;
-  esac
-done
+[ $# -eq 0 ] || { echo "result=ERROR reason=bad-args"; exit 0; }
 
-# shellcheck disable=SC2016  # the placeholder is matched as literal text
-unset_if_placeholder() {  # <value>
-  case "$1" in '${user_config.'*) ;; *) printf '%s' "$1" ;; esac
-}
-
-on_or_off() {  # <value>
-  case "$(unset_if_placeholder "$1")" in [Tt][Rr][Uu][Ee]) echo on ;; *) echo off ;; esac
-}
-
-on_unless_false() {  # <value>
-  case "$(unset_if_placeholder "$1")" in [Ff][Aa][Ll][Ss][Ee]) echo off ;; *) echo on ;; esac
+on_or_off() {  # <true|false>
+  if [ "$1" = true ]; then echo on; else echo off; fi
 }
 
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -173,11 +143,8 @@ else
   echo "check=claude-code state=below version=$VERSION floor=$FLOOR"; open claude-code
 fi
 
-# Set means it names an owner: the hooks strip whitespace before matching, and
-# commas alone name nobody. `value` is the list as they read it, kept to the
-# characters a GitHub login can hold.
-OWNERS=$(unset_if_placeholder "$OWNERS")
-OWNERS="${OWNERS//[^[:alnum:],_.-]/}"
+# Commas alone name nobody.
+OWNERS=$(option owners)
 if [ -n "${OWNERS//,/}" ]; then
   echo "check=owners state=set value=$OWNERS"
 else
@@ -200,15 +167,13 @@ else
   esac
 fi
 
-echo "check=retrospectives state=$(on_or_off "$RETROSPECTIVES")"
-echo "check=version-stamp state=$(on_or_off "$VERSION_STAMP")"
-echo "check=auto-run-spec-reviews state=$(on_or_off "$AUTO_RUN_SPEC_REVIEWS")"
-echo "check=auto-start-pr-reviewer state=$(on_or_off "$AUTO_START_PR_REVIEWER")"
-echo "check=setup-notice state=$(on_unless_false "$SETUP_NOTICE")"
-echo "check=main-session-handoff-size value=$(resolve_handoff_size \
-  "$(unset_if_placeholder "$MAIN_SESSION_HANDOFF_SIZE")" "$DEFAULT_MAIN_SESSION_HANDOFF_SIZE")"
-echo "check=dispatched-handoff-size value=$(resolve_handoff_size \
-  "$(unset_if_placeholder "$DISPATCHED_HANDOFF_SIZE")" "$DEFAULT_DISPATCHED_HANDOFF_SIZE")"
+echo "check=retrospectives state=$(on_or_off "$(option retrospectives)")"
+echo "check=version-stamp state=$(on_or_off "$(option version_stamp)")"
+echo "check=auto-run-spec-reviews state=$(on_or_off "$(option auto_run_spec_reviews)")"
+echo "check=auto-start-pr-reviewer state=$(on_or_off "$(option auto_start_pr_reviewer)")"
+echo "check=setup-notice state=$(on_or_off "$(option setup_notice)")"
+echo "check=main-session-handoff-size value=$(option main_session_handoff_size)"
+echo "check=dispatched-handoff-size value=$(option dispatched_handoff_size)"
 
 # Each entry reads `true` or `false` by its `autoUpdate`, and nothing when the
 # file holds no entry for the marketplace or cannot be read.
@@ -228,7 +193,6 @@ auto_update_line() {  # <marketplace>
     echo "check=auto-update state=off marketplace=$1"
   fi
 }
-SUMMARY_DIR_LINE="check=summary-dir state=unknown"
 if has jq && KEYS=$(jq -r '.plugins | keys[]' "$RECORD" 2>/dev/null); then
   ROOT=$(cd "$HERE/.." && pwd)
   SELF=$(jq -r --arg a "$ROOT" --arg b "$(cd "$ROOT" && pwd -P)" '
@@ -246,43 +210,22 @@ if has jq && KEYS=$(jq -r '.plugins | keys[]' "$RECORD" 2>/dev/null); then
     echo "check=auto-update state=unknown"
   fi
 
-  SUMMARIES_ID=$(grep -m1 '^dnbg-agent-summaries@' <<<"$KEYS" || true)
-  if [ -z "$SUMMARIES_ID" ]; then
-    SUMMARY_DIR_LINE="check=summary-dir state=absent"
-  else
-    # An option from the user's settings, where it holds a value the plugin's own
-    # skill accepts.
-    summaries_option() {  # <key>
-      local value
-      value=$(jq -r --arg id "$SUMMARIES_ID" --arg key "$1" \
-        '.pluginConfigs[$id].options[$key] // empty' "$CONFIG_DIR/settings.json" 2>/dev/null || true)
-      while [ "${value%/}" != "$value" ]; do value="${value%/}"; done
-      case "${value#\~}" in
-        /?*) case "${value#\~}" in *[!A-Za-z0-9._/-]*) ;; *) printf '%s' "$value" ;; esac ;;
-      esac
-    }
-    SUMMARY_DIR=$(summaries_option summary_dir)
-    if [ -z "$SUMMARY_DIR" ]; then
-      DATA_DIR=$(summaries_option data_dir)
-      if [ -z "$DATA_DIR" ]; then
-        while IFS= read -r MANIFEST; do
-          SUMMARY_DIR=$(jq -r '
-            if .userConfig.data_dir.default then "\(.userConfig.data_dir.default)/agent-summaries"
-            else .userConfig.summary_dir.default // empty end' \
-            "$MANIFEST/.claude-plugin/plugin.json" 2>/dev/null || true)
-          [ -z "$SUMMARY_DIR" ] || break
-        done < <(jq -r --arg id "$SUMMARIES_ID" '.plugins[$id][]?.installPath // empty' "$RECORD" 2>/dev/null || true)
-      else
-        SUMMARY_DIR="$DATA_DIR/agent-summaries"
-      fi
+  # Each installed plugin's options, as its own copy of the resolver gives them.
+  for plugin in $OPTION_PLUGINS; do
+    grep -q "^$plugin@" <<<"$KEYS" || continue
+    AT=$(jq -r --arg p "$plugin" '
+      first(.plugins | to_entries[] | select(.key | startswith($p + "@")) | .value
+            | (map(select(.scope == "user")) + .)[0].installPath // empty)' "$RECORD" 2>/dev/null || true)
+    if [ -n "$AT" ] && VALUES=$("$AT/scripts/options.sh" --json 2>/dev/null) && [ -n "$VALUES" ]; then
+      echo "check=plugin-options plugin=$plugin state=ok values=$VALUES"
+    else
+      echo "check=plugin-options plugin=$plugin state=unknown"
     fi
-    [ -n "$SUMMARY_DIR" ] && SUMMARY_DIR_LINE="check=summary-dir state=ok value=$SUMMARY_DIR"
-  fi
+  done
 else
   echo "check=plugins state=unknown self=none installed=none"
   echo "check=auto-update state=unknown"
 fi
-echo "$SUMMARY_DIR_LINE"
 
 if [ -z "$OPEN" ]; then
   echo "result=OK setup=complete open=none"

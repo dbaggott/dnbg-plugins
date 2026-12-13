@@ -57,9 +57,8 @@
 #   `<repo>` and `<n>`.
 # - `--body` must carry exactly the five `## ` headings of "The prompt", in
 #   its order; any other set is refused with nothing written.
-# - `--root` defaults to ~/.claude/dnbg/retrospectives. Plugin options reach
-#   hooks only, so the agent passes the root the session-start note names. It
-#   must be absolute or start with `~/`.
+# - `--root` defaults to the `retrospective_dir` option in force
+#   (`options.sh`). It must be absolute or start with `~/`.
 # - `plugin_version` is the manifest's beside this script: the version whose
 #   script ran.
 #
@@ -168,7 +167,9 @@ case "${1:-}" in
 esac
 
 NONCE=$1; shift
-ROLE=""; BODY=""; ROOT="$HOME/.claude/dnbg/retrospectives"; ISSUES=()
+ROLE=""; BODY=""; ISSUES=()
+ROOT=$("$HERE/options.sh" retrospective_dir)
+case "$ROOT" in \~/?*) ROOT="$HOME/${ROOT#\~/}" ;; esac
 for a in "$@"; do
   case "$a" in
     --role=*)  ROLE="${a#--role=}" ;;

@@ -6,7 +6,7 @@ CHANGELOG.md                      # assembled at release time
 changelog.d/<plugin>/             # pending fragments, one per PR
 docs/                             # this directory: reference, read after deciding
 dnbg-workflow/                    # the plugin
-  .claude-plugin/plugin.json      # manifest, incl. the userConfig knobs
+  .claude-plugin/plugin.json      # manifest
   always-on-rules.md              # injected into every session
   hooks/                          # rule injection, two gates
   skills/                         # loaded on demand when the description matches
@@ -31,11 +31,8 @@ is the price of a subagent that has actually been told to work in a worktree.
 ## Where the version floor comes from
 
 `docs/requirements.md` states v2.1.207 without deriving it. It is a floor taken
-from the dated behaviors the plugin relies on, not a tested boundary: plugin
-config reaches the hooks as `CLAUDE_PLUGIN_OPTION_*` environment variables,
-which is the arrangement that settled at v2.1.207 when `${user_config.*}`
-stopped substituting into shell-form fields, and `dnbg-all` resolves its
-`dependencies`, which arrived at v2.1.143.
+from the dated behaviors the plugin relied on when it was set, not a tested
+boundary: `dnbg-all` resolves its `dependencies`, which arrived at v2.1.143.
 
 `dnbg-comforts`' v2.1.299 is a tested boundary. On v2.1.296, the release
 before it, the client refuses the hooks module (`claude plugin validate` fails,

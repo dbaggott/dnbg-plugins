@@ -16,6 +16,8 @@ HOOKS="${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks"
 
 setup() {
   TMP="$(mktemp -d)"
+  # Options files of the test's own, so the operator's cannot answer.
+  export XDG_CONFIG_HOME="$TMP/xdg" CLAUDE_CONFIG_DIR="$TMP/claude"
   REPO="$TMP/repo"
   mkdir -p "$REPO"
   git -C "$REPO" init -q
@@ -56,9 +58,9 @@ edit_payload() {
 # for a second call in the same test — no test does that today, which is exactly
 # when the cheap version of this is worth taking.
 run_hook() {  # <hook-script> <payload>
-  local CLAUDE_PLUGIN_OPTION_OWNERS="${OWNERS-acme-corp}"
-  local CLAUDE_PLUGIN_OPTION_WORKTREE_PATH="${WORKTREE_PATH-}"
-  export CLAUDE_PLUGIN_OPTION_OWNERS CLAUDE_PLUGIN_OPTION_WORKTREE_PATH
+  local DNBG_WORKFLOW_OWNERS="${OWNERS-acme-corp}"
+  local DNBG_WORKFLOW_WORKTREE_PATH="${WORKTREE_PATH-}"
+  export DNBG_WORKFLOW_OWNERS DNBG_WORKFLOW_WORKTREE_PATH
   printf '%s' "$2" > "$TMP/payload.json"
   run "$HOOKS/$1" < "$TMP/payload.json"
 }
@@ -410,10 +412,10 @@ RETRO='"/p/dnbg-workflow/scripts/write-retrospective.sh"'
 # that never set it.
 run_retro_hook() {  # <command> [retrospectives-option-value]
   if [ "$#" -gt 1 ]; then
-    local CLAUDE_PLUGIN_OPTION_RETROSPECTIVES="$2"
-    export CLAUDE_PLUGIN_OPTION_RETROSPECTIVES
+    local DNBG_WORKFLOW_RETROSPECTIVES="$2"
+    export DNBG_WORKFLOW_RETROSPECTIVES
   else
-    unset CLAUDE_PLUGIN_OPTION_RETROSPECTIVES
+    unset DNBG_WORKFLOW_RETROSPECTIVES
   fi
   run_hook check-retrospectives.sh "$(bash_payload "$1")"
 }
@@ -699,7 +701,7 @@ path_without_jq() {
 # an env var `env` hands over intact — rather than interpolated into a command.
 run_hook_without_jq() {  # <hook-script> <payload>
   path_without_jq
-  run -127 env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_OPTION_OWNERS=acme-corp \
+  run -127 env -i PATH="$STUB" HOME="$TMP" DNBG_WORKFLOW_OWNERS=acme-corp \
     HOOK="$HOOKS/$1" PAYLOAD="$2" bash -c 'printf "%s" "$PAYLOAD" | "$HOOK"'
 }
 

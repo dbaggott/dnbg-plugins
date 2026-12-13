@@ -8,6 +8,9 @@ ROOT="${BATS_TEST_DIRNAME}/../dnbg-workflow"
 HANDOFF="$ROOT/scripts/ready-handoff.sh"
 
 setup() {
+  # An options file of the test's own, so the operator's cannot answer.
+  export XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/xdg"
+  unset DNBG_WORKFLOW_DISPATCHED_HANDOFF_SIZE
   . "$ROOT/hooks/lib.sh"
   export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/config"
   export CLAUDE_CODE_SESSION_ID=0b6c1e1a-1111-4222-8333-444455556666
@@ -17,7 +20,7 @@ setup() {
 context() { echo "{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"usage\":{\"input_tokens\":$1}}}" > "$AGENTS/agent-a1.jsonl"; }
 
 @test "a context at the default size or above goes to a shepherd, and one below carries on" {
-  local size=$DEFAULT_DISPATCHED_HANDOFF_SIZE
+  local size=$(option dispatched_handoff_size)
   context $((size + 1))
   run "$HANDOFF" --agent=a1
   [ "$status" -eq 0 ]
@@ -38,10 +41,16 @@ context() { echo "{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"us
   [ "$output" = "result=OK next=CARRY_ON tokens=500 size=501" ]
 }
 
+@test "without --size, the dispatched_handoff_size in force is the size" {
+  context 500
+  DNBG_WORKFLOW_DISPATCHED_HANDOFF_SIZE=400 run "$HANDOFF" --agent=a1
+  [ "$output" = "result=OK next=SHEPHERD tokens=500 size=400" ]
+}
+
 @test "a context that cannot be read goes to a shepherd, with the reason" {
   run "$HANDOFF" --agent=a1
   [ "$status" -eq 0 ]
-  [ "$output" = "result=OK next=SHEPHERD tokens=unknown reason=no-transcript size=$DEFAULT_DISPATCHED_HANDOFF_SIZE" ]
+  [ "$output" = "result=OK next=SHEPHERD tokens=unknown reason=no-transcript size=$(option dispatched_handoff_size)" ]
 }
 
 @test "a refused id is an error with no next=" {

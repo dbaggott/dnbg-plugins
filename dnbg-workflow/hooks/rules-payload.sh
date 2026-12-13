@@ -56,7 +56,7 @@ RULES="${CLAUDE_PLUGIN_ROOT:-}/always-on-rules.md"
 # and a stamp is worth less than the rules it would sit beside.
 MANIFEST="${CLAUDE_PLUGIN_ROOT:-}/.claude-plugin/plugin.json"
 STAMP=""
-if version_stamp_enabled && [ -f "$MANIFEST" ] && command -v jq >/dev/null 2>&1; then
+if option_on version_stamp && [ -f "$MANIFEST" ] && command -v jq >/dev/null 2>&1; then
   STAMP=$(jq -r 'if .name and .version then "\(.name) \(.version)" else empty end' \
     "$MANIFEST" 2>/dev/null)
 fi
@@ -77,7 +77,7 @@ EOF
 # rules file, so a broken install stays silent, and comes before any
 # configuration note, so it never reads as part of a rejected one.
 RETROSPECTIVES_ON=""
-retrospectives_enabled && RETROSPECTIVES_ON=1
+option_on retrospectives && RETROSPECTIVES_ON=1
 
 [ -z "$RETROSPECTIVES_ON" ] && [ -f "$RULES" ] && cat <<'EOF'
 
@@ -88,61 +88,71 @@ EOF
 
 # --- configuration overrides -------------------------------------------------
 #
-# The skills state the mechanical defaults literally — `.worktrees/`,
-# `assigned:agent-session` — so an unconfigured session pays nothing for these
-# knobs and reads the skills as written.
-# When a knob *is* set, this note is the only thing that says so, and it says it
-# where both audiences see it: the skills cannot carry the configured value
-# themselves, because `${user_config.*}` substitutes nothing whatsoever when an
-# option is unset (see lib.sh) and would leave an unconfigured reader staring at
-# a literal placeholder where a path should be.
+# The skills state the defaults literally — `.worktrees/`,
+# `assigned:agent-session`, `~/.local/share/dnbg-plugins` — so an unconfigured session
+# pays nothing for these options and reads the skills as written. When one is
+# set, this note is the only thing that says so, where both audiences see it.
 #
-# Emitted only when something is actually configured, so the default install pays
-# no tokens for a note with nothing to report — the same bar the dependency
-# preflight in inject-rules.sh is held to.
+# Emitted only when something differs from what the skills spell out, so the
+# default install pays no tokens for a note with nothing to report — the same
+# bar the dependency preflight in inject-rules.sh is held to. That is the
+# skills' literal, not the resolver's default: `$XDG_DATA_HOME` moves the default
+# data directory away from the path the skills name.
 
-CONFIGURED_WORKTREE_PATH="${CLAUDE_PLUGIN_OPTION_WORKTREE_PATH:-}"
-CONFIGURED_CLAIM_LABEL="${CLAUDE_PLUGIN_OPTION_CLAIM_LABEL:-}"
-CONFIGURED_DATA_DIR="${CLAUDE_PLUGIN_OPTION_DATA_DIR:-}"
-CONFIGURED_RETROSPECTIVE_DIR="${CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR:-}"
-CONFIGURED_FINDINGS_DIR="${CLAUDE_PLUGIN_OPTION_FINDINGS_DIR:-}"
+# shellcheck disable=SC2088  # a literal `~`, as the skills spell it
+SPELLED_DATA_DIR='~/.local/share/dnbg-plugins'
+DEFAULT_WORKTREE_PATH=$(option_default worktree_path)
+DEFAULT_CLAIM_LABEL=$(option_default claim_label)
 
-WORKTREE_PATH_BAD=""
-CLAIM_LABEL_BAD=""
-DATA_DIR_BAD=""
-RETROSPECTIVE_DIR_BAD=""
-FINDINGS_DIR_BAD=""
-[ -n "$CONFIGURED_WORKTREE_PATH" ] &&
-  WORKTREE_PATH_BAD=$(worktree_path_rejection "$CONFIGURED_WORKTREE_PATH")
-[ -n "$CONFIGURED_CLAIM_LABEL" ] &&
-  CLAIM_LABEL_BAD=$(claim_label_rejection "$CONFIGURED_CLAIM_LABEL")
-[ -n "$CONFIGURED_DATA_DIR" ] &&
-  DATA_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_DATA_DIR")
-[ -n "$CONFIGURED_RETROSPECTIVE_DIR" ] &&
-  RETROSPECTIVE_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_RETROSPECTIVE_DIR")
-[ -n "$CONFIGURED_FINDINGS_DIR" ] &&
-  FINDINGS_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_FINDINGS_DIR")
+# Each judged in the form `option` judges it (`configured_rejection`), so this
+# note and the value in force never disagree.
+CONFIGURED_OWNERS=$(normalized_option owners)
+CONFIGURED_WORKTREE_PATH=$(normalized_option worktree_path)
+CONFIGURED_CLAIM_LABEL=$(normalized_option claim_label)
+CONFIGURED_DATA_DIR=$(normalized_option data_dir)
+CONFIGURED_RETROSPECTIVE_DIR=$(normalized_option retrospective_dir)
+CONFIGURED_FINDINGS_DIR=$(normalized_option findings_dir)
+OWNERS_BAD=$(configured_rejection owners)
+WORKTREE_PATH_BAD=$(configured_rejection worktree_path)
+CLAIM_LABEL_BAD=$(configured_rejection claim_label)
+DATA_DIR_BAD=$(configured_rejection data_dir)
+RETROSPECTIVE_DIR_BAD=$(configured_rejection retrospective_dir)
+FINDINGS_DIR_BAD=$(configured_rejection findings_dir)
 
-WORKTREE_PATH=$(resolve_worktree_path)
-CLAIM_LABEL=$(resolve_claim_label)
-DATA_DIR=$(resolve_data_dir)
-RETROSPECTIVE_DIR=$(resolve_retrospective_dir)
-FINDINGS_DIR=$(resolve_findings_dir)
+WORKTREE_PATH=$(option worktree_path)
+CLAIM_LABEL=$(option claim_label)
+DATA_DIR=$(option data_dir)
+RETROSPECTIVE_DIR=$(option retrospective_dir)
+FINDINGS_DIR=$(option findings_dir)
 
 # Rejections first. A reader who sees only the override note below would take the
 # default it names as their configuration working, when in fact their value was
 # thrown away — so the reason has to arrive before, not after.
-if [ -n "$WORKTREE_PATH_BAD" ] || [ -n "$CLAIM_LABEL_BAD" ] || [ -n "$DATA_DIR_BAD" ] ||
-   [ -n "$RETROSPECTIVE_DIR_BAD" ] || [ -n "$FINDINGS_DIR_BAD" ]; then
+if [ -n "$OPTIONS_FILE_UNREADABLE" ] || [ -n "$OWNERS_BAD" ] ||
+   [ -n "$WORKTREE_PATH_BAD" ] || [ -n "$CLAIM_LABEL_BAD" ] || [ -n "$DATA_DIR_BAD" ] ||
+   [ -n "$RETROSPECTIVE_DIR_BAD" ] || [ -n "$FINDINGS_DIR_BAD" ] ; then
   printf '\n## dnbg-workflow: INVALID configuration (ignored)\n\n'
 fi
+
+[ -n "$OPTIONS_FILE_UNREADABLE" ] && cat <<EOF
+The dnbg options file \`$(options_file)\` is not a JSON object with an object
+for each plugin's section, so nothing in it is read: **every dnbg-workflow
+option it sets is at its default**, and an \`owners\` set only there covers no
+repo. Fix it, or set the options again with \`/dnbg-workflow:setup\` once it is
+removed.
+EOF
+
+[ -n "$OWNERS_BAD" ] && cat <<EOF
+The configured owners \`$CONFIGURED_OWNERS\` cannot be used: $OWNERS_BAD.
+**No repo is covered** until \`owners\` is set again with \`/dnbg-workflow:setup\`.
+EOF
 
 [ -n "$WORKTREE_PATH_BAD" ] && cat <<EOF
 The configured worktree path \`$CONFIGURED_WORKTREE_PATH\` cannot be used:
 $WORKTREE_PATH_BAD. Worktrees have to stay inside the repo, where \`.gitignore\`
 covers them and \`git-workflow\`'s cleanup steps resolve. **Using
-\`$DEFAULT_WORKTREE_PATH\` instead** — set a repo-relative path from \`/plugin\`
-to change it.
+\`$DEFAULT_WORKTREE_PATH\` instead** — set a repo-relative \`worktree_path\` to
+change it.
 EOF
 
 [ -n "$CLAIM_LABEL_BAD" ] && cat <<EOF
@@ -177,7 +187,8 @@ EOF
 # override. Off is stated above, outside every configuration note.
 
 if [ "$WORKTREE_PATH" != "$DEFAULT_WORKTREE_PATH" ] || [ "$CLAIM_LABEL" != "$DEFAULT_CLAIM_LABEL" ] ||
-   [ "$RETROSPECTIVE_DIR" != "$DEFAULT_RETROSPECTIVE_DIR" ] || [ "$FINDINGS_DIR" != "$DEFAULT_FINDINGS_DIR" ] ||
+   [ "$RETROSPECTIVE_DIR" != "$SPELLED_DATA_DIR/retrospectives" ] ||
+   [ "$FINDINGS_DIR" != "$SPELLED_DATA_DIR/findings" ] ||
    [ -n "$RETROSPECTIVES_ON" ]; then
   printf '\n## dnbg-workflow: configuration overrides\n\n'
   printf 'These win over the skills. Where a skill spells out a default below and this note names something else, use what this note says.\n\n'
@@ -198,15 +209,15 @@ EOF
   made under any other name in that namespace.
 EOF
 
-[ "$RETROSPECTIVE_DIR" != "$DEFAULT_RETROSPECTIVE_DIR" ] && cat <<EOF
+[ "$RETROSPECTIVE_DIR" != "$SPELLED_DATA_DIR/retrospectives" ] && cat <<EOF
 - **Retrospectives live under \`$RETROSPECTIVE_DIR/\`**, not the
-  \`$DEFAULT_RETROSPECTIVE_DIR/\` that \`process-review\` spells out. Write
+  \`$SPELLED_DATA_DIR/retrospectives/\` that \`process-review\` spells out. Write
   and read them in \`$RETROSPECTIVE_DIR/<owner>/<repo>/\`.
 EOF
 
-[ "$FINDINGS_DIR" != "$DEFAULT_FINDINGS_DIR" ] && cat <<EOF
+[ "$FINDINGS_DIR" != "$SPELLED_DATA_DIR/findings" ] && cat <<EOF
 - **Findings entries live under \`$FINDINGS_DIR/\`**, not the
-  \`$DEFAULT_FINDINGS_DIR/\` that \`findings-review\` spells out. Write and read
+  \`$SPELLED_DATA_DIR/findings/\` that \`findings-review\` spells out. Write and read
   them in \`$FINDINGS_DIR/<owner>/<repo>/\`.
 EOF
 

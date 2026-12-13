@@ -94,7 +94,7 @@ context_of() {  # <hook stdout>
   run_hook_stamped
   local direct
   direct="$(env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-    CLAUDE_PLUGIN_OPTION_VERSION_STAMP=true "$PAYLOAD_SCRIPT")"
+    DNBG_WORKFLOW_VERSION_STAMP=true "$PAYLOAD_SCRIPT")"
   [ "$(context_of "$output")" = "$direct" ]
 }
 
@@ -122,7 +122,7 @@ context_of() {  # <hook stdout>
   run_hook
   [[ "$(context_of "$output")" == *"Retrospectives are off."* ]]
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-    CLAUDE_PLUGIN_OPTION_RETROSPECTIVES=true "$HOOK"
+    DNBG_WORKFLOW_RETROSPECTIVES=true "$HOOK"
   [[ "$(context_of "$output")" == *"Retrospectives are on"* ]]
   [[ "$(context_of "$output")" != *"Retrospectives are off"* ]]
 }
@@ -136,7 +136,7 @@ context_of() {  # <hook stdout>
   local v
   for v in true TRUE false yes; do
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS="$v" "$HOOK"
+      DNBG_WORKFLOW_AUTO_RUN_SPEC_REVIEWS="$v" "$HOOK"
     [ "$status" -eq 0 ]
     [ "$(context_of "$output")" = "$DEFAULT_PAYLOAD" ]
   done
@@ -147,7 +147,7 @@ context_of() {  # <hook stdout>
   local v
   for v in true TRUE false yes; do
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      CLAUDE_PLUGIN_OPTION_AUTO_START_PR_REVIEWER="$v" "$HOOK"
+      DNBG_WORKFLOW_AUTO_START_PR_REVIEWER="$v" "$HOOK"
     [ "$status" -eq 0 ]
     [ "$(context_of "$output")" = "$DEFAULT_PAYLOAD" ]
   done
@@ -158,8 +158,8 @@ context_of() {  # <hook stdout>
   # whatever its size, so its payload is the same either way.
   stub_path jq
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-    CLAUDE_PLUGIN_OPTION_MAIN_SESSION_HANDOFF_SIZE=100000 \
-    CLAUDE_PLUGIN_OPTION_DISPATCHED_HANDOFF_SIZE=140000 "$HOOK"
+    DNBG_WORKFLOW_MAIN_SESSION_HANDOFF_SIZE=100000 \
+    DNBG_WORKFLOW_DISPATCHED_HANDOFF_SIZE=140000 "$HOOK"
   [ "$status" -eq 0 ]
   [ "$(context_of "$output")" = "$DEFAULT_PAYLOAD" ]
 }

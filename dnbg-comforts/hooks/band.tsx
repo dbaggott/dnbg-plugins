@@ -1,9 +1,8 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, On, PluginOptions } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 
 import type { CacheState, ModelFlag, UsageLine } from '../types'
 import { costAgainst, displayName, isModel } from './models'
-import { standardModel } from './options'
 import { findPending } from './updates'
 
 const usage = atom({ plugin: 'dnbg-comforts', key: 'usage' } as const, { model: null, saved: null, context: 'context 0%', cache: { kind: 'none' }, rest: '' }, { shape: 'usage-6' })
@@ -112,8 +111,7 @@ export async function onModelSwitch($: EngineInterface, ttl: '5m' | '1h', standa
   await refresh($, standard)
 }
 
-export async function startBand($: EngineInterface, options: PluginOptions): Promise<void> {
-  const standard = standardModel(options)
+export async function startBand($: EngineInterface, standard: string): Promise<void> {
   isBandOn = true
   await checkUpdates($)
   await measureThreshold($)
@@ -124,9 +122,8 @@ export async function startBand($: EngineInterface, options: PluginOptions): Pro
   })
 }
 
-export function registerBand(on: On, options: PluginOptions): void {
-  const standard = standardModel(options)
-
+/** `standard` is the standard model once the session has read it. */
+export function registerBand(on: On, standard: () => string | null): void {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     if (!isBandOn) return done
@@ -137,7 +134,8 @@ export function registerBand(on: On, options: PluginOptions): void {
       // Auto-update can land the marketplace copy after session start.
       await checkUpdates($)
       await measureThreshold($)
-      await refresh($, standard)
+      const model = standard()
+      if (model !== null) await refresh($, model)
     } catch (error) {
       $.ui.log(`usage band refresh failed: ${String(error)}`)
     }

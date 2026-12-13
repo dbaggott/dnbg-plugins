@@ -5,6 +5,8 @@
 # rather than an example of how the code happens to work today.
 
 setup() {
+  # Options files of the test's own, so the operator's cannot answer.
+  export XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/xdg" CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/claude"
   # shellcheck source=../dnbg-workflow/hooks/lib.sh
   . "${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks/lib.sh"
 }
@@ -59,48 +61,48 @@ setup() {
 # --- owner_is_covered --------------------------------------------------------
 
 @test "owner_is_covered: exact match" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=acme-corp run owner_is_covered acme-corp
+  DNBG_WORKFLOW_OWNERS=acme-corp run owner_is_covered acme-corp
   [ "$status" -eq 0 ]
 }
 
 @test "owner_is_covered: matches within a comma list" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=other,acme-corp,third run owner_is_covered acme-corp
+  DNBG_WORKFLOW_OWNERS=other,acme-corp,third run owner_is_covered acme-corp
   [ "$status" -eq 0 ]
 }
 
 @test "owner_is_covered: case-insensitive, as GitHub logins are" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=Acme-Corp run owner_is_covered ACME-corp
+  DNBG_WORKFLOW_OWNERS=Acme-Corp run owner_is_covered ACME-corp
   [ "$status" -eq 0 ]
 }
 
 @test "owner_is_covered: whitespace around commas is ignored" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=' other , acme-corp ' run owner_is_covered acme-corp
+  DNBG_WORKFLOW_OWNERS=' other , acme-corp ' run owner_is_covered acme-corp
   [ "$status" -eq 0 ]
 }
 
 @test "owner_is_covered: whole-name match — acme does not match acme-corp" {
   # The comma-wrapping exists for this. A substring match would cover repos the
   # operator never listed, which is the dangerous direction to be wrong in.
-  CLAUDE_PLUGIN_OPTION_OWNERS=acme run owner_is_covered acme-corp
+  DNBG_WORKFLOW_OWNERS=acme run owner_is_covered acme-corp
   [ "$status" -ne 0 ]
-  CLAUDE_PLUGIN_OPTION_OWNERS=acme-corp run owner_is_covered acme
+  DNBG_WORKFLOW_OWNERS=acme-corp run owner_is_covered acme
   [ "$status" -ne 0 ]
 }
 
 @test "owner_is_covered: empty list covers nothing (fail-open default)" {
   # A fresh install must block nothing until the operator opts in.
-  CLAUDE_PLUGIN_OPTION_OWNERS='' run owner_is_covered acme-corp
+  DNBG_WORKFLOW_OWNERS='' run owner_is_covered acme-corp
   [ "$status" -ne 0 ]
 }
 
 @test "owner_is_covered: unset list covers nothing" {
-  run env -u CLAUDE_PLUGIN_OPTION_OWNERS bash -c \
+  run env -u DNBG_WORKFLOW_OWNERS bash -c \
     ". '${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks/lib.sh'; owner_is_covered acme-corp"
   [ "$status" -ne 0 ]
 }
 
 @test "owner_is_covered: empty owner is never covered" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=acme-corp run owner_is_covered ''
+  DNBG_WORKFLOW_OWNERS=acme-corp run owner_is_covered ''
   [ "$status" -ne 0 ]
 }
 
@@ -130,7 +132,7 @@ setup() {
 }
 
 @test "remote_is_covered: mixed-case github.com is still covered" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme
+  export DNBG_WORKFLOW_OWNERS=acme
   for u in 'git@GitHub.com:acme/repo.git' \
            'https://GITHUB.COM/acme/repo.git'; do
     run remote_is_covered "$u"
@@ -139,7 +141,7 @@ setup() {
 }
 
 @test "remote_is_covered: case-folding does not accidentally cover another host" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=acme run remote_is_covered 'https://GITLAB.COM/acme/repo.git'
+  DNBG_WORKFLOW_OWNERS=acme run remote_is_covered 'https://GITLAB.COM/acme/repo.git'
   [ "$status" -ne 0 ]
 }
 
@@ -173,7 +175,7 @@ setup() {
 # --- remote_is_covered -------------------------------------------------------
 
 @test "remote_is_covered: every github.com form is covered" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme
+  export DNBG_WORKFLOW_OWNERS=acme
   for u in 'git@github.com:acme/repo.git' \
            'https://github.com/acme/repo.git' \
            'ssh://git@github.com/acme/repo.git' \
@@ -187,7 +189,7 @@ setup() {
   # The bug this function exists for: listing a GitHub org must not gate a
   # same-named org on GitLab, where the hooks would block while every skill
   # tells the agent to run gh commands that cannot work.
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme
+  export DNBG_WORKFLOW_OWNERS=acme
   for u in 'https://gitlab.com/acme/repo.git' \
            'https://bitbucket.org/acme/repo' \
            'git@bitbucket.org:acme/repo.git'; do
@@ -197,16 +199,16 @@ setup() {
 }
 
 @test "remote_is_covered: GitHub Enterprise is deliberately not covered" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=acme run remote_is_covered 'git@github.mycorp.com:acme/repo.git'
+  DNBG_WORKFLOW_OWNERS=acme run remote_is_covered 'git@github.mycorp.com:acme/repo.git'
   [ "$status" -ne 0 ]
 }
 
 @test "remote_is_covered: a local path is never covered" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=acme run remote_is_covered '/local/path/repo'
+  DNBG_WORKFLOW_OWNERS=acme run remote_is_covered '/local/path/repo'
   [ "$status" -ne 0 ]
 }
 
 @test "remote_is_covered: right host, wrong owner" {
-  CLAUDE_PLUGIN_OPTION_OWNERS=other run remote_is_covered 'git@github.com:acme/repo.git'
+  DNBG_WORKFLOW_OWNERS=other run remote_is_covered 'git@github.com:acme/repo.git'
   [ "$status" -ne 0 ]
 }

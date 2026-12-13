@@ -236,7 +236,7 @@ In a main session, read two things first, and again when the operator says "read
 
 The second decides whether you will hand off, per "Handing off at ready". At `reviewer=ready`, call `AskUserQuestion` with three options (the tool auto-appends "Other" for anything else):
 
-1. **"Send to review, and start the reviewer (Recommended)"**: "I mark the PR ready, start a reviewer subagent, and answer its rounds. You can't talk to the reviewer directly. To always start the reviewer this way, turn on `auto_start_pr_reviewer` with `/plugin configure dnbg-workflow`."
+1. **"Send to review, and start the reviewer (Recommended)"**: "I mark the PR ready, start a reviewer subagent, and answer its rounds. You can't talk to the reviewer directly. To always start the reviewer this way, turn on `auto_start_pr_reviewer` with `/dnbg-workflow:setup`."
 2. **"Send to review, you start the reviewer"**: "I mark the PR ready and give you the prompt that starts a reviewer in a new session."
 3. **"Not yet"**: "The PR stays in draft. Say 'ready' when you want it reviewed."
 

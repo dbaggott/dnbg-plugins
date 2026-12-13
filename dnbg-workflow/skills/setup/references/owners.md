@@ -86,26 +86,24 @@ that replaces a list is saved as below, with an empty value.
 **Any other answer**: the value is the accounts as one comma-separated line. A
 GitHub account name is letters, digits and hyphens: put nothing else in the
 value, and ask again about an answer that holds anything else.
-When `self=` on the `check=plugins` line names an id, save it without asking
-again, and on success go on:
+Save it without asking again, and on success go on, showing the user any
+warning it printed:
 
 ```bash
-jq -n --arg owners '<value>' '{owners: $owners}' \
-  | claude plugin configure <id> --values-stdin
+"<skill-dir>/../../scripts/options-admin.sh" set dnbg-workflow owners '<value>'
 ```
+
+When a `check=plugin-options plugin=dnbg-work-summary` line has empty `owners`
+in its `values=`, then ask "Search the same accounts in work-summary recaps?",
+and on a yes save the same value with `dnbg-work-summary` in place of
+`dnbg-workflow`.
 
 **When that command fails**, stop the walk. Show the user what it printed,
 then say:
 
-> Saving your accounts failed. Set them yourself with
-> `/plugin configure dnbg-workflow`: paste `<value>` into **owners**. Tell me
+> Saving your accounts failed. Set them yourself: in dnbg's settings file,
+> `~/.config/dnbg-plugins/config.json` (under `$XDG_CONFIG_HOME` when you set that),
+> set `"owners"` to `"<value>"` in the `"dnbg-workflow"` section. Tell me
 > when it's done, or what happened if that fails too.
 
 Go on only once they answer.
-
-**At `self=none`** nothing is attempted, since this plugin was not loaded from
-a recorded install. Do not stop for it: go on, leave `owners` open, and have
-the **Accounts** line of `SKILL.md` step 3 read:
-
-> ❌ **Accounts:** not saved. Run `/plugin configure dnbg-workflow` and paste
-> `<value>` into **owners**.

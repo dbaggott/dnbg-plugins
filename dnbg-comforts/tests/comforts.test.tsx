@@ -36,10 +36,31 @@ const SUBSCRIPTION: SessionUsage = {
   cost: { usd: 4.2 },
 }
 
-function world(on: On, model: string, files: Record<string, string> = {}, usage: SessionUsage = SUBSCRIPTION, reads = { usage: 0 }) {
+// What the plugin's copy of options.sh prints with nothing configured, unless a
+// test sets one. tests/coupling.bats holds this line to the resolver's output.
+const OPTIONS = {"data_dir":"~/.local/share/dnbg-plugins","standard_model":"opus"}
+
+type Ran = { exitCode: number; stdout: string; stderr: string }
+const ran = (stdout = ''): Ran => ({ exitCode: 0, stdout, stderr: '' })
+
+// The world's processes: the resolver answers with `options` and any `refusals`
+// on stderr, or fails when they are null, and any other command goes to `run`,
+// which by default succeeds and prints nothing.
+type Extra = { options?: Partial<typeof OPTIONS> | null; refusals?: string; run?: (argv: string[]) => Ran }
+
+function world(on: On, model: string, files: Record<string, string> = {}, usage: SessionUsage = SUBSCRIPTION, reads = { usage: 0 }, extra: Extra = {}) {
   const clock = mock.clock(on, { now: NOW })
   mock.store(on)
   mock.env(on, { HOME })
+  on('process.run', (_, e) => {
+    const argv = [...e.argv]
+    const result = argv[0]?.endsWith('/dnbg-comforts/scripts/options.sh')
+      ? extra.options === null
+        ? { exitCode: 1, stdout: '', stderr: 'options.sh: broken' }
+        : { ...ran(JSON.stringify({ ...OPTIONS, ...extra.options })), stderr: extra.refusals ?? '' }
+      : (extra.run ?? (() => ran()))(argv)
+    return { value: { ...result, isStdoutTruncated: false, isStderrTruncated: false } }
+  })
   on('command.register', () => ({ value: { command: 'later' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.read', (_, e) => (e.path in files ? { value: files[e.path] as string } : { deny: 'missing' }))
@@ -230,14 +251,41 @@ test('a dated or suffixed model id reads as its family and version', async ($, o
   await ui.unmount()
 })
 
-test('another model of the standard family is named without a cost colour', { options: { standard_model: 'claude-opus-5-5' } }, async ($, on) => {
-  world(on, 'claude-opus-4-1')
+test('another model of the standard family is named without a cost colour', async ($, on) => {
+  world(on, 'claude-opus-4-1', {}, SUBSCRIPTION, { usage: 0 }, { options: { standard_model: 'claude-opus-5-5' } })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(BAND)
   const name = await ui.find({ type: 'Text', text: /OPUS/ })
   expect(name?.text).toBe('OPUS 4.1')
   expect(name?.props.backgroundColor).toBeUndefined()
   await ui.unmount()
+})
+
+test('options that cannot be read leave the band off and the rest of the session running', async ($, on) => {
+  world(on, 'claude-opus-5-5', {}, SUBSCRIPTION, { usage: 0 }, { options: null })
+  const logs: string[] = []
+  on('ui.log', (_, e) => (logs.push(e.text), { value: undefined }))
+  const answered = await $.command.run(later('still here'))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /OPUS/ }))?.text).toBeUndefined()
+  await ui.unmount()
+  expect(logs.some(line => line.includes('dnbg options could not be read'))).toBe(true)
+  expect(answered).toBeDefined()
+})
+
+test('a value the resolver refused is logged, and the session runs on its default', async ($, on) => {
+  const refusal = "options.sh: dnbg-comforts data_dir 'rel' is unusable: it is neither an absolute path nor one under `~/`; using the default"
+  world(on, 'claude-opus-5-5', {}, SUBSCRIPTION, { usage: 0 }, { refusals: `${refusal}\n` })
+  const logs: string[] = []
+  on('ui.log', (_, e) => (logs.push(e.text), { value: undefined }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /context/ }))?.text).toBeDefined()
+  await ui.unmount()
+  expect(logs).toContain(refusal)
 })
 
 test('a model switch leaves the cache cold', async ($, on) => {
@@ -253,9 +301,9 @@ test('a model switch leaves the cache cold', async ($, on) => {
   await ui.unmount()
 })
 
-test('saving the standard model by its alias is not news when the standard is a full id', { options: { standard_model: 'claude-opus-5-5' } }, async ($, on) => {
+test('saving the standard model by its alias is not news when the standard is a full id', async ($, on) => {
   const files: Record<string, string> = { [SETTINGS]: '{"model":"sonnet"}' }
-  const clock = world(on, 'claude-opus-5-5', files)
+  const clock = world(on, 'claude-opus-5-5', files, SUBSCRIPTION, { usage: 0 }, { options: { standard_model: 'claude-opus-5-5' } })
   const notes: string[] = []
   on('ui.toast', (_, e) => (notes.push(e.text), { value: undefined }))
   on('classic.PostModelSwitch', () => ({}))
@@ -268,25 +316,35 @@ test('saving the standard model by its alias is not news when the standard is a 
 })
 
 test('before compacting, the transcript is copied under the data directory', async ($, on) => {
-  world(on, 'claude-opus-5-5')
   const runs: string[][] = []
-  on('process.run', (_, e) => (runs.push([...e.argv]), { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  world(on, 'claude-opus-5-5', {}, SUBSCRIPTION, { usage: 0 }, { run: argv => (runs.push(argv), ran()) })
   on('classic.PreCompact', () => ({}))
 
   await $.classic.PreCompact({ trigger: 'auto', custom_instructions: null, session_id: 's1', transcript_path: '/t/s1.jsonl' })
 
-  expect(runs[0]).toEqual(['mkdir', '-p', `${HOME}/.claude/dnbg/transcripts/s1`])
+  expect(runs[0]).toEqual(['mkdir', '-p', `${HOME}/.local/share/dnbg-plugins/transcripts/s1`])
   expect(runs[1]?.slice(0, 2)).toEqual(['cp', '/t/s1.jsonl'])
-  expect(runs[1]?.[2]).toMatch(/^\/home\/u\/\.claude\/dnbg\/transcripts\/s1\/2026-01-01T00-00-00-000Z\.jsonl$/)
+  expect(runs[1]?.[2]).toMatch(/^\/home\/u\/\.local\/share\/dnbg-plugins\/transcripts\/s1\/2026-01-01T00-00-00-000Z\.jsonl$/)
+})
+
+test('a data directory the resolver names is used as it stands', async ($, on) => {
+  const runs: string[][] = []
+  world(on, 'claude-opus-5-5', {}, SUBSCRIPTION, { usage: 0 }, { options: { data_dir: '/srv/dnbg' }, run: argv => (runs.push(argv), ran()) })
+  on('classic.PreCompact', () => ({}))
+
+  await $.classic.PreCompact({ trigger: 'auto', custom_instructions: null, session_id: 's1', transcript_path: '/t/s1.jsonl' })
+
+  expect(runs[0]).toEqual(['mkdir', '-p', '/srv/dnbg/transcripts/s1'])
 })
 
 test('a copy that cannot run is reported, and the compaction goes ahead', async ($, on) => {
-  world(on, 'claude-opus-5-5')
+  world(on, 'claude-opus-5-5', {}, SUBSCRIPTION, { usage: 0 }, {
+    run: () => {
+      throw new Error('spawn mkdir ENOENT')
+    },
+  })
   const toasts: string[] = []
   let compacted = false
-  on('process.run', () => {
-    throw new Error('spawn mkdir ENOENT')
-  })
   on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
   on('classic.PreCompact', () => ((compacted = true), {}))
 

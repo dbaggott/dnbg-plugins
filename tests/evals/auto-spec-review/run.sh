@@ -160,7 +160,7 @@ for c in $CASES; do
       while IFS= read -r v; do unset_dnbg+=(-u "$v"); done < <(compgen -e | grep '^DNBG_' || true)
       env "${unset_dnbg[@]}" -u GH_TOKEN -u GITHUB_TOKEN \
         XDG_CONFIG_HOME="$dir/xdg" DNBG_REVIEWER_APP_ID=1 DNBG_REVIEWER_SLUG=eval-reviewer \
-        CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS=true SHELL=/bin/bash \
+        DNBG_WORKFLOW_AUTO_RUN_SPEC_REVIEWS=true SHELL=/bin/bash \
         "$CLAUDE" -p --output-format json --setting-sources "" --settings "$dir/settings.json" \
           --plugin-dir "$TREE/dnbg-workflow" \
           --dangerously-skip-permissions --no-session-persistence \

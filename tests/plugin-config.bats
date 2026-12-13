@@ -1,49 +1,43 @@
 #!/usr/bin/env bats
 #
-# The mechanical knobs and the two gates, version stamp and retrospectives, at the
-# level where they resolve: lib.sh.
-#
-# What makes these worth pinning is that the fallback is *ours*. The manifest's
-# `default` field looks like it supplies one and does not — an option nobody has
-# configured substitutes nothing into skill content and exports no
-# CLAUDE_PLUGIN_OPTION_<KEY> to a hook, so every existing install sits in exactly
-# that state the moment a key is added. lib.sh's defaults are the only thing
-# standing between that state and a session told to create its worktrees in a
-# directory called `${user_config.worktree_path}`.
+# The mechanical options and the two gates, version stamp and retrospectives,
+# at the level where they resolve: scripts/options.sh, as lib.sh sources it.
+# Each option is set through its DNBG_WORKFLOW_<KEY>; tests/options.bats covers the
+# file. HOME is the test's own, so the operator's options cannot answer.
 
 LIB="${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks/lib.sh"
 
 setup() {
+  export HOME="$BATS_TEST_TMPDIR"
+  unset XDG_CONFIG_HOME XDG_DATA_HOME CLAUDE_CONFIG_DIR
+  while IFS= read -r v; do unset "$v"; done < <(compgen -e | grep '^DNBG_' || true)
   # shellcheck source=../dnbg-workflow/hooks/lib.sh
   . "$LIB"
-  unset CLAUDE_PLUGIN_OPTION_WORKTREE_PATH CLAUDE_PLUGIN_OPTION_CLAIM_LABEL \
-    CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR CLAUDE_PLUGIN_OPTION_FINDINGS_DIR \
-    CLAUDE_PLUGIN_OPTION_DATA_DIR CLAUDE_PLUGIN_OPTION_VERSION_STAMP CLAUDE_PLUGIN_OPTION_RETROSPECTIVES
 }
 
 # Each resolve runs in a subshell with the option set, so a configured value can
-# never leak into the next assertion. A bare `VAR=x resolve_...` prefix would be
+# never leak into the next assertion. A bare `VAR=x option ...` prefix would be
 # shorter and is not portable for a *function* call — POSIX has the assignment
 # persist afterwards, and bash follows that in POSIX mode — which is precisely
 # the leak this avoids.
 with_worktree_path() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_WORKTREE_PATH="$1"; resolve_worktree_path )
+  ( export DNBG_WORKFLOW_WORKTREE_PATH="$1"; option worktree_path )
 }
 
 with_claim_label() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_CLAIM_LABEL="$1"; resolve_claim_label )
+  ( export DNBG_WORKFLOW_CLAIM_LABEL="$1"; option claim_label )
 }
 
 with_retrospective_dir() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR="$1"; resolve_retrospective_dir )
+  ( export DNBG_WORKFLOW_RETROSPECTIVE_DIR="$1"; option retrospective_dir )
 }
 
 with_findings_dir() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_FINDINGS_DIR="$1"; resolve_findings_dir )
+  ( export DNBG_WORKFLOW_FINDINGS_DIR="$1"; option findings_dir )
 }
 
-with_data_dir() {  # <value> <resolver>
-  ( export CLAUDE_PLUGIN_OPTION_DATA_DIR="$1"; "$2" )
+with_data_dir() {  # <value> <key>
+  ( export DNBG_WORKFLOW_DATA_DIR="$1"; option "$2" )
 }
 
 # Same subshell discipline, but the answer is an exit status rather than output,
@@ -51,13 +45,13 @@ with_data_dir() {  # <value> <resolver>
 # `with_version_stamp x` under `[ ... ]` would test the *string*, which is
 # non-empty either way and passes on both.
 with_version_stamp() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_VERSION_STAMP="$1"
-    if version_stamp_enabled; then echo on; else echo off; fi )
+  ( export DNBG_WORKFLOW_VERSION_STAMP="$1"
+    if option_on version_stamp; then echo on; else echo off; fi )
 }
 
 with_retrospectives() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVES="$1"
-    if retrospectives_enabled; then echo on; else echo off; fi )
+  ( export DNBG_WORKFLOW_RETROSPECTIVES="$1"
+    if option_on retrospectives; then echo on; else echo off; fi )
 }
 
 # --- defaults ----------------------------------------------------------------
@@ -65,26 +59,26 @@ with_retrospectives() {  # <value>
 @test "an unconfigured session resolves every knob to the documented defaults" {
   # The whole zero-config contract in one test: behavior identical to the plugin
   # before the knobs existed.
-  [ "$(resolve_worktree_path)" = ".worktrees" ]
-  [ "$(resolve_claim_label)" = "assigned:agent-session" ]
-  [ "$(resolve_retrospective_dir)" = "~/.claude/dnbg/retrospectives" ]
-  [ "$(resolve_findings_dir)" = "~/.claude/dnbg/findings" ]
+  [ "$(option worktree_path)" = ".worktrees" ]
+  [ "$(option claim_label)" = "assigned:agent-session" ]
+  [ "$(option retrospective_dir)" = "~/.local/share/dnbg-plugins/retrospectives" ]
+  [ "$(option findings_dir)" = "~/.local/share/dnbg-plugins/findings" ]
 }
 
 @test "an empty value is the same as unset" {
-  # Clearing the field in the configuration dialog stores an empty string rather
-  # than removing the key, so this is a state a real install reaches.
+  # An import copies no empty value, but a hand-edited file or a DNBG_WORKFLOW_<KEY> set
+  # empty reaches this state.
   [ "$(with_worktree_path '')" = ".worktrees" ]
   [ "$(with_claim_label '')" = "assigned:agent-session" ]
-  [ "$(with_retrospective_dir '')" = "~/.claude/dnbg/retrospectives" ]
-  [ "$(with_findings_dir '')" = "~/.claude/dnbg/findings" ]
+  [ "$(with_retrospective_dir '')" = "~/.local/share/dnbg-plugins/retrospectives" ]
+  [ "$(with_findings_dir '')" = "~/.local/share/dnbg-plugins/findings" ]
 }
 
 @test "the claim label default is the one issue-workflow claims with" {
   # Pinned by value, not by comparison against the skill: making the name a knob
   # must not quietly revert the default to the vendor-named label it replaced.
-  [ "$DEFAULT_CLAIM_LABEL" = "assigned:agent-session" ]
-  [ "$DEFAULT_CLAIM_LABEL" != "assigned:claude-code" ]
+  [ "$(option_default claim_label)" = "assigned:agent-session" ]
+  [ "$(option_default claim_label)" != "assigned:claude-code" ]
 }
 
 # --- worktree path -----------------------------------------------------------
@@ -227,9 +221,9 @@ with_retrospectives() {  # <value>
   [ -n "$(outside_repo_dir_rejection './retros')" ]
   [ -n "$(outside_repo_dir_rejection '~')" ]
   [ -n "$(outside_repo_dir_rejection '~other/retros')" ]
-  [ "$(with_retrospective_dir 'retros')" = "~/.claude/dnbg/retrospectives" ]
-  [ "$(with_retrospective_dir '/')" = "~/.claude/dnbg/retrospectives" ]
-  [ "$(with_retrospective_dir '~/')" = "~/.claude/dnbg/retrospectives" ]
+  [ "$(with_retrospective_dir 'retros')" = "~/.local/share/dnbg-plugins/retrospectives" ]
+  [ "$(with_retrospective_dir '/')" = "~/.local/share/dnbg-plugins/retrospectives" ]
+  [ "$(with_retrospective_dir '~/')" = "~/.local/share/dnbg-plugins/retrospectives" ]
   # Rejected as resolved, so the session-start note reports it instead of the
   # value falling back unannounced.
   [ -n "$(outside_repo_dir_rejection '~//')" ]
@@ -241,11 +235,11 @@ with_retrospectives() {  # <value>
   [ -n "$(outside_repo_dir_rejection '~/r;rm -rf x')" ]
   [ -n "$(outside_repo_dir_rejection '/r$(id)')" ]
   [ -n "$(outside_repo_dir_rejection '/a/~b')" ]
-  [ "$(with_retrospective_dir '/my retros')" = "~/.claude/dnbg/retrospectives" ]
+  [ "$(with_retrospective_dir '/my retros')" = "~/.local/share/dnbg-plugins/retrospectives" ]
 }
 
 @test "the retrospective default passes its own rule" {
-  [ -z "$(outside_repo_dir_rejection "$DEFAULT_RETROSPECTIVE_DIR")" ]
+  [ -z "$(outside_repo_dir_rejection "$(option retrospective_dir)")" ]
 }
 
 # --- findings directory ------------------------------------------------------
@@ -261,42 +255,42 @@ with_retrospectives() {  # <value>
 }
 
 @test "a rejected findings directory falls back to the findings default" {
-  [ "$(with_findings_dir 'findings')" = "~/.claude/dnbg/findings" ]
-  [ "$(with_findings_dir '~/')" = "~/.claude/dnbg/findings" ]
-  [ "$(with_findings_dir '/my findings')" = "~/.claude/dnbg/findings" ]
+  [ "$(with_findings_dir 'findings')" = "~/.local/share/dnbg-plugins/findings" ]
+  [ "$(with_findings_dir '~/')" = "~/.local/share/dnbg-plugins/findings" ]
+  [ "$(with_findings_dir '/my findings')" = "~/.local/share/dnbg-plugins/findings" ]
 }
 
 @test "the findings default passes its own rule" {
-  [ -z "$(outside_repo_dir_rejection "$DEFAULT_FINDINGS_DIR")" ]
+  [ -z "$(outside_repo_dir_rejection "$(option findings_dir)")" ]
 }
 
 # --- data directory ----------------------------------------------------------
 
 @test "a configured data directory moves both directories under it" {
-  [ "$(with_data_dir '/var/dnbg' resolve_data_dir)" = "/var/dnbg" ]
-  [ "$(with_data_dir '~/dnbg/' resolve_retrospective_dir)" = "~/dnbg/retrospectives" ]
-  [ "$(with_data_dir '~/dnbg' resolve_findings_dir)" = "~/dnbg/findings" ]
+  [ "$(with_data_dir '/var/dnbg' data_dir)" = "/var/dnbg" ]
+  [ "$(with_data_dir '~/dnbg/' retrospective_dir)" = "~/dnbg/retrospectives" ]
+  [ "$(with_data_dir '~/dnbg' findings_dir)" = "~/dnbg/findings" ]
 }
 
 @test "a directory set on its own wins over the data directory" {
-  [ "$( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR='~/retros'
-        with_data_dir '~/dnbg' resolve_retrospective_dir )" = "~/retros" ]
-  [ "$( export CLAUDE_PLUGIN_OPTION_FINDINGS_DIR='~/findings'
-        with_data_dir '~/dnbg' resolve_findings_dir )" = "~/findings" ]
+  [ "$( export DNBG_WORKFLOW_RETROSPECTIVE_DIR='~/retros'
+        with_data_dir '~/dnbg' retrospective_dir )" = "~/retros" ]
+  [ "$( export DNBG_WORKFLOW_FINDINGS_DIR='~/findings'
+        with_data_dir '~/dnbg' findings_dir )" = "~/findings" ]
 }
 
 @test "a rejected directory falls back under the configured data directory" {
-  [ "$( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR='retros'
-        with_data_dir '~/dnbg' resolve_retrospective_dir )" = "~/dnbg/retrospectives" ]
+  [ "$( export DNBG_WORKFLOW_RETROSPECTIVE_DIR='retros'
+        with_data_dir '~/dnbg' retrospective_dir )" = "~/dnbg/retrospectives" ]
 }
 
 @test "a rejected data directory falls back to the data default" {
-  [ "$(with_data_dir 'dnbg' resolve_data_dir)" = "~/.claude/dnbg" ]
-  [ "$(with_data_dir '/my dnbg' resolve_retrospective_dir)" = "~/.claude/dnbg/retrospectives" ]
+  [ "$(with_data_dir 'dnbg' data_dir)" = "~/.local/share/dnbg-plugins" ]
+  [ "$(with_data_dir '/my dnbg' retrospective_dir)" = "~/.local/share/dnbg-plugins/retrospectives" ]
 }
 
 @test "the data default passes its own rule" {
-  [ -z "$(outside_repo_dir_rejection "$DEFAULT_DATA_DIR")" ]
+  [ -z "$(outside_repo_dir_rejection "$(default_data_dir)")" ]
 }
 
 # --- the version stamp -------------------------------------------------------
@@ -308,20 +302,20 @@ with_retrospectives() {  # <value>
 # back only on a rejection.
 
 @test "an unconfigured session does not stamp" {
-  ! version_stamp_enabled
+  ! option_on version_stamp
 }
 
 @test "the affirmative turns it on in any casing" {
-  # `true` is the only value that does, because a `boolean` option can reach a
-  # hook as nothing else. Casing is what no visible failure pins, so it is what
-  # the glob absorbs.
+  # `true` is the only value that does: a JSON boolean reads as it, and so did
+  # every value the import copies. Casing is what no visible failure pins, so it
+  # is what the glob absorbs.
   [ "$(with_version_stamp true)" = on ]
   [ "$(with_version_stamp TRUE)" = on ]
   [ "$(with_version_stamp True)" = on ]
 }
 
 @test "everything else is off, including values that look like a yes" {
-  # `false` is what unticking the box exports. The rest are the shapes a
+  # `false` is the off a file holds. The rest are the shapes a
   # hand-written or typo'd value takes — and none may be read as consent,
   # because the stamp publishes under the operator's name.
   [ "$(with_version_stamp false)" = off ]
@@ -340,7 +334,7 @@ with_retrospectives() {  # <value>
 # home directory, so a value this cannot read leaves it off.
 
 @test "an unconfigured session writes no retrospectives" {
-  ! retrospectives_enabled
+  ! option_on retrospectives
 }
 
 @test "the affirmative turns retrospectives on in any casing" {

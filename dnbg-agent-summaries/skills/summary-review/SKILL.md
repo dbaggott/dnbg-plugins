@@ -11,19 +11,21 @@ skill sweeps the ones that are not into `archive/`.
 
 ## The summary directory
 
-The summary directory is `${user_config.summary_dir}`. Where that value is
-empty, or is still a `${…}` placeholder, the setting is unset: use
-`agent-summaries/` under the data directory, `${user_config.data_dir}`, itself
-`~/.claude/dnbg` when unset the same way. A value of either that is neither an
-absolute path nor one under `~/`, or that holds a character outside letters,
-digits and `.` `_` `-` `/`, is not usable either, since it goes into shell
-commands: treat it as unset, and say so in your reply. Expand `~` to your home
-directory. `<summary_dir>` below means this directory.
+The summary directory is what this prints, where `<skill-dir>` is this skill's
+**Base directory**. Expand `~` to your home directory. `<summary_dir>` below
+means this directory.
+
+```bash
+"<skill-dir>/../../scripts/options.sh" summary_dir
+```
+
+When it also prints a line saying the configured value is unusable, the
+directory it printed is the default rather than the one the user chose: pass
+that line on in your reply.
 
 ## Writing or updating a summary file
 
-Read `<skill-dir>/references/summary.md`, where `<skill-dir>` is this skill's
-**Base directory**, and follow it. That covers setting a summary's status when
+Read `<skill-dir>/references/summary.md` and follow it. That covers setting a summary's status when
 an issue is filed from it. The sweep below is for when you are asked to clean
 up the directory.
 

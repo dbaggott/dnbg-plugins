@@ -90,7 +90,7 @@ EOF
   (`orchestrate`'s `references/several-issues.md`) passes one `--issue` per
   issue. Work under no issue passes its PR's URL.
 - **`--root`** is the retrospective root the session-start note names, when it
-  names one. Without it the file goes under `~/.claude/dnbg/retrospectives`.
+  names one. Without it the file goes under `~/.local/share/dnbg-plugins/retrospectives`.
 
 The script writes the file, and on a session's own usage posts the `Usage:`
 comment on the issue as your role. `usage_comment=failed` means the file is

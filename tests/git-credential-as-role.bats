@@ -156,7 +156,7 @@ fill() {  # <url-path> — git's own request, from inside the worktree
 @test "a configured author whose mint fails is an error, never the operator's credential" {
   origin https://github.com/acme/r.git
   "$HELPER" --install author "$WT"
-  local dir="$XDG_CONFIG_HOME/dnbg/author"; mkdir -p "$dir"; chmod 700 "$dir"
+  local dir="$XDG_CONFIG_HOME/dnbg-plugins/author"; mkdir -p "$dir"; chmod 700 "$dir"
   echo '{"app_id":"7","slug":"agent-author-t","private_key_command":"exit 3"}' > "$dir/config.json"
   chmod 600 "$dir/config.json"
   run --separate-stderr fill acme/r.git

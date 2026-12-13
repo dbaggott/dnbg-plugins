@@ -40,7 +40,7 @@
 #
 # ⚠️ THE COMMAND IS READ ONLY FROM USER CONFIG OR THE ENVIRONMENT, NEVER FROM A
 # REPOSITORY, and that is the property the whole feature's safety rests on. It is
-# safe because someone who can write `~/.config/dnbg/<role>` can already write
+# safe because someone who can write `~/.config/dnbg-plugins/<role>` can already write
 # `~/.zshrc` or swap the PEM outright — so the command grants no capability they
 # lacked. That argument evaporates the instant a repo can supply the value, which
 # is the class of bug `credential.helper` has been bitten by repeatedly. Nothing
