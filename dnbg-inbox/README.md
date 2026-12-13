@@ -65,18 +65,23 @@ agent, again whenever an agent's status, turn or labels change and once a
 minute besides, and puts the item count on the Dock icon.
 
 Install the core on every machine with agents, then, on the machine running
-Herdr, link the mod into Herdr's mods folder:
+Herdr, from a checkout of this repo, link the mod into Herdr's mods folder
+and dock it:
 
 ```bash
 ln -s "$PWD/dnbg-inbox/surfaces/herdr-mod" ~/.config/herdr-app/mods/dnbg-inbox
+dnbg-inbox/surfaces/herdr-mod/dock.sh
 ```
 
-from a checkout of this repo. Herdr reloads it when its files change. Open
-it with **Inbox** in the command palette, which shows it as a tab in the
-current space. Herdr's own layouts are read-only and do not dock it; a
-personal layout (a `layout.clone` of one) can show it as a block,
-`"content": { "mod": "dnbg-inbox" }`. The Dock badge is kept while a copy of
-the mod is open.
+`dock.sh` puts the inbox at the right edge of the window, where it stays
+whichever space or tab is shown. Herdr's own layouts are read-only, so it
+works on a personal layout: it clones Herdr's `main` layout as
+`herdr-inbox` unless that exists (`dock.sh <name>` names another), adds the
+mod as a block once, and switches to it. It needs a running Herdr window and
+`jq`. The Dock badge is kept while the inbox is shown.
+
+Herdr does not see changes behind the symlink. After updating the checkout,
+`touch -h ~/.config/herdr-app/mods/dnbg-inbox` reloads the mod.
 
 ## Develop
 

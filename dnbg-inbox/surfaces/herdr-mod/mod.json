@@ -1,8 +1,4 @@
 {
-  "place": "right",
-  "size": 340,
-  "title": "Inbox",
-  "palette": [
-    { "title": "Inbox", "command": "tab.new", "args": { "name": "Inbox", "mod": "dnbg-inbox" }, "words": "dnbg agents asks queue" }
-  ]
+  "place": "none",
+  "title": "Inbox"
 }
