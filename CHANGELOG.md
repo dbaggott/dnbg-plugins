@@ -10,6 +10,51 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.41 — 2026-12-13
+
+Settings now live in `~/.config/dnbg-plugins/config.json`, with a section for
+each dnbg plugin, instead of Claude Code's plugin settings, and `/plugin
+configure` no longer sets them: `/dnbg-workflow:setup` offers every installed
+dnbg plugin's settings, or edit the file. A `DNBG_<PLUGIN>_<KEY>` environment
+variable, such as `DNBG_WORKFLOW_OWNERS`, overrides one. The first session
+after updating copies each plugin's settings into its section and says so.
+
+dnbg's directories are renamed `dnbg-plugins`. The bots' settings move from
+`~/.config/dnbg` to `~/.config/dnbg-plugins`, and retrospectives and findings
+from `~/.claude/dnbg` to `~/.local/share/dnbg-plugins`. Both moves happen at
+the first session start and leave a link at the old path.
+
+## dnbg-work-summary 2026.12.1 — 2026-12-13
+
+`owners` now comes from this plugin's section of
+`~/.config/dnbg-plugins/config.json`, or `DNBG_WORK_SUMMARY_OWNERS`, and no
+longer from `/plugin configure`. With `dnbg-workflow` installed, the first
+session after updating copies the value you had, and `/dnbg-workflow:setup`
+changes it. Without it nothing is copied: set it in the file, or a recap asks
+each time.
+
+## dnbg-agent-summaries 2026.12.1 — 2026-12-13
+
+`summary_dir` and `data_dir` now come from this plugin's section of
+`~/.config/dnbg-plugins/config.json`, or `DNBG_AGENT_SUMMARIES_<KEY>`, and no
+longer from `/plugin configure`. Summary files now default to
+`~/.local/share/dnbg-plugins/agent-summaries/`. With `dnbg-workflow` installed,
+the first session after updating copies the settings you had and moves existing
+files from `~/.claude/dnbg`, and `/dnbg-workflow:setup` changes the settings.
+Without it nothing is copied or moved: set your settings in the file, and move
+`~/.claude/dnbg/agent-summaries` yourself or set `summary_dir` to it.
+
+## dnbg-comforts 2026.12.1 — 2026-12-13
+
+`standard_model` and `data_dir` now come from this plugin's section of
+`~/.config/dnbg-plugins/config.json`, or `DNBG_COMFORTS_<KEY>`, and no longer
+from `/plugin configure`. Transcript copies now default to
+`~/.local/share/dnbg-plugins/transcripts/`. With `dnbg-workflow` installed, the
+first session after updating copies the settings you had and moves your
+existing copies from `~/.claude/dnbg`. Without it nothing is copied or moved:
+set your settings in the file, and move `~/.claude/dnbg/transcripts` yourself
+or set `data_dir` to `~/.claude/dnbg`.
+
 ## dnbg-workflow 2026.12.40 — 2026-12-12
 
 For every finding, the first question is now whether it points towards a way
