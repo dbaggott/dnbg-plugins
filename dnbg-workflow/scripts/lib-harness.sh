@@ -6,6 +6,13 @@
 # adds its own file and edits nothing here. An entry file defines:
 #
 #   harness_session_id                    this session's id, or nothing
+#   harness_root_session_id               the session id at the root of the
+#                                         dispatch tree this session is in, or
+#                                         nothing
+#   harness_claim_id                      the id an issue claim carries, derived
+#                                         from the root, so a dispatched agent
+#                                         reads its dispatcher's claim as its
+#                                         own; or nothing
 #   harness_plugin_root                   the plugin's root directory
 #   harness_tool <capability>             the tool name, or names joined by `|`,
 #                                         for shell, file-edit, question, notify
@@ -68,6 +75,8 @@ if [ -f "$LIB_HARNESS_DIR/harness/$HARNESS.sh" ]; then
 else
   HARNESS_SUPPORTED=
   harness_session_id() { :; }
+  harness_root_session_id() { :; }
+  harness_claim_id() { :; }
   harness_client_version() { :; }
   harness_client_floor() { :; }
 fi

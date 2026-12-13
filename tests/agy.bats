@@ -359,3 +359,10 @@ record() {  # <command>
   agy_lib harness_context_size
   [ "$output" = "result=OK tokens=10237" ]
 }
+
+@test "a dispatched agent's claim id is its root conversation's, so it owns its dispatcher's claim" {
+  CONV=$CHILD ROOTC=$CID agy_lib 'echo "$(harness_session_id) $(harness_root_session_id) $(harness_claim_id)"'
+  [ "$output" = "$CHILD $CID ${CID:0:8}" ]
+  agy_lib 'harness_claim_id'
+  [ "$output" = "${CID:0:8}" ]
+}

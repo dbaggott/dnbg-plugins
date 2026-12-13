@@ -9,6 +9,12 @@
 
 harness_session_id() { printf '%s\n' "${ANTIGRAVITY_CONVERSATION_ID:-}"; }
 
+# A dispatched agent has a conversation of its own under its root's.
+harness_root_session_id() {
+  printf '%s\n' "${ANTIGRAVITY_ROOT_CONVERSATION_ID:-${ANTIGRAVITY_CONVERSATION_ID:-}}"
+}
+harness_claim_id() { local id; id=$(harness_root_session_id); printf '%s\n' "${id:0:8}"; }
+
 harness_plugin_root() {
   if [ -n "${PLUGIN_ROOT:-}" ]; then printf '%s\n' "$PLUGIN_ROOT"
   else (cd "$LIB_HARNESS_DIR/.." && pwd)

@@ -20,8 +20,9 @@
 # release with any other id, or none, is ignored. A later `Handed over by` line
 # carrying that same id leaves the claim in place and sets `handed_over=1`: its
 # session gave the issue to whichever session claims it next. OWN needs
-# that id to equal the first 8 characters of this session's id
-# (lib-harness.sh); every other
+# that id to equal this session's claim id, `harness_claim_id`
+# (lib-harness.sh), which a dispatched agent shares with its dispatcher; every
+# other
 # claimed state is FOREIGN, and `claim=none` there means the claim carries no id
 # a session could have written: marks applied by hand, a claim predating ids, or
 # one made where no session id was exported. `assignees` and `labels` (the
@@ -111,7 +112,7 @@ if ! LIVE=$(harness_hooks_live); then
   printf '%s\n' "${LIVE#*$'\n'}" >&2
   fail "${LIVE%%$'\n'*}"
 fi
-SID=$(harness_session_id); SID="${SID:0:8}"
+SID=$(harness_claim_id)
 
 AS_ROLE="$(dirname "$0")/as-role.sh"
 # Ask the resolver, in this shell so a refusal exits the script: ANSWER holds

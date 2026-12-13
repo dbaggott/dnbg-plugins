@@ -13,6 +13,11 @@
 
 harness_session_id() { printf '%s\n' "${CLAUDE_CODE_SESSION_ID:-}"; }
 
+# A dispatched agent sees its dispatcher's session id, so the root is the
+# session itself.
+harness_root_session_id() { harness_session_id; }
+harness_claim_id() { local id; id=$(harness_root_session_id); printf '%s\n' "${id:0:8}"; }
+
 harness_plugin_root() {
   if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then printf '%s\n' "$CLAUDE_PLUGIN_ROOT"
   else (cd "$LIB_HARNESS_DIR/.." && pwd)
