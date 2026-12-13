@@ -24,11 +24,16 @@ It is not a Claude Code plugin, and the marketplace does not list it.
 On the agent machine, with Go and Herdr's `hc` on `PATH`:
 
 ```bash
-go install github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/cmd/dnbg-inbox@<commit>
+GOBIN=<dir> go install github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/cmd/dnbg-inbox@<commit>
 ```
 
 `<commit>` is a commit of this repo: its tags name plugin releases, not Go
-module versions.
+module versions. `<dir>` is a folder on the login shell's `PATH`, which
+`zsh -lc 'echo $PATH'` (or your shell's equivalent) prints, such as
+`~/.local/bin`. Herdr, started from the Dock or Finder, runs programs with
+that `PATH`, without what an interactive shell adds to it (a version
+manager's `activate`, for example). Go's default install folder is often
+added only there.
 
 ## Use
 
@@ -66,8 +71,12 @@ Herdr, link the mod into Herdr's mods folder:
 ln -s "$PWD/dnbg-inbox/surfaces/herdr-mod" ~/.config/herdr-app/mods/dnbg-inbox
 ```
 
-from a checkout of this repo. Herdr docks it on the right the first time it
-sees the folder, and reloads it when its files change.
+from a checkout of this repo. Herdr reloads it when its files change. Open
+it with **Inbox** in the command palette, which shows it as a tab in the
+current space. Herdr's own layouts are read-only and do not dock it; a
+personal layout (a `layout.clone` of one) can show it as a block,
+`"content": { "mod": "dnbg-inbox" }`. The Dock badge is kept while a copy of
+the mod is open.
 
 ## Develop
 

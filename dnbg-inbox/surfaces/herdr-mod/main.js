@@ -10,6 +10,8 @@ import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, groupByAgent,
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
 const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
+// Herdr runs programs with the login shell's PATH, not an interactive shell's.
+const NOT_STARTED_HINT = "Install dnbg-inbox into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
 
 export default class Inbox extends View {
   init(_props, cx) {
@@ -35,8 +37,13 @@ export default class Inbox extends View {
     cx.spawn(async (cx) => {
       try {
         const answers = await Promise.all(machines.map(async (machine) => {
+          let r;
           try {
-            const r = await exec("dnbg-inbox", ["ls", "--json"], { on: machine });
+            r = await exec("dnbg-inbox", ["ls", "--json"], { on: machine });
+          } catch (e) {
+            return { machine, items: [], error: `${e?.message ?? e}. ${NOT_STARTED_HINT}` };
+          }
+          try {
             if (r.code !== 0) throw new Error(r.stderr.trim() || `exited ${r.code}`);
             return { machine, items: parseItemList(r.stdout) };
           } catch (e) {
