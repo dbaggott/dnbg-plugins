@@ -15,7 +15,7 @@ setup() {
   printf '#!/usr/bin/env bash\necho "2.1.311 (Claude Code)"\n' > "$STUB/claude"
   chmod +x "$STUB/claude"
   export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/claude"
-  unset CLAUDE_PLUGIN_OPTION_OWNERS CLAUDE_PLUGIN_OPTION_SETUP_NOTICE CLAUDE_CODE_ENTRYPOINT NO_COLOR AI_AGENT
+  unset DNBG_OWNERS DNBG_SETUP_NOTICE CLAUDE_CODE_ENTRYPOINT NO_COLOR AI_AGENT
 }
 
 message() { jq -er '.systemMessage' <<<"$output"; }
@@ -36,7 +36,7 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 }
 
 @test "printed with owners set while the reviewer has no App" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme
+  export DNBG_OWNERS=acme
   run "$NUDGE"
   [ "$(message)" = "$NOTICE" ]
 }
@@ -61,28 +61,28 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
   AI_AGENT=claude-code_2-1-197_harness run "$NUDGE"
   [ "$status" -eq 0 ]
   [ "$(message)" = 'NOTICE: dnbg needs Claude Code 2.1.207 or newer, and this is 2.1.197. Run `claude update` in a terminal.' ]
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
   AI_AGENT=claude-code_2-1-197_harness run "$NUDGE"
   [[ "$(message)" == 'NOTICE: dnbg needs Claude Code 2.1.207 '* ]]
-  AI_AGENT=claude-code_2-1-197_harness CLAUDE_PLUGIN_OPTION_SETUP_NOTICE=false run "$NUDGE"
+  AI_AGENT=claude-code_2-1-197_harness DNBG_SETUP_NOTICE=false run "$NUDGE"
   [ -z "$output" ]
 }
 
 @test "silent when owners is set and the reviewer configured" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
   run "$NUDGE"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
 
 @test "owners of separators alone is empty, as the hooks read it" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=' , ' DNBG_REVIEWER_APP_ID=42
+  export DNBG_OWNERS=' , ' DNBG_REVIEWER_APP_ID=42
   run "$NUDGE"
   [ "$(message)" = "$NOTICE" ]
 }
 
 @test "printed while a tool the check looks for is missing" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
   local bin="$BATS_TEST_TMPDIR/noopenssl" b; mkdir -p "$bin"
   for b in bash env dirname basename grep sed awk cat tr head sort jq git python3 curl; do ln -sf "$(command -v "$b")" "$bin/$b"; done
   ln -sf "$STUB/gh" "$bin/gh"; ln -sf "$STUB/claude" "$bin/claude"
@@ -93,23 +93,23 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 }
 
 @test "silent with the notice turned off, whatever is incomplete" {
-  CLAUDE_PLUGIN_OPTION_SETUP_NOTICE=false run "$NUDGE"
+  DNBG_SETUP_NOTICE=false run "$NUDGE"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
-  CLAUDE_PLUGIN_OPTION_SETUP_NOTICE=False run "$NUDGE"
+  DNBG_SETUP_NOTICE=False run "$NUDGE"
   [ -z "$output" ]
 }
 
 @test "the notice is on for any value but the negative" {
   local v
   for v in true '' yes; do
-    CLAUDE_PLUGIN_OPTION_SETUP_NOTICE="$v" run "$NUDGE"
+    DNBG_SETUP_NOTICE="$v" run "$NUDGE"
     [ "$(message)" = "$NOTICE" ]
   done
 }
 
 @test "a role that falls back does not print it" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
   run "$NUDGE"
   [ -z "$output" ]
   run "$TREE/scripts/as-role.sh" --fallbacks
@@ -117,7 +117,7 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 }
 
 @test "printed on a resolver refusal, which leaves no role able to post" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme DNBG_REVIEWER_APP_ID=42 DNBG_AUTHOR_APP_ID=42
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42 DNBG_AUTHOR_APP_ID=42
   run "$NUDGE"
   [ "$(message)" = "$NOTICE" ]
 }
@@ -125,13 +125,13 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 @test "printed without jq, whatever owners holds" {
   local bin="$BATS_TEST_TMPDIR/nojq" b; mkdir -p "$bin"
   for b in bash dirname tr; do ln -sf "$(command -v "$b")" "$bin/$b"; done
-  run env PATH="$bin" CLAUDE_PLUGIN_OPTION_OWNERS=acme "$NUDGE"
+  run env PATH="$bin" DNBG_OWNERS=acme "$NUDGE"
   [ "$status" -eq 0 ]
   [ "$output" = "{\"systemMessage\":\"$NOTICE\"}" ]
 }
 
 @test "silent when the check gives no result" {
-  export CLAUDE_PLUGIN_OPTION_OWNERS=acme DNBG_REVIEWER_APP_ID=42
+  export DNBG_OWNERS=acme DNBG_REVIEWER_APP_ID=42
   printf '#!/usr/bin/env bash\nexit 3\n' > "$TREE/scripts/setup-check.sh"
   run "$NUDGE"
   [ "$status" -eq 0 ]

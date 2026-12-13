@@ -6,7 +6,7 @@
 # What makes these worth pinning is that the fallback is *ours*. The manifest's
 # `default` field looks like it supplies one and does not — an option nobody has
 # configured substitutes nothing into skill content and exports no
-# CLAUDE_PLUGIN_OPTION_<KEY> to a hook, so every existing install sits in exactly
+# DNBG_<KEY> to a hook, so every existing install sits in exactly
 # that state the moment a key is added. lib.sh's defaults are the only thing
 # standing between that state and a session told to create its worktrees in a
 # directory called `${user_config.worktree_path}`.
@@ -16,9 +16,9 @@ LIB="${BATS_TEST_DIRNAME}/../dnbg-workflow/hooks/lib.sh"
 setup() {
   # shellcheck source=../dnbg-workflow/hooks/lib.sh
   . "$LIB"
-  unset CLAUDE_PLUGIN_OPTION_WORKTREE_PATH CLAUDE_PLUGIN_OPTION_CLAIM_LABEL \
-    CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR CLAUDE_PLUGIN_OPTION_FINDINGS_DIR \
-    CLAUDE_PLUGIN_OPTION_DATA_DIR CLAUDE_PLUGIN_OPTION_VERSION_STAMP CLAUDE_PLUGIN_OPTION_RETROSPECTIVES
+  unset DNBG_WORKTREE_PATH DNBG_CLAIM_LABEL \
+    DNBG_RETROSPECTIVE_DIR DNBG_FINDINGS_DIR \
+    DNBG_DATA_DIR DNBG_VERSION_STAMP DNBG_RETROSPECTIVES
 }
 
 # Each resolve runs in a subshell with the option set, so a configured value can
@@ -27,23 +27,23 @@ setup() {
 # persist afterwards, and bash follows that in POSIX mode — which is precisely
 # the leak this avoids.
 with_worktree_path() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_WORKTREE_PATH="$1"; resolve_worktree_path )
+  ( export DNBG_WORKTREE_PATH="$1"; resolve_worktree_path )
 }
 
 with_claim_label() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_CLAIM_LABEL="$1"; resolve_claim_label )
+  ( export DNBG_CLAIM_LABEL="$1"; resolve_claim_label )
 }
 
 with_retrospective_dir() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR="$1"; resolve_retrospective_dir )
+  ( export DNBG_RETROSPECTIVE_DIR="$1"; resolve_retrospective_dir )
 }
 
 with_findings_dir() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_FINDINGS_DIR="$1"; resolve_findings_dir )
+  ( export DNBG_FINDINGS_DIR="$1"; resolve_findings_dir )
 }
 
 with_data_dir() {  # <value> <resolver>
-  ( export CLAUDE_PLUGIN_OPTION_DATA_DIR="$1"; "$2" )
+  ( export DNBG_DATA_DIR="$1"; "$2" )
 }
 
 # Same subshell discipline, but the answer is an exit status rather than output,
@@ -51,12 +51,12 @@ with_data_dir() {  # <value> <resolver>
 # `with_version_stamp x` under `[ ... ]` would test the *string*, which is
 # non-empty either way and passes on both.
 with_version_stamp() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_VERSION_STAMP="$1"
+  ( export DNBG_VERSION_STAMP="$1"
     if version_stamp_enabled; then echo on; else echo off; fi )
 }
 
 with_retrospectives() {  # <value>
-  ( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVES="$1"
+  ( export DNBG_RETROSPECTIVES="$1"
     if retrospectives_enabled; then echo on; else echo off; fi )
 }
 
@@ -279,14 +279,14 @@ with_retrospectives() {  # <value>
 }
 
 @test "a directory set on its own wins over the data directory" {
-  [ "$( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR='~/retros'
+  [ "$( export DNBG_RETROSPECTIVE_DIR='~/retros'
         with_data_dir '~/dnbg' resolve_retrospective_dir )" = "~/retros" ]
-  [ "$( export CLAUDE_PLUGIN_OPTION_FINDINGS_DIR='~/findings'
+  [ "$( export DNBG_FINDINGS_DIR='~/findings'
         with_data_dir '~/dnbg' resolve_findings_dir )" = "~/findings" ]
 }
 
 @test "a rejected directory falls back under the configured data directory" {
-  [ "$( export CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR='retros'
+  [ "$( export DNBG_RETROSPECTIVE_DIR='retros'
         with_data_dir '~/dnbg' resolve_retrospective_dir )" = "~/dnbg/retrospectives" ]
 }
 

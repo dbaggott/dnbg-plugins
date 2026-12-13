@@ -266,7 +266,7 @@ EOF
   # The resolver, not the constant: what an unconfigured session gets is decided
   # by how the resolver reads an unset variable, and a constant nothing consults
   # would pin nothing.
-  ( unset CLAUDE_PLUGIN_OPTION_VERSION_STAMP; ! version_stamp_enabled ) || {
+  ( unset DNBG_VERSION_STAMP; ! version_stamp_enabled ) || {
     echo "an unconfigured session stamps"
     false
   }
@@ -285,7 +285,7 @@ EOF
     echo "the manifest offers retrospectives pre-enabled"
     false
   }
-  ( unset CLAUDE_PLUGIN_OPTION_RETROSPECTIVES; ! retrospectives_enabled ) || {
+  ( unset DNBG_RETROSPECTIVES; ! retrospectives_enabled ) || {
     echo "an unconfigured session writes retrospectives"
     false
   }
@@ -302,7 +302,7 @@ EOF
     echo "the manifest offers auto_run_spec_reviews pre-enabled"
     false
   }
-  ( unset CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS; ! auto_run_spec_reviews_enabled ) || {
+  ( unset DNBG_AUTO_RUN_SPEC_REVIEWS; ! auto_run_spec_reviews_enabled ) || {
     echo "an unconfigured session runs spec reviews without asking"
     false
   }
@@ -317,7 +317,7 @@ EOF
     echo "the manifest offers auto_start_pr_reviewer pre-enabled"
     false
   }
-  ( unset CLAUDE_PLUGIN_OPTION_AUTO_START_PR_REVIEWER; ! auto_start_pr_reviewer_enabled ) || {
+  ( unset DNBG_AUTO_START_PR_REVIEWER; ! auto_start_pr_reviewer_enabled ) || {
     echo "an unconfigured session starts PR reviewers without asking"
     false
   }

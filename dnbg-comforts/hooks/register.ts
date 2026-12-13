@@ -2,7 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { onModelSwitch, registerBand, showSaved, startBand } from './band'
 import { registerLater, startLater } from './later'
-import { standardModel } from './options'
+import { readOptions } from './options'
 import { checkSavedModel, startSavedModel } from './saved-model'
 import { registerTranscripts } from './transcripts'
 
@@ -17,22 +17,30 @@ async function announceSaved($: EngineInterface, standard: string): Promise<bool
   return saved !== null
 }
 
-export const register: Register = (on, options) => {
-  const standard = standardModel(options)
+export const register: Register = on => {
+  // The standard model, once session start has read the options; without them
+  // there is no band and nothing to announce.
+  let standard: string | null = null
 
   // One hook per event for the module: the engine takes no second.
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await startLater($)
     await startSavedModel($)
+    try {
+      standard = (await readOptions($)).standard_model
+    } catch (error) {
+      $.ui.log(`dnbg options could not be read, so the usage band is off: ${String(error)}`)
+    }
     // Headless runs draw no band.
-    if (e.isInteractive) await startBand($, options)
+    if (e.isInteractive && standard !== null) await startBand($, standard)
 
     return started
   })
 
   on('classic.PostModelSwitch', async ($, e, next) => {
     const result = await next(e)
+    if (standard === null) return result
     await onModelSwitch($, e.cache_ttl, standard)
     if (!(await announceSaved($, standard))) {
       await $.clock.sleep(SETTLE_MS)
@@ -47,12 +55,12 @@ export const register: Register = (on, options) => {
   // switch stays; this catches a save that lands later than that.
   on('classic.ConfigChange', async ($, e, next) => {
     const result = await next(e)
-    if (e.source === 'user_settings') await announceSaved($, standard)
+    if (e.source === 'user_settings' && standard !== null) await announceSaved($, standard)
 
     return result
   })
 
   registerLater(on)
-  registerBand(on, options)
-  registerTranscripts(on, options)
+  registerBand(on, () => standard)
+  registerTranscripts(on)
 }

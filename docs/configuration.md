@@ -1,12 +1,22 @@
 # Configuration
 
-Settings are stored in `~/.claude/settings.json`, under
-`pluginConfigs.<plugin>@dnbg.options`. Edit them there or with the command
-given for each plugin.
+Every dnbg plugin reads its settings from one file,
+`~/.config/dnbg/config.json` (under `$XDG_CONFIG_HOME` when that is set): a
+JSON object with a key per setting, such as `{"owners": "acme-corp"}`. Change a
+setting with `/dnbg-workflow:setup`, or edit the file.
 
-They apply to every repo. A repo's own `.claude/settings.json` is not read.
+An environment variable `DNBG_<KEY>`, the key upper-cased, wins over the file
+for that key, even when it is set empty. No file inside a repo is read.
 
-A change reaches a session that is already running after `/reload-plugins`.
+The hooks read the file each time they run, so a change applies at once. What
+a session is told at its start, such as a worktree path that is not the
+default, changes from the next session.
+
+Releases before this kept the settings in Claude Code's `~/.claude/settings.json`,
+under `pluginConfigs`. The first session after updating copies them into the
+file and says so. A setting `dnbg-workflow` had is taken from it alone: the
+`owners` that `dnbg-work-summary` had, and the `data_dir` that
+`dnbg-agent-summaries` and `dnbg-comforts` had, are not copied.
 
 ## Settings
 
@@ -15,14 +25,12 @@ and `. _ - /`.
 
 ### `dnbg-workflow`
 
-Edit with `/plugin configure dnbg-workflow`.
-
 | Setting | Default | Controls |
 | --- | --- | --- |
-| `owners` | empty | GitHub orgs and logins, comma-separated, whose repos the hooks enforce on. Empty: nothing is ever blocked. `/dnbg-workflow:setup` asks for it |
+| `owners` | empty | GitHub orgs and logins, comma-separated, whose repos the hooks enforce on, and which a `dnbg-work-summary` recap searches. Empty: nothing is ever blocked, and a recap asks each time. `/dnbg-workflow:setup` asks for it |
 | `worktree_path` | `.worktrees` | Directory worktrees are created in. Relative to the repo and inside it |
 | `claim_label` | `assigned:agent-session` | Label that marks an issue as claimed. Must start with `assigned:` |
-| `data_dir` | `~/.claude/dnbg` | Directory `findings_dir` and `retrospective_dir` sit under when not set on their own. Absolute or under `~/` |
+| `data_dir` | `~/.local/share/dnbg` (`$XDG_DATA_HOME/dnbg` when that is set) | Directory every dnbg plugin keeps its files under: findings, retrospectives, summary files and transcript copies, each unless set on its own. Absolute or under `~/`. An existing `~/.claude/dnbg`, the default before, is moved to the default and left as a link to it, unless `data_dir` is set |
 | `findings_dir` | `<data_dir>/findings` | Where agents write what their reports found about the code. Absolute or under `~/` |
 | `retrospectives` | off | On: each agent writes a file on where the process slowed it when its work ends. Off: it reports in chat only where a skill was wrong or had to be worked around |
 | `retrospective_dir` | `<data_dir>/retrospectives` | Where those files go. Absolute or under `~/` |
@@ -53,32 +61,21 @@ that.
 
 ### `dnbg-agent-summaries`
 
-Edit with `/plugin configure dnbg-agent-summaries`.
-
 | Setting | Default | Controls |
 | --- | --- | --- |
-| `data_dir` | `~/.claude/dnbg` | Directory `summary_dir` sits under when not set on its own. Absolute or under `~/` |
 | `summary_dir` | `<data_dir>/agent-summaries` | Where agents write summary files. Absolute or under `~/` |
 
-`data_dir` is set per plugin. To move every dnbg directory, set it to the same
-value here, in `dnbg-workflow` and in `dnbg-comforts`.
-
 ### `dnbg-comforts`
-
-Edit with `/plugin configure dnbg-comforts`.
 
 | Setting | Default | Controls |
 | --- | --- | --- |
 | `standard_model` | `opus` | The model you normally run, as an alias or part of a model id. The band flags any other, and you are told when the saved model changes to another |
-| `data_dir` | `~/.claude/dnbg` | Directory the transcript copies sit under, as `transcripts/`. Absolute or under `~/` |
+
+Transcript copies go under `<data_dir>/transcripts/`.
 
 ### `dnbg-work-summary`
 
-Edit with `/plugin configure dnbg-work-summary`.
-
-| Setting | Default | Controls |
-| --- | --- | --- |
-| `owners` | empty | GitHub orgs and logins, comma-separated, whose repos a recap searches. Empty: it asks each time. Separate from `dnbg-workflow`'s `owners` |
+A recap searches the repos of `dnbg-workflow`'s `owners`.
 
 ## Agent roles
 

@@ -86,26 +86,17 @@ that replaces a list is saved as below, with an empty value.
 **Any other answer**: the value is the accounts as one comma-separated line. A
 GitHub account name is letters, digits and hyphens: put nothing else in the
 value, and ask again about an answer that holds anything else.
-When `self=` on the `check=plugins` line names an id, save it without asking
-again, and on success go on:
+Save it without asking again, and on success go on:
 
 ```bash
-jq -n --arg owners '<value>' '{owners: $owners}' \
-  | claude plugin configure <id> --values-stdin
+"<skill-dir>/../../scripts/options.sh" --set owners '<value>'
 ```
 
 **When that command fails**, stop the walk. Show the user what it printed,
 then say:
 
-> Saving your accounts failed. Set them yourself with
-> `/plugin configure dnbg-workflow`: paste `<value>` into **owners**. Tell me
-> when it's done, or what happened if that fails too.
+> Saving your accounts failed. Set them yourself: in
+> `~/.config/dnbg/config.json`, set `"owners"` to `"<value>"`. Tell me when
+> it's done, or what happened if that fails too.
 
 Go on only once they answer.
-
-**At `self=none`** nothing is attempted, since this plugin was not loaded from
-a recorded install. Do not stop for it: go on, leave `owners` open, and have
-the **Accounts** line of `SKILL.md` step 3 read:
-
-> ❌ **Accounts:** not saved. Run `/plugin configure dnbg-workflow` and paste
-> `<value>` into **owners**.

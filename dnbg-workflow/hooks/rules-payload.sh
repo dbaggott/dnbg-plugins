@@ -86,32 +86,47 @@ surface friction as `Friction:` lines per the Off branch of `process-review`'s
 `references/retrospective.md`, "When a retrospective is written".
 EOF
 
+# --- the owners ----------------------------------------------------------------
+#
+# The skills that need the list, `work-summary` and `reviewer-setup`, read it
+# here. Silent while it names nobody, which those skills read as unset.
+OWNERS=$(resolve_owners)
+[ -n "${OWNERS//,/}" ] && [ -f "$RULES" ] && cat <<EOF
+
+## dnbg options
+
+\`owners\` is \`$OWNERS\`.
+EOF
+
 # --- configuration overrides -------------------------------------------------
 #
-# The skills state the mechanical defaults literally — `.worktrees/`,
-# `assigned:agent-session` — so an unconfigured session pays nothing for these
-# knobs and reads the skills as written.
-# When a knob *is* set, this note is the only thing that says so, and it says it
-# where both audiences see it: the skills cannot carry the configured value
-# themselves, because `${user_config.*}` substitutes nothing whatsoever when an
-# option is unset (see lib.sh) and would leave an unconfigured reader staring at
-# a literal placeholder where a path should be.
+# The skills state the defaults literally — `.worktrees/`,
+# `assigned:agent-session`, `~/.local/share/dnbg` — so an unconfigured session
+# pays nothing for these options and reads the skills as written. When one is
+# set, this note is the only thing that says so, where both audiences see it.
 #
-# Emitted only when something is actually configured, so the default install pays
-# no tokens for a note with nothing to report — the same bar the dependency
-# preflight in inject-rules.sh is held to.
+# Emitted only when something differs from what the skills spell out, so the
+# default install pays no tokens for a note with nothing to report — the same
+# bar the dependency preflight in inject-rules.sh is held to. That is the
+# skills' literal, not the loader's default: `$XDG_DATA_HOME` moves the default
+# data directory away from the path the skills name.
 
-CONFIGURED_WORKTREE_PATH="${CLAUDE_PLUGIN_OPTION_WORKTREE_PATH:-}"
-CONFIGURED_CLAIM_LABEL="${CLAUDE_PLUGIN_OPTION_CLAIM_LABEL:-}"
-CONFIGURED_DATA_DIR="${CLAUDE_PLUGIN_OPTION_DATA_DIR:-}"
-CONFIGURED_RETROSPECTIVE_DIR="${CLAUDE_PLUGIN_OPTION_RETROSPECTIVE_DIR:-}"
-CONFIGURED_FINDINGS_DIR="${CLAUDE_PLUGIN_OPTION_FINDINGS_DIR:-}"
+# shellcheck disable=SC2088  # a literal `~`, as the skills spell it
+SPELLED_DATA_DIR='~/.local/share/dnbg'
+
+CONFIGURED_WORKTREE_PATH=$(configured_option worktree_path)
+CONFIGURED_CLAIM_LABEL=$(configured_option claim_label)
+CONFIGURED_DATA_DIR=$(configured_option data_dir)
+CONFIGURED_RETROSPECTIVE_DIR=$(configured_option retrospective_dir)
+CONFIGURED_FINDINGS_DIR=$(configured_option findings_dir)
+CONFIGURED_SUMMARY_DIR=$(configured_option summary_dir)
 
 WORKTREE_PATH_BAD=""
 CLAIM_LABEL_BAD=""
 DATA_DIR_BAD=""
 RETROSPECTIVE_DIR_BAD=""
 FINDINGS_DIR_BAD=""
+SUMMARY_DIR_BAD=""
 [ -n "$CONFIGURED_WORKTREE_PATH" ] &&
   WORKTREE_PATH_BAD=$(worktree_path_rejection "$CONFIGURED_WORKTREE_PATH")
 [ -n "$CONFIGURED_CLAIM_LABEL" ] &&
@@ -122,18 +137,21 @@ FINDINGS_DIR_BAD=""
   RETROSPECTIVE_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_RETROSPECTIVE_DIR")
 [ -n "$CONFIGURED_FINDINGS_DIR" ] &&
   FINDINGS_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_FINDINGS_DIR")
+[ -n "$CONFIGURED_SUMMARY_DIR" ] &&
+  SUMMARY_DIR_BAD=$(outside_repo_dir_rejection "$CONFIGURED_SUMMARY_DIR")
 
 WORKTREE_PATH=$(resolve_worktree_path)
 CLAIM_LABEL=$(resolve_claim_label)
 DATA_DIR=$(resolve_data_dir)
 RETROSPECTIVE_DIR=$(resolve_retrospective_dir)
 FINDINGS_DIR=$(resolve_findings_dir)
+SUMMARY_DIR=$(resolve_summary_dir)
 
 # Rejections first. A reader who sees only the override note below would take the
 # default it names as their configuration working, when in fact their value was
 # thrown away — so the reason has to arrive before, not after.
 if [ -n "$WORKTREE_PATH_BAD" ] || [ -n "$CLAIM_LABEL_BAD" ] || [ -n "$DATA_DIR_BAD" ] ||
-   [ -n "$RETROSPECTIVE_DIR_BAD" ] || [ -n "$FINDINGS_DIR_BAD" ]; then
+   [ -n "$RETROSPECTIVE_DIR_BAD" ] || [ -n "$FINDINGS_DIR_BAD" ] || [ -n "$SUMMARY_DIR_BAD" ]; then
   printf '\n## dnbg-workflow: INVALID configuration (ignored)\n\n'
 fi
 
@@ -141,8 +159,8 @@ fi
 The configured worktree path \`$CONFIGURED_WORKTREE_PATH\` cannot be used:
 $WORKTREE_PATH_BAD. Worktrees have to stay inside the repo, where \`.gitignore\`
 covers them and \`git-workflow\`'s cleanup steps resolve. **Using
-\`$DEFAULT_WORKTREE_PATH\` instead** — set a repo-relative path from \`/plugin\`
-to change it.
+\`$DEFAULT_WORKTREE_PATH\` instead** — set a repo-relative \`worktree_path\` to
+change it.
 EOF
 
 [ -n "$CLAIM_LABEL_BAD" ] && cat <<EOF
@@ -169,6 +187,11 @@ The configured findings directory \`$CONFIGURED_FINDINGS_DIR\` cannot be used:
 $FINDINGS_DIR_BAD. **Using \`$FINDINGS_DIR\` instead.**
 EOF
 
+[ -n "$SUMMARY_DIR_BAD" ] && cat <<EOF
+The configured summary directory \`$CONFIGURED_SUMMARY_DIR\` cannot be used:
+$SUMMARY_DIR_BAD. **Using \`$SUMMARY_DIR\` instead.**
+EOF
+
 # Compared against the defaults rather than against "was anything set", so an
 # operator who configures a knob to the value it already had gets no note. There
 # is nothing to override in that case, and a note claiming otherwise would be
@@ -177,8 +200,9 @@ EOF
 # override. Off is stated above, outside every configuration note.
 
 if [ "$WORKTREE_PATH" != "$DEFAULT_WORKTREE_PATH" ] || [ "$CLAIM_LABEL" != "$DEFAULT_CLAIM_LABEL" ] ||
-   [ "$RETROSPECTIVE_DIR" != "$DEFAULT_RETROSPECTIVE_DIR" ] || [ "$FINDINGS_DIR" != "$DEFAULT_FINDINGS_DIR" ] ||
-   [ -n "$RETROSPECTIVES_ON" ]; then
+   [ "$RETROSPECTIVE_DIR" != "$SPELLED_DATA_DIR/retrospectives" ] ||
+   [ "$FINDINGS_DIR" != "$SPELLED_DATA_DIR/findings" ] ||
+   [ "$SUMMARY_DIR" != "$SPELLED_DATA_DIR/agent-summaries" ] || [ -n "$RETROSPECTIVES_ON" ]; then
   printf '\n## dnbg-workflow: configuration overrides\n\n'
   printf 'These win over the skills. Where a skill spells out a default below and this note names something else, use what this note says.\n\n'
 fi
@@ -198,16 +222,21 @@ EOF
   made under any other name in that namespace.
 EOF
 
-[ "$RETROSPECTIVE_DIR" != "$DEFAULT_RETROSPECTIVE_DIR" ] && cat <<EOF
+[ "$RETROSPECTIVE_DIR" != "$SPELLED_DATA_DIR/retrospectives" ] && cat <<EOF
 - **Retrospectives live under \`$RETROSPECTIVE_DIR/\`**, not the
-  \`$DEFAULT_RETROSPECTIVE_DIR/\` that \`process-review\` spells out. Write
+  \`$SPELLED_DATA_DIR/retrospectives/\` that \`process-review\` spells out. Write
   and read them in \`$RETROSPECTIVE_DIR/<owner>/<repo>/\`.
 EOF
 
-[ "$FINDINGS_DIR" != "$DEFAULT_FINDINGS_DIR" ] && cat <<EOF
+[ "$FINDINGS_DIR" != "$SPELLED_DATA_DIR/findings" ] && cat <<EOF
 - **Findings entries live under \`$FINDINGS_DIR/\`**, not the
-  \`$DEFAULT_FINDINGS_DIR/\` that \`findings-review\` spells out. Write and read
+  \`$SPELLED_DATA_DIR/findings/\` that \`findings-review\` spells out. Write and read
   them in \`$FINDINGS_DIR/<owner>/<repo>/\`.
+EOF
+
+[ "$SUMMARY_DIR" != "$SPELLED_DATA_DIR/agent-summaries" ] && cat <<EOF
+- **Summary files live in \`$SUMMARY_DIR/\`**, not the
+  \`$SPELLED_DATA_DIR/agent-summaries/\` that \`summary-review\` spells out.
 EOF
 
 [ -n "$RETROSPECTIVES_ON" ] && cat <<EOF

@@ -1,33 +1,78 @@
 #!/usr/bin/env bash
-# SessionStart hook: while the setup check reads `setup=incomplete`, tell the
-# user to update Claude Code when the client is below the floor, and otherwise
-# point them at the `setup` skill. A fresh install is otherwise told nothing.
+# SessionStart hook, at startup: tell the user what changed about their dnbg
+# install, and what it still needs.
+#
+#   - The options file: written from Claude Code's plugin settings when it is
+#     missing (`options.sh --import`), with a line naming it.
+#   - The data directory: `~/.claude/dnbg`, the default before
+#     `~/.local/share/dnbg`, moved to the default in force, with a link left at
+#     the old path for a session still running an older release.
+#   - While the setup check reads `setup=incomplete`: update Claude Code when the
+#     client is below the floor, and otherwise run the `setup` skill. The
+#     `setup_notice` option turns this one off, since incomplete can be where
+#     the user means to stay.
 #
 # It prints a `systemMessage`, which Claude Code shows to the user and keeps
 # out of the model's context, where this hook's plain stdout would go the other
 # way (both observed on v2.1.311). So it costs a session no tokens, and a
 # session with no user is told nothing.
-#
-# Incomplete can be where the user means to stay, with no accounts or no
-# reviewer App, so the `setup_notice` option turns the notice off. An option
-# nobody set exports nothing here, which is on.
 set -u
+# shellcheck source=../scripts/options.sh
+. "$(dirname "$0")/../scripts/options.sh"
 
-case "${CLAUDE_PLUGIN_OPTION_SETUP_NOTICE:-}" in [Ff][Aa][Ll][Ss][Ee]) exit 0 ;; esac
+LINES=()
 
-RESULT=$("$(dirname "$0")/../scripts/setup-check.sh" \
-  --owners="${CLAUDE_PLUGIN_OPTION_OWNERS:-}" 2>/dev/null) || RESULT=""
-case "$RESULT" in *$'\n'"result=OK setup=incomplete "*) ;; *) exit 0 ;; esac
-
-# The rest of setup is told once the client is new enough to run it. On a
-# Homebrew or other package-manager install, `claude update` names the command
-# that updates it.
-BELOW=$'(^|\n)check=claude-code state=below version=([0-9.]+) floor=([0-9.]+)'
-if [[ "$RESULT" =~ $BELOW ]]; then
-  MSG="NOTICE: dnbg needs Claude Code ${BASH_REMATCH[3]} or newer, and this is ${BASH_REMATCH[2]}. Run \`claude update\` in a terminal."
-else
-  MSG='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
+IMPORTED=$("$(dirname "$0")/../scripts/options.sh" --import 2>/dev/null) || IMPORTED=""
+if [ -n "$IMPORTED" ]; then
+  LINES+=("NOTICE: dnbg's settings now live in ${IMPORTED#imported=}, copied from your Claude Code plugin settings. Change them there or with /dnbg-workflow:setup.")
+  load_options_file
 fi
+
+# Only the default moves: a `data_dir` the user set, even one the loader
+# rejects, names a place they chose. An existing link at the old path is a
+# move already made.
+migrate_data_dir() {
+  local old="$HOME/.claude/dnbg" new
+  [ -z "$(configured_option data_dir)" ] || return 0
+  [ -d "$old" ] && [ ! -L "$old" ] || return 0
+  new=$(default_data_dir)
+  # The default's literal `~`, which is for an agent to expand.
+  # shellcheck disable=SC2088
+  case "$new" in '~/'*) new="$HOME/${new#\~/}" ;; esac
+  if [ -e "$new" ] || [ -L "$new" ]; then
+    LINES+=("WARNING: dnbg found its files in both $old and $new, so it moved neither. It uses $new: move what you want to keep out of $old, then delete $old.")
+  elif mkdir -p "$(dirname "$new")" && mv "$old" "$new" && ln -s "$new" "$old"; then
+    LINES+=("NOTICE: dnbg moved its files from $old to $new, and left $old as a link to it.")
+  else
+    LINES+=("WARNING: dnbg could not move its files from $old to $new. Move them yourself, then leave $old as a link to $new.")
+  fi
+}
+migrate_data_dir
+
+if setup_notice_enabled; then
+  RESULT=$("$(dirname "$0")/../scripts/setup-check.sh" 2>/dev/null) || RESULT=""
+  case "$RESULT" in
+    *$'\n'"result=OK setup=incomplete "*)
+      # The rest of setup is told once the client is new enough to run it. On a
+      # Homebrew or other package-manager install, `claude update` names the
+      # command that updates it.
+      BELOW=$'(^|\n)check=claude-code state=below version=([0-9.]+) floor=([0-9.]+)'
+      if [[ "$RESULT" =~ $BELOW ]]; then
+        LINES+=("NOTICE: dnbg needs Claude Code ${BASH_REMATCH[3]} or newer, and this is ${BASH_REMATCH[2]}. Run \`claude update\` in a terminal.")
+      else
+        LINES+=('NOTICE: Run /dnbg-workflow:setup to finish configuration.')
+      fi
+      ;;
+  esac
+fi
+
+[ "${#LINES[@]}" -gt 0 ] || exit 0
+
+MSG=""
+for line in "${LINES[@]}"; do
+  line=${line//\\/\\\\}; line=${line//\"/\\\"}
+  MSG="${MSG:+$MSG\\n}$line"
+done
 
 # Claude Code prints the message in grey, which is easy to read past, and passes
 # ANSI colour through to the terminal (observed on v2.1.311). Only the terminal

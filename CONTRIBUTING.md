@@ -41,16 +41,15 @@ work, CalVer, fragments-drive-releases are the product rather than incidental
 choices, and someone installed this *for* them. But adding a knob that leaves the
 current behavior as the default is a different proposal, and a welcome one.
 `worktree_path` and `claim_label` are exactly that: opinions that turned out to
-be someone else's to make, so they became `userConfig` keys with the original
-value as the default.
+be someone else's to make, so they became options with the original value as
+the default.
 
-Two things such a change has to carry. The default has to live somewhere that
-*runs* — an unset option substitutes nothing and exports no environment variable,
-so the manifest's `default` field is not a fallback; `dnbg-workflow/hooks/lib.sh`
-is where the existing ones resolve, and `tests/coupling.bats` pins them against
-the manifest. And the skill text has to name the configured value as the default
-rather than a constant, the way `.worktrees/` and `assigned:agent-session`
-already do, so a session reading it knows the literal may not be what applies.
+Two things such a change has to carry. The option, its rule and its default go
+in `dnbg-workflow/scripts/options.sh`, the one place every option resolves, and
+its copy in `dnbg-comforts/scripts/`. And the skill text has to name the
+configured value as the default rather than a constant, the way `.worktrees/`
+and `assigned:agent-session` already do, so a session reading it knows the
+literal may not be what applies.
 
 Either way, an issue first is cheaper than a PR. A short issue costs you minutes;
 a declined PR costs you the whole change.

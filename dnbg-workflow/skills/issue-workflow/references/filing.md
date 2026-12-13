@@ -55,7 +55,7 @@ the issue's.
 1. **"Spec-review it now (Recommended)"**: "A reviewer subagent reviews the
    issue from GitHub, and this session answers its rounds as the author. To
    always run spec reviews without this question, turn on
-   `auto_run_spec_reviews` with `/plugin configure dnbg-workflow`."
+   `auto_run_spec_reviews` with `/dnbg-workflow:setup`."
 2. **"Not now"**: "Nothing more happens here. Paste `review <URL> as a spec`
    into a new session when you want the review."
 

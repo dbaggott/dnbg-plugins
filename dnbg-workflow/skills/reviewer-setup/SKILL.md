@@ -74,12 +74,10 @@ this skill loads). It connects the roles whose App exists and creates the rest.
 ### Find the bots that already exist
 
 Unless the skill that sent you here says which roles to connect, ask the
-bootstrap, exactly as written, single quotes included, adding `--roles` when
-the operator named some. A `user_config` placeholder still standing in it is an
-option nobody has set, which the script reads as unset:
+bootstrap, exactly as written, adding `--roles` when the operator named some:
 
 ```bash
-python3 "<skill-dir>/bootstrap.py" --detect --owners='${user_config.owners}'
+python3 "<skill-dir>/bootstrap.py" --detect --owners="$("<skill-dir>/../../scripts/options.sh" owners)"
 ```
 
 It prints a JSON entry per role and changes nothing. `"state": "yours"` is a

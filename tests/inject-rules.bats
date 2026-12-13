@@ -26,7 +26,7 @@ run_hook_retrospectives() {  # [option-value]
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" "$HOOK"
   else
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      CLAUDE_PLUGIN_OPTION_RETROSPECTIVES="$1" "$HOOK"
+      DNBG_RETROSPECTIVES="$1" "$HOOK"
   fi
 }
 
@@ -473,7 +473,7 @@ run_hook_auto_spec() {  # [option-value]
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" "$HOOK"
   else
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS="$1" "$HOOK"
+      DNBG_AUTO_RUN_SPEC_REVIEWS="$1" "$HOOK"
   fi
 }
 
@@ -500,7 +500,7 @@ run_hook_auto_spec() {  # [option-value]
 @test "stays silent with the option on when the rules file is missing" {
   stub_path jq git gh
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$TMP/nonexistent" \
-    CLAUDE_PLUGIN_OPTION_AUTO_RUN_SPEC_REVIEWS=true "$HOOK"
+    DNBG_AUTO_RUN_SPEC_REVIEWS=true "$HOOK"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
@@ -510,7 +510,7 @@ run_hook_auto_spec() {  # [option-value]
   local v
   for v in true false '' yes; do
     run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
-      CLAUDE_PLUGIN_OPTION_AUTO_START_PR_REVIEWER="$v" "$HOOK"
+      DNBG_AUTO_START_PR_REVIEWER="$v" "$HOOK"
     [ "$status" -eq 0 ]
     if [ "$v" = true ]; then
       [[ "$output" == "$DEFAULT_PAYLOAD"*'`auto_start_pr_reviewer` is on'* ]]
@@ -524,8 +524,8 @@ run_hook_auto_spec() {  # [option-value]
 # announced here only; inject-rules-subagent.bats pins the other side.
 run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
   local env=(PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT")
-  [ "$1" = - ] || env+=(CLAUDE_PLUGIN_OPTION_MAIN_SESSION_HANDOFF_SIZE="$1")
-  [ "$2" = - ] || env+=(CLAUDE_PLUGIN_OPTION_DISPATCHED_HANDOFF_SIZE="$2")
+  [ "$1" = - ] || env+=(DNBG_MAIN_SESSION_HANDOFF_SIZE="$1")
+  [ "$2" = - ] || env+=(DNBG_DISPATCHED_HANDOFF_SIZE="$2")
   run env -i "${env[@]}" "$HOOK"
 }
 
@@ -569,7 +569,7 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
 @test "stays silent about handoff sizes when the rules file is missing" {
   stub_path jq git gh
   run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$TMP/nonexistent" \
-    CLAUDE_PLUGIN_OPTION_MAIN_SESSION_HANDOFF_SIZE=100000 "$HOOK"
+    DNBG_MAIN_SESSION_HANDOFF_SIZE=100000 "$HOOK"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }

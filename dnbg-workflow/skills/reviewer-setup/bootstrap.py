@@ -176,9 +176,7 @@ def owner_type_of(app: dict) -> str:
 def own_accounts(args: argparse.Namespace, login: str) -> set[str]:
     """The accounts whose Apps count as the operator's: the `gh` login, the
     `--owners` list and `--org`, lower-cased."""
-    # A `user_config` placeholder still standing is an option nobody has set.
-    listed = "" if "${" in (args.owners or "") else (args.owners or "")
-    names = [login, args.org or ""] + listed.split(",")
+    names = [login, args.org or ""] + (args.owners or "").split(",")
     return {n.strip().lower() for n in names if n.strip()}
 
 

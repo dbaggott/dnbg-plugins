@@ -183,7 +183,7 @@ PY
   github '{"apps":{"agent-reviewer-tester":{"id":7,"owner":"Acme","type":"Organization"}}}'
   bootstrap --detect --roles reviewer --owners=other,acme
   [ "$(jq -c '.[0] | [.state, .owner_type]' <<<"$output")" = '["yours","org"]' ]
-  bootstrap --detect --roles reviewer --owners='${user_config.owners}'
+  bootstrap --detect --roles reviewer --owners=''
   [ "$(jq -r '.[0].state' <<<"$output")" = free ]
 }
 

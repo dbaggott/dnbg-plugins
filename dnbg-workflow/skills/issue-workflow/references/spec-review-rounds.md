@@ -22,7 +22,7 @@ Read whether a reviewer is set up first, per "Is a reviewer set up?" below. On
    issue from GitHub, and this session answers its rounds as they come back.
    You can't talk to the reviewer directly. To always spawn the reviewer
    without this question, turn on `auto_run_spec_reviews` with
-   `/plugin configure dnbg-workflow`."
+   `/dnbg-workflow:setup`."
 2. **"You start the reviewer"**: "You start it in a new session with one
    prompt, and can talk to it there. This session watches for its rounds and
    answers them."

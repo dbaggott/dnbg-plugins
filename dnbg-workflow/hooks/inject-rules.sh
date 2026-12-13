@@ -107,8 +107,10 @@ blocked, and `gh issue create` is **not** being gated. The PR and merge watchers
 cannot run either. **Subagents spawned this session do not receive the rules
 above** — `inject-rules-subagent.sh` builds its payload with `jq` too — so state
 the worktree and full-URL rules in the prompt of any subagent you delegate to.
-Treat the worktree and issue flows as advisory this session and follow them from
-the skills directly. Install `jq` to restore all of it.
+The dnbg options file cannot be read either, so every option is at its default
+unless a `DNBG_<KEY>` variable sets it. Treat the worktree and issue flows as
+advisory this session and follow them from the skills directly. Install `jq` to
+restore all of it.
 EOF
       ;;
     git)
