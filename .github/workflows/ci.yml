@@ -350,6 +350,11 @@ jobs:
           go vet ./...
           go test ./...
 
+      - name: Test the dnbg-inbox Herdr mod's item handling
+        if: ${{ !cancelled() }}
+        working-directory: dnbg-inbox/surfaces/herdr-mod
+        run: node --test test/inbox.test.js
+
       - name: Test the hooks modules
         if: ${{ !cancelled() }}
         # A plugin that runs as a hooks module carries `*.test.ts(x)` files that

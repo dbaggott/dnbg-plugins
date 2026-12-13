@@ -51,11 +51,31 @@ Dismiss and snooze are labels on the agent's terminal, keyed to its turn, so
 the agent's next turn brings its cards back. Navigate actions, such as `jump`,
 are the surface's to run.
 
+## The Herdr mod
+
+`surfaces/herdr-mod/` draws the queue in Herdr: one group per agent, with
+Jump and Snooze agent on its header, and the agent's cards beneath it, each
+with its buttons. It runs `dnbg-inbox ls --json` on every machine that has an
+agent, again whenever an agent's status, turn or labels change and once a
+minute besides, and puts the item count on the Dock icon.
+
+Install the core on every machine with agents, then, on the machine running
+Herdr, link the mod into Herdr's mods folder:
+
+```bash
+ln -s "$PWD/dnbg-inbox/surfaces/herdr-mod" ~/.config/herdr-app/mods/dnbg-inbox
+```
+
+from a checkout of this repo. Herdr docks it on the right the first time it
+sees the folder, and reloads it when its files change.
+
 ## Develop
 
 ```bash
-cd dnbg-inbox/core && go vet ./... && go test ./...
+(cd dnbg-inbox/core && go vet ./... && go test ./...)
+(cd dnbg-inbox/surfaces/herdr-mod && node --test test/inbox.test.js && herdr-app check .)
 ```
 
-The tests run against a fake `hc` and validate the examples and `ls` output
-against the schemas.
+The core's tests run against a fake `hc` and validate the examples and `ls`
+output against the schemas. The mod's tests run its item handling, which
+imports nothing from Herdr, against the same examples.
