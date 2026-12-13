@@ -5,6 +5,9 @@
 # Each harness's entries live in `harness/<name>.sh` beside this file, so a port
 # adds its own file and edits nothing here. An entry file defines:
 #
+#   harness_install_patterns              shell patterns, one per line, that
+#                                         match the directory of a plugin copy
+#                                         this harness installed
 #   harness_session_id                    this session's id, or nothing
 #   harness_root_session_id               the session id at the root of the
 #                                         dispatch tree this session is in, or
@@ -49,19 +52,29 @@ DNBG_DENY=10
 
 LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-# The harness this process runs under, from the variables each one sets in the
-# commands its agent runs. A harness started from inside Claude Code's shell
-# inherits CLAUDE_CODE_SESSION_ID, so the other harnesses' own variables are
-# checked first; `CLAUDE_PLUGIN_ROOT` decides nothing, since Codex hooks get it
-# too. A hook adapter, which knows its harness, sets DNBG_HARNESS. With nothing
-# set it is Claude.
+# The harness this process runs under: the one whose install holds this copy
+# of the plugin. It is a fact of the install, not of the environment, which a
+# harness started from inside another one inherits; a harness's variables are
+# read only once it is known, for its identities. This is the only detection,
+# for every script, hook and adapter. DNBG_HARNESS names it for a copy no
+# harness installed, such as a repo checkout under test; with neither, it is
+# Claude, whose `--plugin-dir` runs a checkout in place.
+_harness_patterns_of() {  # <entry-file>
+  # shellcheck source=./harness/claude.sh
+  . "$1" >/dev/null 2>&1 && harness_install_patterns 2>/dev/null
+}
+
 harness_name() {
-  if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"
-  elif [ -n "${CODEX_THREAD_ID:-}${CODEX_SESSION_ID:-}" ]; then echo codex
-  elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then echo agy
-  elif [ -n "${OPENCODE_SESSION_ID:-}" ]; then echo opencode
-  else echo claude
-  fi
+  local f pattern
+  if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"; return; fi
+  for f in "$LIB_HARNESS_DIR"/harness/*.sh; do
+    [ -f "$f" ] || continue
+    while IFS= read -r pattern; do
+      # shellcheck disable=SC2254  # the pattern is a glob by contract
+      case "$LIB_HARNESS_DIR/" in $pattern) basename "$f" .sh; return ;; esac
+    done < <( _harness_patterns_of "$f" )
+  done
+  echo claude
 }
 
 HARNESS=$(harness_name)

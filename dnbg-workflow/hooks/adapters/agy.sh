@@ -17,7 +17,6 @@
 # user's permission prompt.
 
 HOOKS=$(cd "$(dirname "$0")/.." && pwd)
-export DNBG_HARNESS=agy
 # The hook scripts read the plugin root from Claude's variable.
 export CLAUDE_PLUGIN_ROOT="${PLUGIN_ROOT:-$(cd "$HOOKS/.." && pwd)}"
 # shellcheck source=../../scripts/lib-harness.sh

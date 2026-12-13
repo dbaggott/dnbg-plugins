@@ -11,6 +11,10 @@
 # shellcheck source=../lib-usage.sh
 . "$LIB_HARNESS_DIR/lib-usage.sh"
 
+harness_install_patterns() {
+  printf '%s\n' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/*"
+}
+
 harness_session_id() { printf '%s\n' "${CLAUDE_CODE_SESSION_ID:-}"; }
 
 # A dispatched agent sees its dispatcher's session id, so the root is the
