@@ -116,6 +116,7 @@ claude plugin validate . --strict
 claude plugin test dnbg-comforts            # the hooks module's own tests
 bun test opencode/                          # the opencode wrapper's tests
 actionlint                                  # brew install actionlint
+scripts/dev/codex-check.sh                  # the plugins load in Codex; needs `codex`
 docs/media/check-render.sh                  # README demos; a hook reword stales one
 .github/test-release-scripts.sh             # the release scripts
 .github/changelog-check.sh origin/main "$(gh api user --jq .login)"   # the changelog rules

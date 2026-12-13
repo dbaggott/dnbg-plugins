@@ -73,7 +73,7 @@ it before or between:
 > - ❌ **Codex sandbox:** this session runs in Codex's sandbox, where dnbg
 >   cannot work. Start Codex with `--sandbox danger-full-access`, then run the
 >   setup again.
-> - ❌ **Codex hook trust:** Codex skips `<n>` of dnbg's hooks. Run the setup
+> - ❌ **Codex hooks:** Codex skips `<n>` of dnbg's hooks. Run the setup
 >   again, then start a new session.
 > - ✅ **Accounts:** `<account>` and `<account>`. Change with
 >   `/dnbg-workflow:setup owners`. *(or: ❌ none, so the workflow applies to no
@@ -119,9 +119,9 @@ lines there are, and what each says:
 - **Tools**, **gh login** and **Claude Code** each appear only while its check,
   `tools`, `gh-auth` or `client`, is in `open`; on another harness the client
   line names that harness.
-- **Codex sandbox** and **Codex hook trust** each appear only while its check,
-  `codex-sandbox` or `codex-trust`, is in `open`, `<n>` being the trust line's
-  `untrusted=`.
+- **Codex sandbox** and **Codex hooks** each appear only while its check,
+  `codex-sandbox` or `codex-trust`, is in `open`, `<n>` being the sum of the
+  trust line's `untrusted=` and `disabled=`.
 - **Accounts** is the list set during this run, else `value=` on the
   `check=owners` line. Where `references/owners.md` left a value unsaved, the
   line is the ❌ it gives.

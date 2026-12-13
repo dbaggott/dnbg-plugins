@@ -16,9 +16,10 @@
 # is the patch, which names each file it touches on a `*** Add File:`,
 # `*** Update File:`, `*** Delete File:` or `*** Move to:` line, relative to the
 # session's directory; the check runs once per file, and the first deny blocks
-# the patch. And a shell call's command is filed under its `tool_use_id`, which
-# the call's commands see as CODEX_TOOL_CALL_ID, for the liveness check to read
-# back (lib-harness.sh, harness/codex.sh's `harness_call_shell`).
+# the patch. And the shell hook that records a call, `record-call`, records it
+# under its `tool_use_id` in place of its command: the call's commands see that
+# id as CODEX_TOOL_CALL_ID, and cannot read their command back (harness/codex.sh,
+# `harness_call_shell`).
 
 set -e
 HOOKS=$(cd "$(dirname "$0")/.." && pwd)
@@ -44,7 +45,7 @@ if [ "$HARNESS" != codex ]; then
     check:*)
       echo "dnbg-workflow at $COPY is not where Codex installs plugins, so it reads as $HARNESS's copy and its $NAME check cannot run; this call is blocked rather than let through unchecked. $FIX" >&2
       exit 2 ;;
-    run:inject-rules.sh)
+    run:inject-rules.sh|run:inject-rules-subagent.sh)
       printf '%s\n' "## dnbg-workflow: enforcement is INACTIVE (this copy is not Codex's install)" "" \
         "dnbg-workflow at \`$COPY\` is not where Codex installs plugins, so its hooks read as $HARNESS's: the always-on rules and this harness's capability block were not loaded, and every shell command and file edit is blocked, each with this reason. $FIX" ;;
   esac
@@ -106,13 +107,10 @@ run_check() {
 
 case "$DNBG_HOOK_CAPABILITY" in
   shell)
-    DNBG_HOOK_COMMAND=${FIELDS[2]}
-    # The one hook that records a shell call also files its command under the
-    # call's id; a missing or malformed id leaves the call nothing to claim.
-    if [ "$NAME" = record-call ] && [ "$DNBG_HOOK_EVENT" = pre-tool ] \
-       && [[ ${FIELDS[5]} =~ ^[A-Za-z0-9_.-]+$ ]] && DIR=$(harness_state_dir "$DNBG_HOOK_SESSION"); then
-      mkdir -p "$DIR/codex-calls" 2>/dev/null \
-        && printf '%s' "$DNBG_HOOK_COMMAND" > "$DIR/codex-calls/${FIELDS[5]}" 2>/dev/null || true
+    if [ "$NAME" = record-call ]; then
+      DNBG_HOOK_COMMAND=${FIELDS[5]}
+    else
+      DNBG_HOOK_COMMAND=${FIELDS[2]}
     fi
     run_check
     ;;

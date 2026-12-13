@@ -118,15 +118,16 @@ adapter() {  # <adapter> <args…> < input
   [ "$status" -eq 0 ]
 }
 
-@test "the shell hook records one run and files the command under the call's id" {
-  local cmd=$'echo "it\'s" \\\nls'
-  bash_input "$cmd" exec-abc > "$TMP/in"
+@test "the shell hook records one run, under the call's id rather than its command" {
+  bash_input 'GH_TOKEN=secret gh api /user' exec-abc > "$TMP/in"
   adapter "$HOOKS/adapters/codex.sh" check record-call < "$TMP/in"
   [ "$status" -eq 0 ]
   local dir="$TMP/state/dnbg-plugins/codex/$(jq -r .env.CODEX_SESSION_ID "$FIXTURES/harness/codex-call.json")"
   [ -e "$dir/hooks/record-call" ]
-  [ "$(find "$dir/calls" -name 'run.*' | wc -l | tr -d ' ')" -eq 1 ]
-  [ "$(cat "$dir/codex-calls/exec-abc")" = "$cmd" ]
+  local key
+  key=$(bash -c '. "$1"; harness_command_key exec-abc' _ "$LIB")
+  [ "$(find "$dir/calls/$key" -name 'run.*' | wc -l | tr -d ' ')" -eq 1 ]
+  ! grep -rq secret "$TMP/state"
 }
 
 @test "a dispatched agent's hook is marked dispatched and records under the root's session" {
@@ -147,6 +148,8 @@ adapter() {  # <adapter> <args…> < input
   [[ "$(cat "$TMP/err")" == "dnbg-workflow at $(cd "$WORKFLOW" && pwd -P) is not where Codex installs plugins"*"DNBG_HARNESS=codex." ]]
   adapter "$HOOKS/adapters/codex.sh" run inject-rules.sh < /dev/null
   [ "$status" -eq 0 ]
+  [[ "$output" == "## dnbg-workflow: enforcement is INACTIVE (this copy is not Codex's install)"* ]]
+  adapter "$HOOKS/adapters/codex.sh" run inject-rules-subagent.sh < /dev/null
   [[ "$output" == "## dnbg-workflow: enforcement is INACTIVE (this copy is not Codex's install)"* ]]
 }
 
@@ -289,15 +292,13 @@ check_in() {  # <tool-call-id> [extra env…]
     CODEX_TOOL_CALL_ID="$id" "$@" bash -c ". '$LIB'; harness_hooks_live"
 }
 
-@test "Codex's real call reads back its command exactly, by the id the hook was given" {
-  local hook env
-  hook=$(jq -c .hook "$FIXTURES/harness/codex-call.json")
-  printf '%s' "$hook" | "$HOOKS/adapters/codex.sh" check record-call
+@test "Codex's real call is claimed by the id its hook was given" {
+  jq -c .hook "$FIXTURES/harness/codex-call.json" | "$HOOKS/adapters/codex.sh" check record-call
   run env CODEX_SESSION_ID="$(jq -r .env.CODEX_SESSION_ID "$FIXTURES/harness/codex-call.json")" \
     CODEX_TOOL_CALL_ID="$(jq -r .env.CODEX_TOOL_CALL_ID "$FIXTURES/harness/codex-call.json")" \
-    bash -c ". '$LIB'; harness_call_shell; printf '%s|%s|%s' \"\$CALL_PID\" \"\$CALL_START\" \"\${CALL_COMMANDS[0]}\""
+    bash -c ". '$LIB'; harness_call_shell; printf '%s|%s|%s' \"\$CALL_PID\" \"\$CALL_START\" \"\${CALL_COMMANDS[0]}\"; harness_hooks_live"
   [ "$status" -eq 0 ]
-  [ "$output" = "$(jq -r '.hook | "\(.tool_use_id)|codex|\(.tool_input.command)"' "$FIXTURES/harness/codex-call.json")" ]
+  [ "$output" = "$(jq -r '.hook | "\(.tool_use_id)|codex|\(.tool_use_id)"' "$FIXTURES/harness/codex-call.json")" ]
 }
 
 @test "passes once the hook recorded the call, and again in the same call" {
@@ -336,6 +337,23 @@ check_in() {  # <tool-call-id> [extra env…]
   [[ "${lines[1]}" == *"--sandbox danger-full-access"* ]]
 }
 
+@test "a dnbg hook turned off in Codex fails the check with its own fix, not rerun setup" {
+  record 'gh issue list' exec-a
+  jq -c '.data[0].hooks[1].enabled = false' "$FIXTURES/codex/hooks-list.json" > "$TMP/hooks-list.json"
+  check_in exec-a
+  [ "$status" -eq 1 ] && [ "${lines[0]}" = hooks-disabled ]
+  [[ "${lines[1]}" == *'`/hooks`'* ]]
+}
+
+@test "only this install's dnbg-workflow hooks count, not another plugin named like dnbg's" {
+  jq -c '.data[0].hooks += [.data[0].hooks[0] | .key = "dnbg-helpers@other:h" | .pluginId = "dnbg-helpers@other" | .trustStatus = "untrusted"]' \
+    "$FIXTURES/codex/hooks-list.json" > "$TMP/hooks-list.json"
+  run "$WORKFLOW/scripts/codex-config.sh" hooks
+  [ "$output" = "result=OK untrusted=0 disabled=0 hooks=8" ]
+  run "$WORKFLOW/scripts/codex-config.sh" trust
+  [ "$output" = "result=OK trusted=0" ]
+}
+
 @test "with no answer from Codex's app server the check fails, saying so" {
   printf '#!/bin/sh\nexit 1\n' > "$TMP/bin/codex"
   record 'gh issue list' exec-a
@@ -372,7 +390,7 @@ check_in() {  # <tool-call-id> [extra env…]
 
 @test "setup-check opens Codex's sandbox and trust checks" {
   run "$WORKFLOW/scripts/setup-check.sh"
-  [[ "$output" == *$'\ncheck=codex-sandbox state=ok\ncheck=codex-trust state=ok\n'* ]]
+  [[ "$output" == *$'\ncheck=codex-sandbox state=ok\ncheck=codex-trust state=ok untrusted=0 disabled=0 hooks=8\n'* ]]
   hook_status session_start:0:0 modified
   run "$WORKFLOW/scripts/setup-check.sh"
   [[ "$output" == *$'\ncheck=codex-trust state=open untrusted=1 disabled=0 hooks=8\n'* ]]

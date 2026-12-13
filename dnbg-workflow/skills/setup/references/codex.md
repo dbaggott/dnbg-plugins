@@ -28,11 +28,12 @@ which reads `unknown` until then.
 
 ## `codex-trust`
 
-`state=open` means Codex does not trust some of dnbg's hooks, so it skips
-them silently: `untrusted=` counts those, `disabled=` those the user turned
-off. Codex revokes the trust of every hook whenever a dnbg plugin updates,
-since its trust covers every file of the installed plugin, so this check
-reopens after each update. Tell the user that, then run:
+`state=open` means Codex skips some of dnbg's hooks, silently: `untrusted=`
+counts those it does not trust, `disabled=` those the user turned off.
+
+When `untrusted=` is not 0, tell the user that Codex revokes the trust of every
+hook whenever a dnbg plugin updates, since its trust covers every file of the
+installed plugin, so this check reopens after each update. Then run:
 
 ```bash
 "<skill-dir>/../../scripts/codex-config.sh" trust
@@ -40,6 +41,7 @@ reopens after each update. Tell the user that, then run:
 
 It prints `result=OK trusted=<n>`, having written each hook's trust into Codex's
 config as Codex's own trust prompt would, or a `result=ERROR` line to show the
-user. Trust takes effect in the next session: tell the user to start a new one.
-A disabled hook stays off: name it, and leave turning it back on to the user,
-in Codex's `/hooks`.
+user. Then tell the user to start a new session, so it runs with the trusted
+hooks.
+When `disabled=` is not 0, trusting does not turn those back on: tell the
+user to, in Codex's `/hooks`.

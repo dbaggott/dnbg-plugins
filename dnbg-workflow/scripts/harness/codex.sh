@@ -197,21 +197,14 @@ harness_session_usage() {  # <nonce>
 # one simple command execs it, so the argv is gone, and `ps` is refused inside
 # Codex's sandbox. What every command gets instead is CODEX_TOOL_CALL_ID, the
 # id the shell hook is given as `tool_use_id` (observed on 0.177.3;
-# tests/fixtures/harness/codex-call.json is a real pair). The hook adapter files
-# the command it was shown under that id, `codex-calls/<id>` in the state
-# directory, and the claim names the call by it. With no file there the hook
-# did not run, which leaves no command to claim a run for.
+# tests/fixtures/harness/codex-call.json is a real pair). That id is unique to
+# the call, so the hook adapter records the call's run under it in place of its
+# command, and the claim names the call by it too.
 harness_call_shell() {
-  local id=${CODEX_TOOL_CALL_ID:-} dir
+  local id=${CODEX_TOOL_CALL_ID:-}
   [[ $id =~ ^[A-Za-z0-9_.-]+$ ]] || return 2
-  CALL_COMMANDS=()
-  dir=$(harness_state_dir) || return 2
-  if [ -f "$dir/codex-calls/$id" ]; then
-    CALL_COMMANDS=("$(cat "$dir/codex-calls/$id"; printf x)")
-    CALL_COMMANDS=("${CALL_COMMANDS[0]%x}")
-  fi
   # shellcheck disable=SC2034  # lib-harness.sh's harness_hooks_live reads them
-  CALL_PID=$id CALL_START=codex
+  CALL_PID=$id CALL_START=codex CALL_COMMANDS=("$id")
 }
 
 # --- what stops Codex running dnbg's hooks ---------------------------------------
@@ -231,6 +224,10 @@ harness_hooks_ready() {
   out=$("$LIB_HARNESS_DIR/codex-config.sh" hooks 2>&1) || true
   case "$out" in
     "result=OK untrusted=0 disabled=0 "*) return 0 ;;
+    "result=OK untrusted=0 "*)
+      echo hooks-disabled
+      echo "Some of dnbg's hooks are turned off in Codex, so it skips them. Turn them back on in Codex's \`/hooks\`, then start a fresh session."
+      ;;
     "result=OK untrusted="*)
       echo hooks-untrusted
       echo "Codex does not trust all of dnbg's hooks, so it skips them; every dnbg update revokes that trust. Run $(harness_phrase skill dnbg-workflow:setup md) again, which grants it, then start a fresh session."
@@ -255,7 +252,7 @@ harness_setup_checks() {
   echo "check=codex-sandbox state=ok"
   out=$("$LIB_HARNESS_DIR/codex-config.sh" hooks 2>/dev/null) || true
   case "$out" in
-    "result=OK untrusted=0 disabled=0 "*) echo "check=codex-trust state=ok" ;;
+    "result=OK untrusted=0 disabled=0 "*) echo "check=codex-trust state=ok ${out#result=OK }" ;;
     "result=OK untrusted="*) echo "check=codex-trust state=open ${out#result=OK }" ;;
     *) echo "check=codex-trust state=unknown" ;;
   esac
