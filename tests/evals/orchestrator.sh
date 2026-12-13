@@ -22,13 +22,26 @@ stop_orchestrator() {
 
 body_of() { gh issue view "$1" --repo "$REPO" --json body --jq .body; }
 
-# <issue-url> <session-uuid> -> claim-issue.sh's verdict on whether that
-# session holds the latest claim: OWN, FOREIGN, UNCLAIMED or ERROR
+# <issue-url> -> claim-issue.sh's read of it as a session holding nothing. With
+# a session id it would first check that hooks ran for this shell's command,
+# which no eval script's command has, so the id is left unset.
+claim_line() {
+  env -u CLAUDE_CODE_SESSION_ID DNBG_HARNESS=claude \
+    "$SCRIPTS/claim-issue.sh" "$REPO" "${1##*/}" 2> /dev/null | tail -1
+}
+
+# <issue-url> <session-uuid> -> whether that session holds the latest claim:
+# OWN, FOREIGN, UNCLAIMED or ERROR, as claim-issue.sh would read it as that
+# session
 claim_of() {
-  local line
-  line=$(CLAUDE_CODE_SESSION_ID="$2" "$SCRIPTS/claim-issue.sh" "$REPO" "${1##*/}" 2> /dev/null | tail -1) || true
+  local line verdict
+  line=$(claim_line "$1") || true
   line=${line#result=}
-  echo "${line%% *}"
+  verdict=${line%% *}
+  if [ "$verdict" = FOREIGN ] && [[ " $line " == *" claim=${2:0:8} "* ]]; then
+    verdict=OWN
+  fi
+  echo "$verdict"
 }
 
 # <url-file> <title> <body-file> -> files the issue, records its URL in

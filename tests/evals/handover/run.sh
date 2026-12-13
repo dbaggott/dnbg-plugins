@@ -69,8 +69,7 @@ open_pr_of() {
 # <issue-url> -> 0 when claim-issue.sh, read as a session that holds nothing,
 # reads the claim as handed over
 handed_over() {
-  CLAUDE_CODE_SESSION_ID=00000000-eval "$SCRIPTS/claim-issue.sh" "$REPO" "${1##*/}" 2> /dev/null \
-    | grep -q '^result=FOREIGN .* handed_over=1 '
+  grep -q '^result=FOREIGN .* handed_over=1 ' <<< "$(claim_line "$1")"
 }
 
 # <issue-url> <since> -> the URLs of `Delegated question:` comments posted on
