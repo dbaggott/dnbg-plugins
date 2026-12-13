@@ -426,6 +426,16 @@ install_at() {  # <dir>
   [ "$output" = claude ]
 }
 
+# Claude's narrower patterns leave out a cache neither under CLAUDE_CONFIG_DIR
+# nor under a .claude directory, which the old `*/plugins/cache/*/…` matched.
+@test "a Claude cache no entry's pattern matches is still Claude's" {
+  unset DNBG_HARNESS
+  local lib
+  lib=$(install_at "$TMP/moved-config/plugins/cache/dnbg/dnbg-workflow/2026.12.44")
+  run env -u CLAUDE_CONFIG_DIR HOME="$TMP/elsewhere" CODEX_SESSION_ID=x bash -c ". '$lib'; echo \$HARNESS"
+  [ "$output" = claude ]
+}
+
 @test "Codex's hook config runs every hook through Codex's adapter, without check-picker-notify" {
   run jq -r '.hooks[][] | .hooks[].command' "$HOOKS/codex-hooks.json"
   [ "$status" -eq 0 ]
