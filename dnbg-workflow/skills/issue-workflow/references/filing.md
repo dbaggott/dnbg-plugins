@@ -7,7 +7,7 @@ carries the host check and "Writing as the author".
 ## File it
 
 **Show the Overview first.** When the operator asks the main session for an
-issue, show its Overview in chat, then ask with `AskUserQuestion`: "File this
+issue, show its Overview in chat, then ask the operator with a picker: "File this
 issue?"
 
 1. **"File it (Recommended)"**: "I file the issue with this Overview and the
@@ -25,18 +25,22 @@ Don't ask when:
   it answers the spec review's question below;
 - the flow files without a question by its own rules, such as the children of
   an accepted design;
-- `AskUserQuestion` is absent: file it, and put the Overview in your report.
+- you are in delegated mode: file it, and put the Overview in your report.
 
 File it as the author (`SKILL.md`, "Writing as the author"), with the body
 drafted in your draft directory
 (`<skill-dir>/../git-workflow/references/draft-files.md`), and `<skill-dir>`
-this skill's Base directory:
+this skill's Base directory. This script is the only way an issue is filed: it
+runs `gh issue create` under the role's credential, and a bare
+`gh issue create` against a covered repo is blocked.
 
 ```bash
-"<skill-dir>/../../scripts/as-role.sh" author <owner>/<repo> -- \
-  gh issue create --repo <owner>/<repo> --title "<title>" --body-file <file> \
-  --label <label> [--label <label>…]
+"<skill-dir>/../../scripts/file-issue.sh" <role> <owner>/<repo> \
+  --title "<title>" --body-file <file> --label <label> [--label <label>…]
 ```
+
+`<role>` is `author`, except for a closeout issue an orchestrator files, which
+it files as `orchestrator` (`references/decomposing.md`).
 
 An update to an existing issue is the body edit in "Writing as the author".
 
@@ -49,7 +53,7 @@ same turn.
 
 Once an issue filed on its own is created, read whether a reviewer is set up,
 per `references/spec-review-rounds.md`, "Is a reviewer set up?". On
-`result=OK`, ask with `AskUserQuestion`: "Spec-review <URL> now?", `<URL>` being
+`result=OK`, ask the operator with a picker: "Spec-review <URL> now?", `<URL>` being
 the issue's.
 
 1. **"Spec-review it now (Recommended)"**: "A reviewer subagent reviews the
@@ -72,14 +76,14 @@ which offer the batch form below instead; or for a gap reported upstream, below.
 
 **When the session-start context says spec reviews run without asking**
 (`auto_run_spec_reviews`), then where the offer above would be made, on the
-read's `result=OK`, make no offer, with `AskUserQuestion` or without: take
+read's `result=OK`, make no offer, in delegated mode or not: take
 "Spec-review it now", saying in one line that the option is why. The
 exception is an instruction the operator gave in this session not to review the
 filing it names, such as "file it, no review" or "I'll review it later", which
 takes "Not now". A standing preference read from earlier filings or a memory
 file is not one, and neither is "file these quickly".
 
-Otherwise, without `AskUserQuestion`, take "Not now": put the line
+Otherwise, in delegated mode, take "Not now": put the line
 `Filed, spec review not run: <URL>` in your report, on a line of its own,
 followed by the prompt. That line is how an `orchestrate` run above you finds
 the filing and makes this offer itself ("Wait on subagent reports"). This is
@@ -98,7 +102,7 @@ bot is set up, so <URL> cannot be spec-reviewed yet. Set it up now?"
 On "Set up the reviewer bot", load `reviewer-setup`, then run the read again:
 on `result=OK`, make the offer above, and on anything else take "Not now". On
 "Not now", end with the prompt `review <URL> as a spec` and one sentence saying
-it needs `reviewer-setup` first. Without `AskUserQuestion`, take "Not now" and
+it needs `reviewer-setup` first. In delegated mode, take "Not now" and
 say in the report that no reviewer is set up.
 
 On any other `result=ERROR`, make no offer: go on as "Not now" does, with its
@@ -124,7 +128,7 @@ give the prompts to paste in the flow's report and go on with the flow.
 
 When spec reviews run without asking, take "Spec-review it now" for the batch
 as for a single issue, unless the operator said in advance not to review it.
-Otherwise, without `AskUserQuestion`, take "Not now" and give the line
+Otherwise, in delegated mode, take "Not now" and give the line
 `Filed, spec review not run: <URL>` for each issue, as for a single issue, and
 then the prompts.
 

@@ -7,7 +7,7 @@ discovers is held without asking (`references/issue-mode.md`), so it never
 comes here.
 
 **Naming a draft is not evidence the operator noticed it was one.** Say it's a
-draft, then call `AskUserQuestion` (the tool auto-appends "Other"):
+draft, then ask the operator with a picker:
 
 1. **"Wait until it's ready (Recommended)"** — "Hold the review; watch the PR and
    review when it leaves draft."
@@ -22,8 +22,8 @@ On 1, post nothing now: arm the watch with `--was-draft` (`SKILL.md`'s "Watch th
 and review when it reports `READY`. **Without `--was-draft` the ready
 is missed:** marking a PR ready is neither a push nor a review nor a comment, so
 `READY` is emitted only when the flag is set — the PR would be picked up on its
-next push, or never, and an idle watch is indistinguishable from a quiet PR. On 2, carry on with `SKILL.md`'s flow. Without
-`AskUserQuestion`, a dispatcher's "wait until it's ready" or "review it now" is
+next push, or never, and an idle watch is indistinguishable from a quiet PR. On 2, carry on with `SKILL.md`'s flow. In delegated
+mode, a dispatcher's "wait until it's ready" or "review it now" is
 the answer; with neither, ask on the PR per `<skill-dir>/../issue-workflow/references/delegated.md`.
 
 **Say what waiting costs when you take option 1**, in the same breath, even

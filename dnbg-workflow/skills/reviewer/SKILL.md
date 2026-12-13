@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Act as an independent code reviewer on a pushed GitHub PR. Review it, post a real GitHub review under your bot identity carrying exactly one binding verdict, then keep watching in-session — re-reviewing new commits, answering replies, resolving threads — until it merges. Also covers being assigned as the reviewer for an **issue** rather than a PR, reviewing the whole set of PRs that resolve it against its acceptance criteria. Load when asked to review a PR, act as the reviewer, be the reviewer on an issue ("you review issue 74", "watch for PRs on this issue"), watch or keep-reviewing a PR, review a teammate's PR or your own before merge, or re-review after new commits. Requires a one-time `reviewer-setup`. Skip for your own unpushed work — use `/code-review` for that. Skip for judging an issue's own body as a spec, which is `issue-reviewer`; a bare "review <issue URL>" names neither and is a question for the operator.
+description: Act as an independent code reviewer on a pushed GitHub PR. Review it, post a real GitHub review under your bot identity carrying exactly one binding verdict, then keep watching in-session — re-reviewing new commits, answering replies, resolving threads — until it merges. Also covers being assigned as the reviewer for an **issue** rather than a PR, reviewing the whole set of PRs that resolve it against its acceptance criteria. Load when asked to review a PR, act as the reviewer, be the reviewer on an issue ("you review issue 74", "watch for PRs on this issue"), watch or keep-reviewing a PR, review a teammate's PR or your own before merge, or re-review after new commits. Requires a one-time `reviewer-setup`. Skip for your own unpushed work — use the harness's code-review tool for that. Skip for judging an issue's own body as a spec, which is `issue-reviewer`; a bare "review <issue URL>" names neither and is a question for the operator.
 ---
 
 # Reviewer
@@ -21,7 +21,7 @@ GitHub PR reviewed from another forge's checkout needs no check.
 Invoking this skill is your authorization to post directly: verdict and inline
 comments go to GitHub in one pass.
 
-`/code-review`, which `git-workflow`'s self-review runs, is for your own
+The harness's code-review tool, which `git-workflow`'s self-review runs, is for your own
 unpushed work and posts nothing.
 
 ## Reviewing an issue
@@ -40,7 +40,7 @@ and that one leaves the PRs unreviewed.
 Route on the phrasing rather than on whether any PR exists yet: this mode is
 "be the reviewer on issue N", "watch for PRs on this issue", "review the work
 resolving this". **On any doubt — a bare "review <issue URL>" being the common
-case — ask the operator** with `AskUserQuestion` rather than picking; without it,
+case — ask the operator** with a picker rather than picking; in delegated mode,
 ask on the issue per `<skill-dir>/../issue-workflow/references/delegated.md`.
 
 **Read `references/issue-mode.md` before acting on one, and don't improvise
@@ -61,8 +61,8 @@ The PR comes from what the user asked:
 - "Review my PR" / "review this branch" with no number → resolve the PR for the
   current branch: `gh pr view --json number,url,isDraft` (from the repo, or pass
   `--repo`). No PR for the branch → say so and stop.
-- Ambiguous (several candidates, no current-branch PR) → ask which PR (without
-  `AskUserQuestion`: `<skill-dir>/../issue-workflow/references/delegated.md`).
+- Ambiguous (several candidates, no current-branch PR) → ask which PR (in delegated
+  mode: `<skill-dir>/../issue-workflow/references/delegated.md`).
 - An **issue** number or URL instead of a PR → that's issue mode (`references/issue-mode.md`),
   not a malformed PR reference. Don't resolve it to one PR and drop the rest.
 
@@ -522,11 +522,9 @@ line `watch-arm.sh` prints, per `references/watch.md`).
    string against what GitHub returns, so a short SHA can never match; it is
    refused (`result=ERROR reason=bad-args`). `<last_verdict_sha>` is compared
    against `commit.oid` the same way and is refused the same way.
-2. **Spawn `watch-pr.sh`** as a **background** task with `timeout: 7200000`:
-   on a first arm after a review by running the line `post-review.sh` printed
-   under `── arm ──`, and on a re-arm its printed `── re-arm ──` line. Without the
-   timeout a headless session stops the watch after 10 minutes, and it returns
-   no result line. It blocks until something happens, so its idle polling never
+2. **Start `watch-pr.sh` as a watch**: on a first arm after a review by
+   running the line `post-review.sh` printed under `── arm ──`, and on a re-arm
+   its printed `── re-arm ──` line. It blocks until something happens, so its idle polling never
    enters the conversation; the harness wakes you when it returns:
 
    ```bash

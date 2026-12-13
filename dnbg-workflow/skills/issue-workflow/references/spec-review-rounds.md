@@ -16,7 +16,7 @@ and answers every round. `<URL>` below is the issue's, or for a set the parent's
 reviewer takes in its children.
 
 Read whether a reviewer is set up first, per "Is a reviewer set up?" below. On
-`result=OK`, ask with `AskUserQuestion`: "Who runs the spec review?"
+`result=OK`, ask the operator with a picker: "Who runs the spec review?"
 
 1. **"Spawn the reviewer (Recommended)"**: "A reviewer subagent reviews the
    issue from GitHub, and this session answers its rounds as they come back.
@@ -28,13 +28,13 @@ Read whether a reviewer is set up first, per "Is a reviewer set up?" below. On
    answers them."
 
 **When the session-start context says spec reviews run without asking**
-(`auto_run_spec_reviews`), don't ask, with `AskUserQuestion` or without: take
+(`auto_run_spec_reviews`), don't ask, in delegated mode or not: take
 "Spawn the reviewer", saying in one line that the option is why. The review
 itself is never skipped here; the one exception is an instruction the operator
 gave in this session to run the reviewer in their own session, which takes "You
 start the reviewer".
 
-Otherwise, without `AskUserQuestion`, ask per `references/delegated.md`,
+Otherwise, in delegated mode, ask per `references/delegated.md`,
 leaving out the option's sentence.
 
 ### Is a reviewer set up?
@@ -55,8 +55,8 @@ each; the hand-over's are below.
 
 ### With no reviewer set up
 
-On `result=ERROR reason=not-configured` at the hand-over, ask with
-`AskUserQuestion`: "No reviewer bot is set up, so nothing can review <URL> yet.
+On `result=ERROR reason=not-configured` at the hand-over, ask the operator
+with a picker: "No reviewer bot is set up, so nothing can review <URL> yet.
 Set it up now?"
 
 1. **"Set up the reviewer bot"**: "Create the reviewer's GitHub App with
@@ -74,7 +74,7 @@ the closing line in `<skill-dir>/../findings-review/references/report.md`, "The 
 **new** session: `review <URL> as a spec`. This session is not watching for the
 review: tell it when the first round is posted, and it answers."
 
-Without `AskUserQuestion`, post that question per `references/delegated.md` and
+In delegated mode, post that question per `references/delegated.md` and
 stop. Never go on without the review.
 
 On any other `result=ERROR`, give the operator its `reason=` and the line
@@ -245,7 +245,7 @@ other issue is plain.
   first line names. The `READY` covers only the body it was made against, so
   ask only while the body's `lastEditedAt`, read as in "What a round looks
   like", still matches the round's; a fold above that edited the body reopens
-  the review instead. Ask with `AskUserQuestion`: "The design review is
+  the review instead. Ask the operator with a picker: "The design review is
   `READY`. Accept the design?"
   1. **"Accept (Recommended)"**: "Write the acceptance row, then give the
      decomposition prompt."
@@ -257,8 +257,8 @@ other issue is plain.
   "Accepted. In a fresh session: `decompose <URL>`." On "Not yet", write
   nothing, and ask what the operator still wants to change; picking the issue
   up later with `resolve <URL>` asks this again while the body stands
-  (`references/project-pickup.md`). Without
-  `AskUserQuestion`, post the question as a `Delegated question:` per
+  (`references/project-pickup.md`). In delegated
+  mode, post the question as a `Delegated question:` per
   `references/delegated.md` and stop; the row an accepting answer writes names
   the URL of the comment carrying it as where the sign-off was given.
 - **A tracking issue whose round ran in plain spec mode.** Design mode keys on

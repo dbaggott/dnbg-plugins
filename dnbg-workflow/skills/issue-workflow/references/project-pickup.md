@@ -16,8 +16,7 @@ reads `result=OK parent=<url|none> tracking=<yes|no> children=<count>`.
 or `issue-query-shape`) means the lookup could not see: say so and stop,
 claiming nothing.
 
-Each question below is asked once, with `AskUserQuestion`, as a two-option
-picker. Without `AskUserQuestion`, post it as a `Delegated question:` per
+Each question below is asked once, as a two-option picker. In delegated mode, post it as a `Delegated question:` per
 `references/delegated.md` and stop, claiming nothing.
 
 ## A tracking issue you were asked to resolve

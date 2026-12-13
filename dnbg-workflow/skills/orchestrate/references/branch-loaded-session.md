@@ -60,9 +60,9 @@ cd <clone> && env -u CLAUDE_CODE_SESSION_ID claude -p --verbose \
 PROMPT
 ```
 
-Such as "<PR URL> is approved at head. SendMessage your author by its agent id
+Such as "<PR URL> is approved at head. Resume your author by its agent id
 for its merge handoff, then relay it", or after the merge "<PR URL> merged.
-SendMessage your author and reviewer by their agent ids to finish, then Stop."
+Resume your author and reviewer by their agent ids to finish, then Stop."
 A resumed session can exit again; resume it each time until the log ends on its
 Stop report.
 

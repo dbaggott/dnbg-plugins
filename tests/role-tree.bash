@@ -24,6 +24,7 @@ make_role_tree() {
   TREE="$BATS_TEST_TMPDIR/tree"
   mkdir -p "$TREE/scripts" "$TREE/hooks" "$TREE/roles" "$TREE/skills/reviewer-setup"
   cp "$ROLE_ROOT"/scripts/*.sh "$TREE/scripts/"
+  cp -R "$ROLE_ROOT"/scripts/harness "$TREE/scripts/"
   cp "$ROLE_ROOT"/hooks/*.sh "$TREE/hooks/"
   cp "$ROLE_ROOT/skills/reviewer-setup/bootstrap.py" "$TREE/skills/reviewer-setup/"
   cp -R "$ROLE_ROOT/roles/reviewer" "$TREE/roles/"

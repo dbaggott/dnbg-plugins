@@ -192,4 +192,4 @@ a single line in the findings log's own form.
 
 ## A plain issue that has grown
 
-When a plain issue has grown until a test in `references/creating.md`, "Is this one issue or a project?", fires, ask with `AskUserQuestion` once per issue, recording the answer as a comment on it (the comment command in `SKILL.md`'s "Writing as the author"), with two options. **"Rewrite as a tracking issue"** rewrites its body and title in place per this file; **"Leave as is"** keeps it a plain issue, and the recorded answer stands for later touches. Without `AskUserQuestion`, leave it as is and say in the report which test fired.
+When a plain issue has grown until a test in `references/creating.md`, "Is this one issue or a project?", fires, ask the operator with a picker once per issue, recording the answer as a comment on it (the comment command in `SKILL.md`'s "Writing as the author"), with two options. **"Rewrite as a tracking issue"** rewrites its body and title in place per this file; **"Leave as is"** keeps it a plain issue, and the recorded answer stands for later touches. In delegated mode, leave it as is and say in the report which test fired.

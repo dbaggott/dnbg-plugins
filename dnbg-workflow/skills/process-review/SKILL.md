@@ -233,12 +233,12 @@ other draft.
 Show the operator each draft's exact text, after the report. File one only once
 the operator approves that exact text, and load `issue-workflow` before filing.
 An edited draft is new text, which needs approval again. Never file without
-that approval. Where `AskUserQuestion` is absent, as in a subagent, report the
+that approval. In delegated mode, as in a subagent, report the
 drafts and file nothing.
 
 As each draft is decided, append its line to the report's `## Filed` section:
 the pattern's one-line statement, then the issue or comment URL,
-`not filed: <the operator's reason>`, or, without `AskUserQuestion`,
+`not filed: <the operator's reason>`, or, in delegated mode,
 `not filed: no operator (delegated)`.
 
 When any draft was filed as a new issue in a covered repo, offer the spec

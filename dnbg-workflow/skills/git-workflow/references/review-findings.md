@@ -4,9 +4,9 @@ Part of the `git-workflow` skill. Read this when `references/review-received.md`
 finds actionable findings in a round. Track whether the operator has opted in to
 auto-handling for *this* PR, as that file says.
 
-**Has findings, no sticky opt-in yet.** Post a summary of the review as a normal message, **then** call `AskUserQuestion` with three options (the tool auto-appends "Other" for anything else). The summary is the evidence the choice is made on — the operator decides fix-now vs defer from what you show them, usually without opening the review. A picker with no summary in front of it forces them to either pick blind or go read the review on GitHub themselves, which defeats the point of you driving the cycle.
+**Has findings, no sticky opt-in yet.** Post a summary of the review as a normal message, **then** ask the operator with a picker with three options. The summary is the evidence the choice is made on — the operator decides fix-now vs defer from what you show them, usually without opening the review. A picker with no summary in front of it forces them to either pick blind or go read the review on GitHub themselves, which defeats the point of you driving the cycle.
 
-Without `AskUserQuestion`, the summary and these options are the question in `<skill-dir>/../issue-workflow/references/delegated.md`. A dispatcher's "auto-handle the review" is a pre-answer for option 1.
+In delegated mode, the summary and these options are the question in `<skill-dir>/../issue-workflow/references/delegated.md`. A dispatcher's "auto-handle the review" is a pre-answer for option 1.
 
 The summary goes in the message body, before the tool call — the picker's `question` and option `description` fields are too small to carry it. Cover:
 
@@ -19,7 +19,7 @@ Never call this picker without the summary in front of it — even when the find
 
 **The summary must be re-sendable.** The picker's question references the summary above it, but the operator may not be able to see that summary — a terminal rendering glitch, a scrolled-away window, a return from AFK. If the operator indicates they didn't see it ("no summary", "what notes?"), don't re-fire the picker first: re-send the summary as a plain message, then either re-ask or accept a plain-text answer in place of the picker. Losing the summary costs one re-send; a blind pick costs a wrong decision.
 
-Keep the option order **stable across every firing of this picker** so the operator builds muscle memory and can pick without re-reading. This overrides the general `AskUserQuestion` convention of putting the recommended option first — this picker fires many times per PR, and shifting the layout per call costs more than the visual-primacy gain. Use this order:
+Keep the option order **stable across every firing of this picker** so the operator builds muscle memory and can pick without re-reading. This overrides the general picker convention of putting the recommended option first — this picker fires many times per PR, and shifting the layout per call costs more than the visual-primacy gain. Use this order:
 
 1. **"Auto-handle all rounds"** — "Address these findings, push, and continue handling every subsequent review round the same way (without re-asking) until the PR is clean and ready to merge."
 2. **"Address this round only"** — "Address these findings and push, but ask again before acting on the next review."

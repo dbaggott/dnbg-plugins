@@ -130,8 +130,8 @@ in progress.
 This applies to the **discovered** set only — hold these back without asking. A
 draft the operator *names* gets the picker in `references/draft-pr.md`.
 
-Watch a held-back draft rather than dropping it, arming the ready check, in the
-background with `timeout: 7200000` as `SKILL.md`'s watch is:
+Watch a held-back draft rather than dropping it, arming the ready check as a
+watch, as `SKILL.md`'s is:
 
 ```bash
 "<skill-dir>/../../scripts/watch-pr.sh" <owner>/<repo> <n> <last_head> <since_iso> <slug> \

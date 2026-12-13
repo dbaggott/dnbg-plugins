@@ -56,7 +56,7 @@ which, and when to notify:
   or by each watcher, subagent or background task still running and what ends
   it.
 
-A turn ending on an `AskUserQuestion` picker needs no closing line: the picker
+A turn ending on a picker needs no closing line: the picker
 is the move.
 
 The notification is one line under 200 characters with no markdown, leading

@@ -10,6 +10,8 @@ U=https://github.com/o/r/issues/7
 BOT=rev-bot
 OP=operator
 
+load live-hooks
+
 setup() {
   STUB="$BATS_TEST_TMPDIR/bin"; mkdir -p "$STUB"
   export THREAD="$BATS_TEST_TMPDIR/thread.json"
@@ -33,10 +35,14 @@ EOF
   chmod +x "$STUB/gh"
   export PATH="$STUB:$PATH"
   export CLAUDE_CODE_SESSION_ID=c7f40c25-0000-0000-0000-000000000000
+  # The hooks ran for the call, so the entry scripts' liveness check passes.
+  live_hooks_setup "$CLAUDE_CODE_SESSION_ID"
 
   D="$BATS_TEST_TMPDIR/scripts"; mkdir -p "$D"
   cp "$SCRIPTS/issue-digest.sh" "$SCRIPTS/claim-issue.sh" "$SCRIPTS/ready-set.sh" \
-     "$SCRIPTS/lib-role.sh" "$SCRIPTS/lib-review.jq" "$D/"
+     "$SCRIPTS/lib-role.sh" "$SCRIPTS/lib-review.jq" "$SCRIPTS/lib-harness.sh" \
+     "$SCRIPTS/lib-usage.sh" "$D/"
+  cp -R "$SCRIPTS/harness" "$D/"
   printf '#!/usr/bin/env bash\necho "result=OK login=%s fallback=none"\n' "$OP" > "$D/as-role.sh"
   chmod +x "$D"/*.sh
   DIGEST="$D/issue-digest.sh"

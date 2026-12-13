@@ -65,14 +65,14 @@ which takes the same flags.
 ## An agent died on an error
 
 **An agent died on an error** when its task ends `failed` on an API or usage
-limit error rather than with a report. Resume it with `SendMessage`, telling it
+limit error rather than with a report. Resume it, telling it
 to carry on from where it stopped, since its context survives: after a usage
 limit, once the reset time the error names has passed; after any other API
-error, after a few minutes. Wait on a background `sleep`
-with `timeout: 7200000`, and when it returns before the reset time, sleep
+error, after a few minutes. Wait on a `sleep` started as
+a watch, and when it returns before the reset time, sleep
 again rather than resume. If it fails the same way again, ask the
-operator. Dispatch a fresh agent in its role only when `SendMessage` cannot
-reach it. For an author or shepherd, fill the predecessor flags from the dead
+operator. Dispatch a fresh agent in its role only when resuming it
+fails. For an author or shepherd, fill the predecessor flags from the dead
 one's state: its worktree and unpushed commits (`git -C <worktree> log HEAD
 --not --remotes`), which `pr-sources.sh` cannot see, the review round it was
 answering, and any scratch issues or labels it created. A replaced agent leaves

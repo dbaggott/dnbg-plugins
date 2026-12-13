@@ -13,7 +13,7 @@ none either and posts as the user until it does.
 ### The questions
 
 Say nothing before the question. Ask about every role in `unconfigured=` and
-then every role in `fallback=`, with `AskUserQuestion`, or in one line without
+then every role in `fallback=`, with a picker, or in one line without
 it.
 
 First find which of those roles already have a bot, created from another

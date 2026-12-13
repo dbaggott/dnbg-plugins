@@ -18,6 +18,8 @@ CHILD1="child=general-purpose id=a203bc81e0c8339ce depth=1 parent=session reques
 CHILD2="child=general-purpose id=a7bee05399d9d6f22 depth=2 parent=a203bc81e0c8339ce requests=3 input=6 cache_write=12363 cache_read=38032 output=741"
 ISSUE=https://github.com/acme/widgets/issues/48
 
+load live-hooks
+
 setup() {
   local v
   for v in $(compgen -v DNBG_); do unset "$v"; done
@@ -27,6 +29,8 @@ setup() {
   unset XDG_DATA_HOME DNBG_WORKFLOW_RETROSPECTIVE_DIR DNBG_WORKFLOW_DATA_DIR
   export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/config"
   export CLAUDE_CODE_SESSION_ID="$ID"
+  # The hooks ran for the call, so the entry scripts' liveness check passes.
+  live_hooks_setup "$CLAUDE_CODE_SESSION_ID"
   local project="$CLAUDE_CONFIG_DIR/projects/-Users-someone-git-repo"
   mkdir -p "$project/$ID"
   cp "$FIXTURE/main.jsonl" "$project/$ID.jsonl"

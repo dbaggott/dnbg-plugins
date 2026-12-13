@@ -133,7 +133,7 @@ one call:
 - **`result=OK`** — the parent and every named blocker are in place.
 - **`reason=parent-conflict`** — the child already belongs to another parent.
   Stop and surface it; moving an issue between projects is the operator's call
-  (without `AskUserQuestion`: `references/delegated.md`).
+  (in delegated mode: `references/delegated.md`).
 - **`reason=parent-rejected`** or **`reason=blocked-by-rejected`** — the forge
   refused. Its message is on stderr. Fix the cause and run the same call again;
   a re-run writes only what is still missing.

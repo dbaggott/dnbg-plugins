@@ -7,10 +7,8 @@ Read it again when a result is `ERROR`, when a watch returns no `result=` line,
 or when the context has been compacted since you read it. `<skill-dir>` is this
 skill's Base directory.
 
-Spawn the wait as a **background** task with `timeout: 7200000`, and every
-re-arm of it the same way, so idle polling never enters the conversation.
-Without the timeout a headless session stops the watch after 10 minutes, and it
-returns no result line. Its `--since` follows the first-arm rule in
+Start the wait as a **watch**, and every re-arm of it the same way, so idle
+polling never enters the conversation. Its `--since` follows the first-arm rule in
 `watch-issue.sh`'s header,
 taking the response's own timestamp from GitHub
 (`gh api repos/<owner>/<repo>/issues/comments/<id> --jq .created_at`, the id

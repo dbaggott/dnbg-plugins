@@ -37,8 +37,7 @@ spelling, `<login>` or `<login>[bot]`; read no other login's as one:
    open, wait on the parent, the closeout issue once one is filed, and the open
    children in one call, so a comment or body edit on the parent also reaches you. Read
    `references/issue-wait.md` before the first arm.
-   Spawn it in the background with `timeout: 7200000`, as
-   `issue-wait.md`'s wait is. Its `--since` follows the first-arm rule in
+   Start it as a watch, as `issue-wait.md`'s wait is. Its `--since` follows the first-arm rule in
    `watch-issue.sh`'s header: on the first arm, the `since` `issue-mode.md`'s
    assignment step fixed.
 

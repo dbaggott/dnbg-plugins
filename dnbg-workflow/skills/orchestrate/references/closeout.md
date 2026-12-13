@@ -93,8 +93,8 @@ the two cases `findings-review`'s `references/entry.md`, "Who writes an
 entry", names, and makes one row), and
 draft each follow-up's exact text, with **Deferred** where that skill would
 propose **keep**. Draft them all first, as a table, then show the operator the
-table and the exact text of every follow-up before filing any. Without
-`AskUserQuestion`, the table and the follow-up texts are the question in
+table and the exact text of every follow-up before filing any. In delegated
+mode, the table and the follow-up texts are the question in
 `<skill-dir>/../issue-workflow/references/delegated.md`, posted on the
 closeout issue; file nothing until it is answered.
 

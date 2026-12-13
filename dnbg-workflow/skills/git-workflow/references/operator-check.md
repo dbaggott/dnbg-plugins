@@ -23,9 +23,8 @@ a push of its fixes, then steps 9 and 10; step 8 has already run.
    below. Read the port from the announced line rather than from the recipe:
    several worktrees can be serving at once, so the port asked for is not
    necessarily the one got.
-2. Announce the PR URL, what to look at, and how to reach it. Then call
-   `AskUserQuestion` with two options (the tool auto-appends "Other", which
-   carries the feedback):
+2. Announce the PR URL, what to look at, and how to reach it. Then ask the
+   operator with a picker of two options (its "Other" carries the feedback):
    1. **"Proceed"** — "Stop the server and go on to the self-review."
    2. **"Changes needed"** — "Say what to change; the work comes back for
       another look."
@@ -34,7 +33,7 @@ a push of its fixes, then steps 9 and 10; step 8 has already run.
    port), and ask again. On "Proceed", stop the server task by its id and
    continue to step 7.
 
-Without `AskUserQuestion`, post the same as a `Delegated question:` and end the
+In delegated mode, post the same as a `Delegated question:` and end the
 turn with it, per `<skill-dir>/../issue-workflow/references/delegated.md`,
 leaving the server running: its URL has to be reachable when the answer
 arrives.

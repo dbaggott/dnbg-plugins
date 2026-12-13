@@ -122,7 +122,7 @@ against the goal's criteria, and, under `orchestrate`, a close-out that runs the
 goal's criterion once. A child of a tracking issue is already in its project, so the
 check does not apply to it.
 
-When a test fires, ask with `AskUserQuestion`: "This looks like a project rather
+When a test fires, ask the operator with a picker: "This looks like a project rather
 than one issue, because <the tests that fired>. File it as a tracking issue?",
 with two options:
 
@@ -131,7 +131,7 @@ with two options:
    `references/spec-review-rounds.md`, "Handing the issue to its reviewer".
 2. **"Plain issue(s)"**: file as asked.
 
-Without `AskUserQuestion`, follow `references/delegated.md`; with neither an
+In delegated mode, follow `references/delegated.md`; with neither an
 issue nor a PR to post on, take the recommended option and say so in the
 report.
 
@@ -139,10 +139,10 @@ report.
 
 When the proposed approach changes anything a person sees or interacts with when
 it runs (pages, components, templates, styles, terminal screens), ask the operator
-with `AskUserQuestion` whether they want to look at the work before it is
+with a picker whether they want to look at the work before it is
 reviewed, with two options: **"Add the check"** and **"No check"**. When unsure
-whether the approach does, ask; the cost is one picker. Without
-`AskUserQuestion`, take the default, no check, and say so in the report: the
+whether the approach does, ask; the cost is one picker. In delegated
+mode, take the default, no check, and say so in the report: the
 operator adds the section, or asks for the check when dispatching, when they
 want the look.
 

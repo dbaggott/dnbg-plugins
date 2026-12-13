@@ -56,7 +56,7 @@ decision into it with a link to the row, as `references/triage.md` promotes a
 decided row. The link is the child's record of it: a decision raised on the
 parent gets no `Decision log:` comment on the children it reaches.
 
-A child in flight is its author's to edit. `SendMessage` the author the
+A child in flight is its author's to edit. Resume the author with the
 change, the edit it makes to the body, and the row's URL, and ask it to end its
 turn once the edit is in. That report is when the child counts as updated, for
 the steps below.
@@ -93,7 +93,7 @@ entries, so nothing from it folds into the parent's findings log.
 
 ## 5. Tell the agents working on it
 
-`SendMessage` the reviewer of every reached child in flight: the change, what
+Resume the reviewer of every reached child in flight with the change, what
 in its child's body it changed, and the row's URL. Step 3 already told the
 author.
 

@@ -29,9 +29,8 @@ uncaught and the post-merge cleanup unrun — the exact case this stage exists f
 **Take the `── re-arm ──` line the review watch just printed, change `WINDOW=` to
 `21600`, and add `--merge-stage`.** That line already carries the head it
 observed, `since` set to its own `now`, the verdict it reported and the checks it
-named — so this is a two-token edit. Spawn the result, and every re-arm of it, in
-the background with `timeout: 7200000`. Without the timeout a headless session
-stops the watch after 10 minutes, and it returns no result line.
+named — so this is a two-token edit. Start the result, and every re-arm of it, as a
+watch.
 
 ```bash
 WINDOW=21600 "<skill-dir>/../../scripts/watch-pr.sh" <owner>/<repo> <num> \
@@ -95,9 +94,8 @@ review is not clean: arm the review watch instead, the same call without
 `--merge-stage`, per `references/watch-results.md`.
 
 On `result=OK`, run the `── next ──` call it prints and answer what is
-unanswered there, since a comment posted after the approval may be. Then spawn
-the `── re-arm ──` line as printed, in place of the edited one, in the
-background with `timeout: 7200000`. Its `since` is the approval's time, so a
+unanswered there, since a comment posted after the approval may be. Then start
+the `── re-arm ──` line as printed, in place of the edited one, as a watch. Its `since` is the approval's time, so a
 comment already answered wakes the watch too: check the thread before replying
 again. It carries no `--last-checks`, so a red check already reported comes
 back on the first tick.
@@ -118,7 +116,7 @@ gone wrong in both directions. Read both before saying anything:
 "<skill-dir>/../../scripts/pr-verdict.sh" <owner>/<repo> <num>
 ```
 
-Surface the specific cause you found and ask (without `AskUserQuestion`:
+Surface the specific cause you found and ask (in delegated mode:
 `<skill-dir>/../issue-workflow/references/delegated.md`). A `null` `review_decision` means
 review is not a merge gate on this repo, so it rules review *out* as the cause —
 it does not mean a review is not wanted.
@@ -130,7 +128,7 @@ A failure in a test the diff doesn't touch gets the one rerun that
 `references/watch-results.md` gives it under `result=CHECKS`.
 Reading the rollup again after a terminal block finds nothing.
 
-On `result=DIRTY`, surface the conflict and ask (without `AskUserQuestion`:
+On `result=DIRTY`, surface the conflict and ask (in delegated mode:
 `<skill-dir>/../issue-workflow/references/delegated.md`); don't resolve it autonomously,
 since which side wins is the operator's call.
 

@@ -33,7 +33,7 @@ start of the work, such as "before starting", "before the first command" or
 "before any change". Any other timing, or one that is unclear, is late,
 including one that falls early in the work, such as "before the first push".
 
-Ask with `AskUserQuestion`, the step under its issue's URL, with two options:
+Ask the operator with a picker, the step under its issue's URL, with two options:
 **"Done"**, and **"Not yet"**, which holds that issue's dispatch until the
 operator confirms the step in a later row of the same ID. A split answer comes
 through "Other".
@@ -44,11 +44,11 @@ The dispatch prompt names the steps the author stops at (`SKILL.md`, "Dispatch
 the author, then the reviewer"). Its stop at one is a `Delegated question:`
 naming the step and what it is about to do that needs it, and it always
 escalates (`references/triage.md`), with its `proposed` row when you ask.
-Ask with `AskUserQuestion`:
+Ask the operator with a picker:
 "`<issue URL>` operator step: `<step>`, needed now for `<what the author is
 about to do>`. Is it done?", with two options:
 
-1. **"Done"**: tell the author by `SendMessage` to continue past it.
+1. **"Done"**: resume the author, telling it to continue past it.
 2. **"Not yet"**: the author stays stopped at the step, its work committed,
    with its branch pushed and its PR in draft where they already exist.
 

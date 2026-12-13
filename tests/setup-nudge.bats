@@ -142,9 +142,9 @@ NOTICE='NOTICE: Run /dnbg-workflow:setup to finish configuration.'
 
 @test "the manifest runs it at startup, and never for a subagent" {
   local hooks="$ROLE_ROOT/hooks/hooks.json"
-  run jq -r '.hooks.SessionStart[] | select(.hooks[].command | endswith("/hooks/setup-nudge.sh")) | .matcher' "$hooks"
+  run jq -r '.hooks.SessionStart[] | select(.hooks[].command | endswith("/hooks/adapters/claude.sh run setup-nudge.sh")) | .matcher' "$hooks"
   [ "$output" = startup ]
   run jq -r '[.hooks | to_entries[] | select(.key != "SessionStart") | .value[].hooks[].command
-              | select(endswith("/hooks/setup-nudge.sh"))] | length' "$hooks"
+              | select(endswith("/hooks/adapters/claude.sh run setup-nudge.sh"))] | length' "$hooks"
   [ "$output" = 0 ]
 }

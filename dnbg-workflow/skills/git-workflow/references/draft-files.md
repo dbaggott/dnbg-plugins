@@ -2,7 +2,7 @@
 
 Part of the `git-workflow` skill. Read this before you draft your first PR
 description, issue body, comment or review in a file, and before you dispatch
-an agent with the Agent tool. Every skill that has you draft a body sends you
+an agent. Every skill that has you draft a body sends you
 here.
 
 Every PR description, issue body, comment and review you draft in a file before
@@ -31,7 +31,7 @@ dispatcher's, and the newest file there may be a sibling's.
   writes each round it fetches there as `pr-round-*`. Delete one (`rm <file>`)
   once you have handled its round.
 
-**When you dispatch an agent** with the Agent tool, create its directory first,
+**When you dispatch an agent**, create its directory first,
 `mktemp -d <scratchpad>/<role>-<n>.XXXXXX`, where `<role>` is `author` or
 `reviewer` and `<n>` the number of the issue or PR it works on (the first, for a
 set), and end its prompt with the line `Your draft directory: <path>`.

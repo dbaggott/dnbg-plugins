@@ -5,6 +5,8 @@
 
 CLAIM="${BATS_TEST_DIRNAME}/../dnbg-workflow/scripts/claim-issue.sh"
 
+load live-hooks
+
 setup() {
   STUB="$BATS_TEST_TMPDIR/bin"; mkdir -p "$STUB"
   export GQL="$BATS_TEST_TMPDIR/gql.json"
@@ -20,6 +22,8 @@ EOF
   chmod +x "$STUB/gh"
   export PATH="$STUB:$PATH"
   export CLAUDE_CODE_SESSION_ID=c7f40c25-0000-0000-0000-000000000000
+  # The hooks ran for the call, so the entry scripts' liveness check passes.
+  live_hooks_setup "$CLAUDE_CODE_SESSION_ID"
 }
 
 # The issue as the query returns it.
