@@ -101,7 +101,8 @@ Then ask the operator with a picker, "Apply the summary sweep?", with two option
 An answer under "Other" that changes rows, such as keeping a candidate or
 sending a kept file to archive, approves the table with those changes.
 
-In delegated mode, as in a subagent or a headless session, the sweep
+In delegated mode, with no tool to ask the operator, as in a subagent or a
+headless session, the sweep
 ends at the report: nothing moves, and no `status:` or `kept:` is written.
 
 ### 5. Apply what was approved

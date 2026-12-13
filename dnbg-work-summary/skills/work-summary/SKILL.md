@@ -57,8 +57,8 @@ When it prints nothing, the setting is unset: ask which org or login to search
 rather than guessing, and run no search before the answer; a
 search with no owner filter spans all of GitHub and returns noise. When it also
 printed a line saying the configured value is unusable, pass that line on with
-the question. In delegated mode, end the turn with that question as
-your report. Hold the answer to a comma-separated list of logins, each of
+the question. In delegated mode, with no tool to ask the operator, as in a
+subagent, end the turn with that question as your report. Hold the answer to a comma-separated list of logins, each of
 letters, digits, `-`, `_` and `.`, since it goes into shell commands. `<owners>` below is the resulting list,
 spaces stripped, which `gh search`'s `--owner` takes as it stands.
 
