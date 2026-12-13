@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "writer": "dnbg",
+  "turn": 7,
+  "asks": [
+    {
+      "kind": "merge",
+      "text": "merge https://github.com/dbaggott/dnbg-plugins/pull/213, with the command below or from the browser. I'm watching for the merge.",
+      "subject": "https://github.com/dbaggott/dnbg-plugins/pull/213",
+      "command": "gh pr merge 213 --repo dbaggott/dnbg-plugins --squash --auto"
+    }
+  ]
+}

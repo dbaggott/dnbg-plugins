@@ -626,6 +626,129 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
   [ ! -e "$TMP/state/dnbg-plugins/claude/s1/picker-notify" ]
 }
 
+# --- write-inbox-ask: the turn-end hook ---------------------------------------
+#
+# A fake `hc` stands in for Herdr: `get` prints the terminal's turn, 6, or fails
+# with HC_FAIL=get, and `label` records its value in $TMP/label, or fails with
+# HC_FAIL=label. The label is for turn 7, the turn Herdr advances to once the
+# agent goes done. Each case under tests/fixtures/inbox-ask is a turn's final
+# message, <case>.md, and the label it writes, <case>.json, which the inbox
+# core's TestDnbgTurnEndLabels validates against the ask-label schema.
+
+INBOX_ASK="$BATS_TEST_DIRNAME/fixtures/inbox-ask"
+
+fake_hc() {
+  mkdir -p "$TMP/hc-bin"
+  cat > "$TMP/hc-bin/hc" <<'HC'
+#!/usr/bin/env bash
+[ "${HC_FAIL:-}" = "$1" ] && exit 1
+case "$1" in
+  get) printf '{"address":"%s","turn":6}\n' "$4" ;;
+  label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
+esac
+HC
+  chmod +x "$TMP/hc-bin/hc"
+}
+
+stop_payload() {  # <message-file> [agent-id]
+  jq -cn --rawfile m "$1" --arg a "${2-}" \
+    '{hook_event_name:"Stop", session_id:"s1", stop_hook_active:false, last_assistant_message:$m}
+     + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
+}
+
+# TERMINAL=none runs it with HC_TERMINAL_ID unset, as outside Herdr.
+turn_end() {  # <message-file> [agent-id]
+  fake_hc
+  local terminal=(HC_TERMINAL_ID=t3)
+  [ "${TERMINAL:-}" = none ] && terminal=(-u HC_TERMINAL_ID)
+  stop_payload "$@" > "$TMP/payload.json"
+  run env "${terminal[@]}" XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" \
+    PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" \
+    "$HOOKS/adapters/claude.sh" check write-inbox-ask < "$TMP/payload.json"
+}
+
+@test "turn-end: each closing line writes its label on the terminal, for its turn" {
+  local md n=0
+  for md in "$INBOX_ASK"/*.md; do
+    rm -f "$TMP/label"
+    turn_end "$md"
+    [ "$status" -eq 0 ] && [ -z "$output" ]
+    [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
+    jq -e --slurpfile want "${md%.md}.json" '. == $want[0]' \
+      <<<"$(cut -d= -f2- "$TMP/label")" >/dev/null || {
+      echo "${md##*/} wrote: $(cut -d= -f2- "$TMP/label")"
+      return 1
+    }
+    n=$((n + 1))
+  done
+  # merge, question, check, several, done, none, quoted.
+  [ "$n" -eq 7 ]
+}
+
+asks_of() {  # <message> -> the asks the hook writes for it, compact
+  printf '%b' "$1" > "$TMP/msg.md"
+  rm -f "$TMP/label"
+  turn_end "$TMP/msg.md"
+  [ "$status" -eq 0 ] && cut -d= -f2- "$TMP/label" | jq -c .asks
+}
+
+@test "turn-end: a list beneath the line splits into asks; one after an inline action does not" {
+  [ "$(asks_of '**Your move:** merge https://github.com/a/b/pull/1.\n\nNotes:\n- foo')" = \
+    '[{"kind":"check","text":"merge https://github.com/a/b/pull/1.","subject":"https://github.com/a/b/pull/1"}]' ]
+  [ "$(asks_of '**Your move:**\n\n  + do a\n  + do b\n\nThen I will wait.')" = \
+    '[{"kind":"check","text":"do a"},{"kind":"check","text":"do b"}]' ]
+  [ "$(asks_of '**Your move:**\n1) do a\n2) say which')" = \
+    '[{"kind":"check","text":"do a"},{"kind":"question","text":"say which"}]' ]
+}
+
+@test "turn-end: a tilde fence is a command, and a fence closes only on its own delimiter" {
+  [ "$(asks_of '**Your move:** merge\n\n~~~\ngh pr merge 1\n~~~')" = \
+    '[{"kind":"merge","text":"merge","command":"gh pr merge 1"}]' ]
+  [ "$(asks_of '**Your move:** run it\n\n```\necho ~~~\n```\nlater')" = \
+    '[{"kind":"check","text":"run it","command":"echo ~~~"}]' ]
+  [ "$(asks_of '**Your move:** run `gh pr merge`')" = '[{"kind":"merge","text":"run `gh pr merge`"}]' ]
+}
+
+@test "turn-end: outside Herdr the hook writes nothing" {
+  TERMINAL=none turn_end "$INBOX_ASK/merge.md"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+}
+
+@test "turn-end: in a dispatched agent the hook writes nothing" {
+  turn_end "$INBOX_ASK/merge.md" a1
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+}
+
+@test "turn-end: a failing hc lets the turn end" {
+  HC_FAIL=get turn_end "$INBOX_ASK/merge.md"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+  HC_FAIL=label turn_end "$INBOX_ASK/merge.md"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "turn-end: with no final message the label is an empty list" {
+  : > "$TMP/empty.md"
+  turn_end "$TMP/empty.md"
+  [ "$status" -eq 0 ]
+  [ "$(cut -d= -f2- "$TMP/label")" = '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' ]
+}
+
+@test "the adapter runs a check on Stop as turn-end, with the final message" {
+  mkdir -p "$TMP/hooks/checks" "$TMP/hooks/adapters"
+  cp "$HOOKS/adapters/claude.sh" "$TMP/hooks/adapters/"
+  ln -s "$HOOKS/../scripts" "$TMP/scripts"
+  printf '#!/usr/bin/env bash\nprintf "%%s|%%s|%%s" "$DNBG_HOOK_EVENT" "$DNBG_HOOK_DISPATCHED" "$DNBG_HOOK_MESSAGE" > "%s"\n' \
+    "$TMP/seen" > "$TMP/hooks/checks/spy.sh"
+  chmod +x "$TMP/hooks/checks/spy.sh"
+  printf 'Done.\n\n**Done:** nothing is running; this session can be closed.\n' > "$TMP/msg.md"
+  XDG_STATE_HOME="$TMP/state" run "$TMP/hooks/adapters/claude.sh" check spy <<<"$(stop_payload "$TMP/msg.md")"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TMP/seen")" = "turn-end|0|$(cat "$TMP/msg.md")" ]
+}
+
 # --- missing dependencies: the gates must fail open --------------------------
 #
 # Exit 2 is the *only* status that blocks; Claude Code classes any other
@@ -684,6 +807,12 @@ run_hook_without_jq() {  # <hook-script> <payload>
 
 @test "with jq missing, write-retrospective.sh is not blocked" {
   run_hook_without_jq check-retrospectives.sh "$(bash_payload '"/p/write-retrospective.sh" --begin')"
+  [ "$status" -ne 2 ]
+}
+
+@test "with jq missing, the turn-end hook does not keep the turn going" {
+  printf '**Your move:** merge.\n' > "$TMP/msg.md"
+  run_hook_without_jq write-inbox-ask.sh "$(stop_payload "$TMP/msg.md")"
   [ "$status" -ne 2 ]
 }
 

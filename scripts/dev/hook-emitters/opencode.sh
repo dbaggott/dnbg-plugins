@@ -33,6 +33,7 @@ jq --argjson tools "$tools" '
   def missing: (.capabilities // []) | any(($tools[.] // "") == "");
   ([.[] | select(missing) | .check // empty]) as $dropped
   | map(select((.check // "") as $c | $dropped | index($c) | not))
+  | map(select(.event != "turn-end"))
   | map(
       if (.event | IN("session-start", "subagent-start", "pre-tool") | not)
       then error("opencode has no \(.event) hook") else . end

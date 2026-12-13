@@ -12,11 +12,12 @@
 # where the config goes, relative to the repo root.
 #
 # A list entry has an `event` (session-start, subagent-start, pre-tool,
-# post-tool), a `timeout` in seconds, and either `check`, a harness-neutral
-# check under hooks/checks/, or `run`, a hook script under hooks/. A tool
-# event's entry names the `capabilities` it fires on (shell, file-edit,
-# question, notify); an emitter leaves out an entry naming a capability its
-# harness has no tool for. A session-start entry may name a `source`.
+# post-tool, turn-end), a `timeout` in seconds, and either `check`, a
+# harness-neutral check under hooks/checks/, or `run`, a hook script under
+# hooks/. A tool event's entry names the `capabilities` it fires on (shell,
+# file-edit, question, notify); an emitter leaves out an entry naming a
+# capability its harness has no tool for. A session-start entry may name a
+# `source`.
 
 set -euo pipefail
 
