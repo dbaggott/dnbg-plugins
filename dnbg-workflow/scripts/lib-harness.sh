@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# What differs between coding-agent harnesses, behind one set of functions.
+# Sourced, never executed.
+#
+# Each harness's entries live in `harness/<name>.sh` beside this file, so a port
+# adds its own file and edits nothing here. An entry file defines:
+#
+#   harness_session_id                    this session's id, or nothing
+#   harness_plugin_root                   the plugin's root directory
+#   harness_tool <capability>             the tool name, or names joined by `|`,
+#                                         for shell, file-edit, question, notify
+#   harness_hook_dispatched <hook-json>   0 for the main session, 1 for a
+#                                         dispatched agent, from a hook's input
+#   harness_context_size [agent]          context-size.sh's result line
+#   harness_session_usage <nonce>         session-usage.sh's result lines
+#   harness_call_shell                    the current call's shell process: sets
+#                                         CALL_PID, CALL_START and CALL_COMMAND,
+#                                         or returns 2 when its argv is not in
+#                                         the shape the entry expects
+#
+# Everything else here is harness-neutral: which harness this is, dnbg's
+# session-state directory, and the hook liveness records.
+
+# The exit a hook check denies with, its reason on stdout (hooks/adapters/).
+DNBG_DENY=10
+
+LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# The harness this process runs under, from the variables each one sets in the
+# commands its agent runs. Codex comes before Claude because Codex hooks also
+# get `CLAUDE_PLUGIN_ROOT`. A hook adapter, which knows its harness, sets
+# DNBG_HARNESS. With nothing set it is Claude, today's only supported harness.
+harness_name() {
+  if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"
+  elif [ -n "${CODEX_THREAD_ID:-}${CODEX_SESSION_ID:-}" ]; then echo codex
+  elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then echo agy
+  elif [ -n "${OPENCODE_SESSION_ID:-}" ]; then echo opencode
+  else echo claude
+  fi
+}
+
+HARNESS=$(harness_name)
+case "$HARNESS" in
+  *[!a-z0-9-]*|'') HARNESS=unknown ;;
+esac
+if [ -f "$LIB_HARNESS_DIR/harness/$HARNESS.sh" ]; then
+  # shellcheck source=./harness/claude.sh
+  . "$LIB_HARNESS_DIR/harness/$HARNESS.sh"
+  HARNESS_SUPPORTED=1
+else
+  HARNESS_SUPPORTED=
+  harness_session_id() { :; }
+fi
+
+# A session id usable as one path segment, or nothing.
+harness_safe_id() {  # <id>
+  case "${1:-}" in
+    ''|.|..|*[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+  printf '%s\n' "$1"
+}
+
+# dnbg's state directory for <session> (default: this session), which nothing
+# outside dnbg writes. Prints nothing and returns 1 without a usable id.
+harness_state_dir() {  # [session]
+  local id
+  id=$(harness_safe_id "${1-$(harness_session_id)}") || return 1
+  printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/dnbg-plugins/$HARNESS/$id"
+}
+
+# --- hook liveness records ----------------------------------------------------
+#
+# Every hook records that it ran, in its session's state directory. The shell
+# pre-tool hook also records the command it was shown, as one new file under
+# `calls/<key>/`, an unclaimed run; nothing is ever updated in place, so calls
+# that overlap in one session need no lock. `harness_hooks_live` claims a run by
+# renaming it to name the call's shell process.
+
+# The key a command's runs are filed under.
+harness_command_key() {  # <command>
+  if command -v sha256sum >/dev/null 2>&1; then
+    printf '%s' "$1" | sha256sum | cut -c1-64
+  else
+    printf '%s' "$1" | shasum -a 256 | cut -c1-64
+  fi
+}
+
+# Writing is also when the garbage goes: session directories untouched for
+# three days, and this session's unclaimed runs over a day old. No approval
+# wait reaches a day, so that clock only bounds how long a run left by a call
+# that never reached its shell can be claimed by an identical later command.
+harness_sweep() {  # <state-dir>
+  find "${1%/*}" -mindepth 1 -maxdepth 1 -type d -mtime +3 -exec rm -rf {} + 2>/dev/null || true
+  [ -d "$1/calls" ] && find "$1/calls" -type f -name 'run.*' -mtime +0 -delete 2>/dev/null
+  return 0
+}
+
+harness_record_hook() {  # <session> <hook-name>
+  local dir
+  dir=$(harness_state_dir "$1") || return 0
+  mkdir -p "$dir/hooks" 2>/dev/null || return 0
+  touch "$dir" "$dir/hooks/$2" 2>/dev/null || true
+}
+
+harness_record_call() {  # <session> <command>
+  local dir calls
+  dir=$(harness_state_dir "$1") || return 0
+  calls="$dir/calls/$(harness_command_key "$2")"
+  mkdir -p "$calls" 2>/dev/null || return 0
+  mktemp "$calls/run.XXXXXX" >/dev/null 2>&1 || return 0
+  touch "$dir" 2>/dev/null || true
+  harness_sweep "$dir"
+}
+
+# Did dnbg's shell hook run for the call this process belongs to? Only the
+# entry scripts ask, claim-issue.sh and as-role.sh's role writes, and only with
+# a session id. No clock: an approval prompt or a long command earlier in the
+# call can sit between the hook and this check for any length of time.
+#
+# Passes when the call's command has a run already claimed by this shell
+# process, or claims one now. A rename is atomic, so of two checks racing for
+# one run, one wins and the other tries the next.
+#
+# Prints nothing and returns 0 when live or when there is no session id.
+# Otherwise prints a reason and a line saying what to do, and returns 1:
+#   hooks-not-live      no run left for this command
+#   unreadable-command  the shell's argv is not in the shape this harness's
+#                       entry expects
+harness_hooks_live() {
+  local dir calls run claimed CALL_PID CALL_START CALL_COMMAND
+  dir=$(harness_state_dir) || return 0
+  [ -n "$HARNESS_SUPPORTED" ] || return 0
+  if ! harness_call_shell; then
+    echo unreadable-command
+    echo "dnbg cannot read this harness's command line ($HARNESS), so it cannot check that its hooks ran. Update dnbg; the hooks themselves are not the problem."
+    return 1
+  fi
+  calls="$dir/calls/$(harness_command_key "$CALL_COMMAND")"
+  claimed="$calls/claimed-$CALL_PID-$CALL_START"
+  [ -e "$claimed" ] && return 0
+  for run in "$calls"/run.*; do
+    [ -e "$run" ] || continue
+    mv "$run" "$claimed" 2>/dev/null && return 0
+  done
+  echo hooks-not-live
+  echo "dnbg's hooks did not run for this command, so nothing is being enforced. Enable the dnbg-workflow plugin, grant its hooks trust if this harness asks for it, or start a fresh session, then run the command again."
+  return 1
+}

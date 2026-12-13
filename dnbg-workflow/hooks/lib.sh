@@ -8,6 +8,8 @@
 # Every option, its source and its default are scripts/options.sh's.
 # shellcheck source=../scripts/options.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../scripts/options.sh"
+# shellcheck source=../scripts/lib-harness.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/lib-harness.sh"
 
 # The layered strips below are fragile. If another fix is needed, stop patching
 # and parse the URL once into (scheme, user, host, port, path), then answer both

@@ -58,7 +58,11 @@
 #
 # Reasons: bad-args, bad-repo, unsupported-forge, unknown-role, bad-role-data,
 # bad-config, not-configured, shared-identity, no-login, credential,
-# operator-auth.
+# operator-auth, and, for a role write only, hooks-not-live and
+# unreadable-command: with a session id, a role write first checks that dnbg's
+# hooks ran for this call (lib-harness.sh, `harness_hooks_live`), and runs
+# nothing when they did not. The read-only modes, and the credential
+# git-credential-as-role.sh asks for, never check.
 #
 # Only GitHub is implemented. A backend is the four `<forge>_*` functions
 # below, chosen at the single `case` in `forge_of`.
@@ -67,6 +71,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=./lib-role.sh
 . "$HERE/lib-role.sh"
+# shellcheck source=./lib-harness.sh
+. "$HERE/lib-harness.sh"
 
 MODE=""   # set before fail() can run, so it knows which channel to use
 
@@ -251,6 +257,11 @@ case "${1:-}" in
     MODE=credential
     [ "$#" -ge 4 ] && [ "$3" = -- ] || fail bad-args "usage: as-role.sh <role> <repo> -- <cmd…>"
     ROLE="$1"; check_role "$ROLE"; parse_repo "$2"; forge_of; shift 3
+    # git-credential-as-role.sh answering git is not an agent's call.
+    if ! { [ "$#" -eq 2 ] && [ "${1##*/}" = git-credential-as-role.sh ] && [ "$2" = --answer ]; } &&
+       ! LIVE=$(harness_hooks_live); then
+      fail "${LIVE%%$'\n'*}" "${LIVE#*$'\n'}"
+    fi
     check_distinct; resolve_tier "$ROLE"
     if [ "$TIER" = bot ]; then
       LOGIN=$("${FORGE}_login" "$ROLE")

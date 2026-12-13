@@ -5,12 +5,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/inject-rules.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh run inject-rules.sh",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/role-fallback-notice.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh run role-fallback-notice.sh",
             "timeout": 10
           }
         ]
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/setup-nudge.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh run setup-nudge.sh",
             "timeout": 10
           }
         ]
@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/inject-rules-subagent.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh run inject-rules-subagent.sh",
             "timeout": 10
           }
         ]
@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/check-worktree.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check check-worktree",
             "timeout": 10
           }
         ]
@@ -53,12 +53,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/check-issue-create.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check record-call",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/check-retrospectives.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check check-issue-create",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check check-retrospectives",
             "timeout": 10
           }
         ]
@@ -68,7 +73,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/check-picker-notify.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check check-picker-notify",
             "timeout": 10
           }
         ]
@@ -80,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/check-picker-notify.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check check-picker-notify",
             "timeout": 10
           }
         ]

@@ -20,7 +20,8 @@
 # release with any other id, or none, is ignored. A later `Handed over by` line
 # carrying that same id leaves the claim in place and sets `handed_over=1`: its
 # session gave the issue to whichever session claims it next. OWN needs
-# that id to equal this session's (`${CLAUDE_CODE_SESSION_ID:0:8}`); every other
+# that id to equal the first 8 characters of this session's id
+# (lib-harness.sh); every other
 # claimed state is FOREIGN, and `claim=none` there means the claim carries no id
 # a session could have written: marks applied by hand, a claim predating ids, or
 # one made where no session id was exported. `assignees` and `labels` (the
@@ -45,6 +46,12 @@
 #   result=ERROR reason=bad-args|unsupported-forge|not-own|claim-write|role|<a read's reason> now=<iso>
 # `claim-write` there means a mark may still be in place.
 #
+# Every mode first checks, with a session id, that dnbg's hooks ran for this
+# call (lib-harness.sh, `harness_hooks_live`). When they did not, it writes and
+# reads nothing:
+#   result=ERROR reason=hooks-not-live|unreadable-command now=<iso>
+# with what to do on stderr.
+#
 # With `--handover`, the same OWN check, then one comment, `Handed over by an
 # agent session (<id>).`, and nothing else: the label, the assignee and the
 # claim stay, so the issue never reads as unclaimed before the next session
@@ -67,6 +74,8 @@ unset GH_TOKEN
 
 # shellcheck source=./lib-role.sh
 . "$(dirname "$0")/lib-role.sh"
+# shellcheck source=./lib-harness.sh
+. "$(dirname "$0")/lib-harness.sh"
 
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 fail() { echo "result=ERROR reason=$1 now=$(now_iso)"; exit 0; }
@@ -98,7 +107,11 @@ case "$STAMP" in *[!0-9A-Za-z.+-]*) fail bad-args ;; esac
 FORGE="${FORGE:-github}"
 [ "$FORGE" = github ] || fail unsupported-forge
 
-SID="${CLAUDE_CODE_SESSION_ID:-}"; SID="${SID:0:8}"
+if ! LIVE=$(harness_hooks_live); then
+  printf '%s\n' "${LIVE#*$'\n'}" >&2
+  fail "${LIVE%%$'\n'*}"
+fi
+SID=$(harness_session_id); SID="${SID:0:8}"
 
 AS_ROLE="$(dirname "$0")/as-role.sh"
 # Ask the resolver, in this shell so a refusal exits the script: ANSWER holds
