@@ -267,6 +267,42 @@ jobs:
           done < <(jq -r '.plugins[].source | select(type == "string")' .claude-plugin/marketplace.json)
           [ "$checked" -gt 0 ] || { echo "::error::no plugin has an agy manifest"; exit 1; }
 
+      - name: Verify each Codex manifest matches its Claude manifest
+        if: ${{ !cancelled() }}
+        # A plugin that ships on Codex has a third manifest,
+        # `.codex-plugin/plugin.json`. The release script writes the version
+        # into it too; this catches it drifting apart.
+        run: |
+          set -euo pipefail
+          fail=0
+          fields='{name, version, description}'
+          while IFS= read -r source; do
+            source=${source#./}
+            if [ "$(jq -S "$fields" "$source/.codex-plugin/plugin.json")" != "$(jq -S "$fields" "$source/.claude-plugin/plugin.json")" ]; then
+              echo "::error::${source}: .codex-plugin/plugin.json and .claude-plugin/plugin.json differ"
+              fail=1
+            else
+              echo "  ${source} ok"
+            fi
+          done < <(jq -r '.plugins[].source.path' .agents/plugins/marketplace.json)
+          exit "$fail"
+
+      - name: Install the Codex CLI
+        if: ${{ !cancelled() }}
+        # Pinned to the floor docs/requirements.md states, bumped by hand. Into
+        # a prefix of its own: a global install cannot write the runner's
+        # system directories.
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/codex" @openai/codex@0.177.3
+          echo "$RUNNER_TEMP/codex/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Load every plugin that ships on Codex
+        if: ${{ !cancelled() }}
+        # The plugins install from the repo's Codex marketplace and load their
+        # skills and hooks, with no sign-in and no model call.
+        run: scripts/dev/codex-check.sh
+
       - name: Install Claude Code
         if: ${{ !cancelled() }}
         # The runner does not ship it. This is the cost of the step below; if

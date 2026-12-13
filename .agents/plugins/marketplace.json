@@ -1,0 +1,33 @@
+{
+  "name": "dnbg",
+  "plugins": [
+    {
+      "name": "dnbg-practices",
+      "source": {
+        "source": "local",
+        "path": "./dnbg-practices"
+      }
+    },
+    {
+      "name": "dnbg-workflow",
+      "source": {
+        "source": "local",
+        "path": "./dnbg-workflow"
+      }
+    },
+    {
+      "name": "dnbg-work-summary",
+      "source": {
+        "source": "local",
+        "path": "./dnbg-work-summary"
+      }
+    },
+    {
+      "name": "dnbg-agent-summaries",
+      "source": {
+        "source": "local",
+        "path": "./dnbg-agent-summaries"
+      }
+    }
+  ]
+}

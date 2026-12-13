@@ -7,6 +7,7 @@
 | Claude Code | v2.1.207 |
 | Google Antigravity CLI (`agy`) | v1.5.30 |
 | opencode | v2.5.1 |
+| OpenAI Codex CLI | v0.177.3 |
 
 ## Claude Code
 

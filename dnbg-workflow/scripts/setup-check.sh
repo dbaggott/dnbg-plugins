@@ -19,6 +19,7 @@
 #   check=plugins state=<ok|unknown> self=<plugin@marketplace|none> installed=<plugin,…|none>
 #   check=auto-update state=<on|off|unknown> [marketplace=<name>]
 #   check=plugin-options plugin=<name> state=<ok|unknown> [values=<json>]
+#   check=<harness check> state=<ok|open|unknown> …
 #   result=OK setup=<complete|incomplete> open=<check,…|none>
 #   result=ERROR reason=bad-args
 #
@@ -32,6 +33,10 @@
 # `version-stamp`, `auto-run-spec-reviews`, `auto-start-pr-reviewer`,
 # `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and
 # `plugin-options` are never open.
+#
+# The harness's own checks are its lib-harness.sh entry's,
+# `harness_setup_checks`, open at `state=open`; on Codex, `codex-sandbox` and
+# `codex-trust`.
 #
 # `client` is the running harness's version and floor, from its lib-harness.sh
 # entries, and at `below` ends on `update=` and the harness's instruction for
@@ -209,6 +214,12 @@ else
   echo "check=plugins state=unknown self=none installed=none"
   echo "check=auto-update state=unknown"
 fi
+
+while IFS= read -r LINE; do
+  [ -n "$LINE" ] || continue
+  echo "$LINE"
+  if [[ $LINE =~ ^check=([a-z0-9-]+)\ state=open ]]; then open "${BASH_REMATCH[1]}"; fi
+done < <(harness_setup_checks)
 
 if [ -z "$OPEN" ]; then
   echo "result=OK setup=complete open=none"
