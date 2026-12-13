@@ -24,6 +24,8 @@ process.env.XDG_CONFIG_HOME = path.join(TMP, "xdg-config")
 process.env.XDG_STATE_HOME = path.join(TMP, "xdg-state")
 process.env.DNBG_WORKFLOW_OWNERS = "acme-corp"
 process.env.DNBG_WORKFLOW_SETUP_NOTICE = "false"
+// The scripts run from this checkout, which no install prefix matches.
+process.env.DNBG_HARNESS = "opencode"
 
 const git = (...args: string[]) => execFileSync("git", ["-C", REPO, ...args], { stdio: "pipe" })
 

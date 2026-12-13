@@ -24,7 +24,6 @@
 
 set -e
 HOOKS=$(cd "$(dirname "$0")/.." && pwd)
-export DNBG_HARNESS=opencode
 # shellcheck source=../../scripts/lib-harness.sh
 . "$HOOKS/../scripts/lib-harness.sh"
 

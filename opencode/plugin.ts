@@ -140,7 +140,6 @@ export default {
     const hooks = loadHooks()
     const env = {
       CLAUDE_PLUGIN_ROOT: WORKFLOW,
-      DNBG_HARNESS: "opencode",
       DNBG_OPENCODE_VERSION: String(ctx.app?.version ?? ""),
     }
 

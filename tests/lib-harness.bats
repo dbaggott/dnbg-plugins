@@ -61,6 +61,10 @@ install_at() {  # <dir>
   run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a ANTIGRAVITY_ROOT_CONVERSATION_ID=a \
     bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
   [ "$output" = "claude $SID" ]
+  lib=$(install_at "$home/.cache/opencode/npm/git-dnbg-plugins-0d/179/node_modules/dnbg-plugins/dnbg-workflow")
+  run env HOME="$home" OPENCODE_SESSION_ID=o ANTIGRAVITY_CONVERSATION_ID=a \
+    bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "opencode o" ]
 }
 
 @test "a copy no harness installed is Claude's, unless DNBG_HARNESS names one" {

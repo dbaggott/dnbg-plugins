@@ -85,7 +85,7 @@ you want it.
 Reference issues and PRs by full URL rather than `#19` — it is the only form
 that stays clickable and unambiguous when copied between surfaces.
 
-## Two mechanics you cannot guess
+## Mechanics you cannot guess
 
 **A change under a plugin directory needs a changelog fragment.** This one is a
 CI gate, and not for the reason you would assume: a plugin's version is Claude
@@ -96,6 +96,13 @@ is silent and can sit for months. Add
 [`changelog.d/README.md`](changelog.d/README.md). If your change has no
 user-visible effect, end one commit's message with a `No-changelog: <why users
 see no change>` trailer instead.
+
+**A plugin loaded from a checkout runs as Claude Code's unless you say otherwise.**
+`lib-harness.sh` tells the harness from where its copy is installed, so it
+cannot tell from a checkout. To run another harness on your working tree, such
+as opencode with the checkout as a local plugin, export `DNBG_HARNESS=<name>`
+(`opencode`) in the shell you start it from. Without that, its hooks and
+scripts run with Claude's entries.
 
 **You can run CI's checks locally.** From the repo root:
 

@@ -13,6 +13,11 @@
 # a documented interface (observed on 2.5.1), which is why every reader below
 # fails with a reason rather than a guessed number.
 
+# `opencode plugin add` installs the package as an npm dependency, under
+# <cache dir>/opencode/npm/<source>/<id>/node_modules/<package name>
+# (observed on 2.5.1).
+harness_install_patterns() { echo '*/opencode/npm/*/node_modules/dnbg-plugins/dnbg-workflow/'; }
+
 harness_session_id() { printf '%s\n' "${OPENCODE_SESSION_ID:-}"; }
 
 harness_plugin_root() {
