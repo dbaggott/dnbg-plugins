@@ -44,6 +44,26 @@ EOF
   exit 0
 fi
 
+# Under any other harness the checks would read agy's input with that one's
+# tool names and identities, and let every call through. That happens when the
+# copy sits where no harness_install_patterns line of agy's matches, so each
+# check is a deny that says where the copy is and how to fix it, and the rules'
+# entry says so once per conversation: every conversation runs both of its
+# entries, so only the main one speaks.
+if [ "$HARNESS" != agy ]; then
+  COPY=$(cd "$HOOKS/.." && pwd -P)
+  FIX="Install it with \`agy plugin install\`, or, to run it from a repo checkout, set DNBG_HARNESS=agy."
+  case "$MODE:$NAME:${3:-}" in
+    check:*) deny "dnbg-workflow at $COPY is not where agy installs plugins, so it reads as $HARNESS's copy and its $NAME check cannot run; this call is blocked rather than let through unchecked. $FIX" ;;
+    run:inject-rules.sh:main)
+      jq -n -c --arg m "## dnbg-workflow: enforcement is INACTIVE (this copy is not agy's install)
+
+dnbg-workflow at \`$COPY\` is not where agy installs plugins, so its hooks read as $HARNESS's: the always-on rules and this harness's capability block were not loaded, and every shell command and file edit is blocked, each with this reason. $FIX" \
+        '{injectSteps: [{systemMessage: {systemMessage: $m}}]}' ;;
+  esac
+  exit 0
+fi
+
 INPUT=$(cat)
 SESSION=$(printf '%s' "$INPUT" | jq -r '.conversationId // empty' 2>/dev/null)
 DISPATCHED=$(harness_hook_dispatched "$INPUT" 2>/dev/null) || DISPATCHED=0

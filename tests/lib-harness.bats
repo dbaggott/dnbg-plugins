@@ -54,6 +54,9 @@ install_at() {  # <dir>
   lib=$(install_at "$home/.gemini/config/plugins/dnbg-workflow")
   run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
   [ "$output" = "agy a" ]
+  lib=$(install_at "$BATS_TEST_TMPDIR/workspace/.agents/plugins/dnbg-workflow")
+  run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "agy a" ]
   lib=$(install_at "$CLAUDE_CONFIG_DIR/plugins/cache/dnbg/dnbg-workflow/2026.12.1")
   run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a ANTIGRAVITY_ROOT_CONVERSATION_ID=a \
     bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
@@ -75,7 +78,7 @@ install_at() {  # <dir>
   run git -C "$root" grep -n -E 'CLAUDE_CODE_SESSION_ID|ANTIGRAVITY_[A-Z_]+|CODEX_(THREAD|SESSION)_ID|OPENCODE_SESSION_ID' -- \
     'dnbg-*' ':!dnbg-workflow/scripts/harness/*' ':!*.md' ':!dnbg-workflow/evals/*'
   [ -z "$output" ] || { echo "$output"; false; }
-  run git -C "$root" grep -n 'DNBG_HARNESS' -- 'dnbg-*' ':!*.md'
+  run git -C "$root" grep -n -E '\$\{?DNBG_HARNESS' -- 'dnbg-*' ':!*.md'
   [ "$(cut -d: -f1 <<<"$output" | sort -u)" = dnbg-workflow/scripts/lib-harness.sh ] || { echo "$output"; false; }
 }
 

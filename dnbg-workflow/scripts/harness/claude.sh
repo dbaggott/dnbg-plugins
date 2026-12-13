@@ -13,7 +13,7 @@
 
 # Claude Code copies an installed plugin to
 # <config dir>/plugins/cache/<marketplace>/<plugin>/<version>.
-harness_install_prefix() { echo '*/plugins/cache/*/dnbg-workflow/'; }
+harness_install_patterns() { echo '*/plugins/cache/*/dnbg-workflow/'; }
 
 harness_session_id() { printf '%s\n' "${CLAUDE_CODE_SESSION_ID:-}"; }
 

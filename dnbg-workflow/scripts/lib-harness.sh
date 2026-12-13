@@ -5,10 +5,10 @@
 # Each harness's entries live in `harness/<name>.sh` beside this file, so a port
 # adds its own file and edits nothing here. An entry file defines:
 #
-#   harness_install_prefix                a case pattern matching the start of
-#                                         this harness's installed copy of
-#                                         dnbg-workflow's directory, with a
-#                                         trailing `/`
+#   harness_install_patterns              case patterns, one per line, each
+#                                         matching the start of an installed
+#                                         copy of dnbg-workflow's directory, with
+#                                         a trailing `/`
 #   harness_session_id                    this session's id, or nothing
 #   harness_root_session_id               the id of the session at the root of
 #                                         this one's dispatch tree, which is this
@@ -57,22 +57,25 @@ DNBG_DENY=10
 LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # The harness this process runs under, from the install the library was loaded
-# from: the entry file whose harness_install_prefix matches dnbg-workflow's
-# directory names it. The environment decides nothing here, since a harness
-# started from another's shell inherits that one's variables; each entry reads
-# its own variables once the harness is known (decision log 2026-12-13, 200-D4).
+# from: the entry file with a harness_install_patterns line that matches
+# dnbg-workflow's directory names it. The environment decides nothing here,
+# since a harness started from another's shell inherits that one's variables;
+# each entry reads its own variables once the harness is known (decision log
+# 2026-12-13, 200-D4).
 # DNBG_HARNESS overrides it, for a run from a repo checkout such as the tests.
 # A copy no entry claims, a checkout without the override, is Claude's.
 harness_name() {
   if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"; return; fi
-  local dir entry prefix
+  local dir entry patterns pattern
   dir="$(cd "$LIB_HARNESS_DIR/.." && pwd -P)/"
   for entry in "$LIB_HARNESS_DIR"/harness/*.sh; do
     # shellcheck disable=SC1090  # each entry file in turn
-    prefix=$(. "$entry" >/dev/null 2>&1; harness_install_prefix 2>/dev/null) || continue
-    [ -n "$prefix" ] || continue
-    # shellcheck disable=SC2254  # the prefix is a pattern
-    case "$dir" in $prefix*) basename "$entry" .sh; return ;; esac
+    patterns=$(. "$entry" >/dev/null 2>&1; harness_install_patterns 2>/dev/null) || continue
+    while IFS= read -r pattern; do
+      [ -n "$pattern" ] || continue
+      # shellcheck disable=SC2254  # each line is a pattern
+      case "$dir" in $pattern*) basename "$entry" .sh; return ;; esac
+    done <<<"$patterns"
   done
   echo claude
 }

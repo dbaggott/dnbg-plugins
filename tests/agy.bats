@@ -347,6 +347,28 @@ record() {  # <command>
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
+# A copy outside agy's install paths reads as Claude's, whose tool names and
+# identities would let every agy call through.
+@test "a copy that does not read as agy's denies every check, and its rules' entry says why once" {
+  unset DNBG_HARNESS
+  tool_input write_file "$(jq -cn --arg p "$TMP/elsewhere.txt" '{Path: $p}')" > "$TMP/in"
+  adapter "$HOOKS/adapters/agy.sh" check check-worktree < "$TMP/in"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .decision <<<"$output")" = deny ]
+  local reason
+  reason=$(jq -r .reason <<<"$output")
+  [[ "$reason" == "dnbg-workflow at $(cd "$WORKFLOW" && pwd -P) is not where agy installs plugins"* ]]
+  [[ "$reason" == *"agy plugin install"*"DNBG_HARNESS=agy"* ]]
+  session_input "$CID" "$CID" > "$TMP/main"
+  adapter "$HOOKS/adapters/agy.sh" run inject-rules.sh main < "$TMP/main"
+  [ "$status" -eq 0 ]
+  [[ "$(jq -r '.injectSteps[0].systemMessage.systemMessage' <<<"$output")" == "## dnbg-workflow: enforcement is INACTIVE (this copy is not agy's install)"* ]]
+  adapter "$HOOKS/adapters/agy.sh" run inject-rules.sh dispatched < "$TMP/main"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  adapter "$HOOKS/adapters/agy.sh" run setup-nudge.sh main < "$TMP/main"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
 @test "a tool call with no name has no capability" {
   with_check capability 'echo "cap=$DNBG_HOOK_CAPABILITY"; exit 10'
   jq -cn '{hookEventName: "PreToolUse", conversationId: "c", toolCall: {args: {}}}' > "$TMP/in"
