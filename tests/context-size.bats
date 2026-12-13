@@ -127,7 +127,7 @@ setup() {
   run "$SIZE" --agent=bc35770e-792f-49a8-8994-77ee87ae17f7
   [ "$status" -eq 2 ]
   [ "${lines[0]}" = "result=ERROR reason=bad-args" ]
-  # nor is opencode's.
+  # Nor is opencode's.
   run "$SIZE" --agent=ses_d8fbf94a7ffexmdtc5smOX0tfh
   [ "$status" -eq 2 ]
   run "$SIZE" --agent=

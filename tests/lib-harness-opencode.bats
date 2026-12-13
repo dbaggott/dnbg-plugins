@@ -42,6 +42,19 @@ store() {
   [ "${lines[1]}" = "$XDG_STATE_HOME/dnbg-plugins/opencode/$MAIN" ]
 }
 
+@test "a dispatched agent's root session and claim id are its dispatcher's, from the store" {
+  store
+  OPENCODE_SESSION_ID=$CHILD lib 'harness_root_session_id; harness_claim_id'
+  [ "$output" = "$MAIN"$'\n'"${MAIN: -8}" ]
+  lib 'harness_root_session_id; harness_claim_id'
+  [ "$output" = "$MAIN"$'\n'"${MAIN: -8}" ]
+}
+
+@test "without the store, the root is the session itself" {
+  OPENCODE_SESSION_ID=$CHILD lib 'harness_root_session_id; harness_claim_id'
+  [ "$output" = "$CHILD"$'\n'"${CHILD: -8}" ]
+}
+
 @test "opencode's tool names per capability, and no notification tool" {
   lib 'for c in shell file-edit question; do harness_tool $c; done; harness_tool notify || echo none'
   [ "$output" = $'shell\nedit|write|patch\nquestion\nnone' ]

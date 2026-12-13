@@ -21,6 +21,29 @@ harness_plugin_root() {
   fi
 }
 
+# A dispatched agent runs in a child session of its own, so the root is found
+# by following `parent_id` up opencode's store from this session (decision log
+# 2026-12-13, 199-D4). Without the store, the root is this session, which makes
+# a dispatcher's claim read as foreign: closed, not open.
+harness_root_session_id() {
+  local sid parent hops=0
+  sid=$(_opencode_sid "${OPENCODE_SESSION_ID:-}") || return 0
+  while [ "$hops" -lt 64 ]; do
+    parent=$(_opencode_query "select coalesce(parent_id, '') from session_v2 where id = '$sid';") || break
+    _opencode_sid "$parent" >/dev/null || break
+    sid=$parent hops=$((hops + 1))
+  done
+  printf '%s\n' "$sid"
+}
+
+# The id's random tail: its head is a time, alike for sessions started close
+# together.
+harness_claim_id() {
+  local root
+  root=$(harness_root_session_id)
+  [ -z "$root" ] || printf '%s\n' "${root: -8}"
+}
+
 # opencode gives the agent no notification tool (parent C13).
 harness_tool() {  # <capability>
   case "$1" in

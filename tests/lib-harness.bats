@@ -82,6 +82,13 @@ install_at() {  # <dir>
   [ "$(cut -d: -f1 <<<"$output" | sort -u)" = dnbg-workflow/scripts/lib-harness.sh ] || { echo "$output"; false; }
 }
 
+@test "Claude's root session is its own, and its claim id is that id's first 8 characters" {
+  lib 'harness_root_session_id; harness_claim_id'
+  [ "$output" = "$SID"$'\n'"${SID:0:8}" ]
+  run env -u CLAUDE_CODE_SESSION_ID bash -c ". '$LIB'; harness_claim_id"
+  [ -z "$output" ]
+}
+
 @test "the session-state directory is per harness and session under XDG_STATE_HOME" {
   lib 'harness_state_dir; harness_state_dir other-session'
   [ "${lines[0]}" = "$XDG_STATE_HOME/dnbg-plugins/claude/$SID" ]
