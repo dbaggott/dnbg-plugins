@@ -18,11 +18,12 @@ export default class Inbox extends View {
   init(_props, cx) {
     this.groups = [];
     this.failures = [];
-    this.messages = new Map();
-    this.busy = new Set();
-    // Keys whose press succeeded, held busy until a fetch started after the
-    // press has drawn the list again: key -> the fetch count at the press.
-    this.settling = new Map();
+    // What a card or group header shows beyond its item, by key:
+    // { message?, pressing?, settling? }. pressing is a press whose act has
+    // not returned; settling is the fetch count at a press that succeeded,
+    // whose buttons stay disabled until a fetch started after it has drawn
+    // the list. refresh drops an entry once its key is gone and it is idle.
+    this.marks = new Map();
     this.fetches = 0;
     // Each machine's last good answer, kept while a fetch of it fails.
     this.answered = new Map();
@@ -65,9 +66,11 @@ export default class Inbox extends View {
         this.failures = answers.filter((a) => a.error);
         const cards = this.groups.flatMap((g) => g.cards.map((c) => c.key));
         const live = new Set([...cards, ...this.groups.map((g) => g.key)]);
-        for (const key of this.messages.keys()) if (!live.has(key)) this.messages.delete(key);
+        for (const [key, m] of this.marks) {
+          if (m.settling !== undefined && m.settling < fetch) delete m.settling;
+          if (!m.pressing && (!live.has(key) || (m.message === undefined && m.settling === undefined))) this.marks.delete(key);
+        }
         if (this.pending && !live.has(this.pending.key)) this.cancel();
-        for (const [key, at] of this.settling) if (at < fetch) this.settling.delete(key);
         const badge = badgeText(cards.length);
         if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
       } finally {
@@ -115,9 +118,15 @@ export default class Inbox extends View {
     this.pending = null;
   }
 
+  mark(key) {
+    if (!this.marks.has(key)) this.marks.set(key, {});
+    return this.marks.get(key);
+  }
+
   act(cx, key, itemId, machine, action, input) {
-    this.busy.add(key);
-    this.messages.delete(key);
+    const m = this.mark(key);
+    m.pressing = true;
+    delete m.message;
     cx.notify();
     cx.spawn(async (cx) => {
       let outcome;
@@ -126,10 +135,11 @@ export default class Inbox extends View {
       } catch (e) {
         outcome = { refetch: false, message: String(e?.message ?? e) };
       }
-      this.busy.delete(key);
-      if (outcome.message) this.messages.set(key, outcome.message);
+      const m = this.mark(key);
+      delete m.pressing;
+      if (outcome.message) m.message = outcome.message;
       if (outcome.refetch) {
-        this.settling.set(key, this.fetches);
+        m.settling = this.fetches;
         this.refresh(cx);
       }
       cx.notify();
@@ -148,7 +158,8 @@ export default class Inbox extends View {
   // theirs asks for beneath them.
   actions(key, itemId, machine, actions) {
     const t = theme();
-    const busy = this.busy.has(key) || this.settling.has(key);
+    const m = this.marks.get(key);
+    const busy = Boolean(m?.pressing) || m?.settling !== undefined;
     const row = h_flex().gap(6).flex_wrap().children(actions.map((a) =>
       this.button(`${key}-${a.id}`, a.label, (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); }, busy)));
     const p = this.pending?.key === key ? this.pending : null;
@@ -175,11 +186,17 @@ export default class Inbox extends View {
       .text_size(10.5).font_medium().text_color(color).child(kind.toUpperCase()));
   }
 
+  // The message the last press on a key left, beneath what it pressed.
+  message(el, key) {
+    const message = this.marks.get(key)?.message;
+    return el.when(message !== undefined, (el) => el.child(div().text_size(11.5).text_color(theme().blocked).child(message)));
+  }
+
   card(group, card) {
     const t = theme();
     const { item } = card;
     const lines = (text) => text.split("\n").map((line) => div().child(line || " "));
-    return v_flex().id(card.key).gap(8).p(10).rounded(8).border_1().border_color(t.input).bg(t.background).shadow_sm()
+    return this.message(v_flex().id(card.key).gap(8).p(10).rounded(8).border_1().border_color(t.input).bg(t.background).shadow_sm()
       .child(this.kindLabel(item.ask.kind))
       .child(v_flex().text_size(12.5).text_color(t.foreground).children(lines(item.ask.text)))
       .when(Boolean(item.ask.options?.length), (el) => el.child(v_flex().text_size(12).text_color(t.muted)
@@ -187,8 +204,7 @@ export default class Inbox extends View {
       .when(Boolean(item.ask.command), (el) => el.child(div().p(6).rounded(4).bg(t.surface).text_size(11.5).text_color(t.muted).child(item.ask.command)))
       .when(Boolean(item.subject), (el) => el.child(v_flex().text_size(11.5).text_color(t.muted)
         .child(div().truncate().child(item.subject.url))
-        .children((item.subject.facts ?? []).map((f) => div().child(`${f.name}: ${f.value}`)))))
-      .when(this.messages.has(card.key), (el) => el.child(div().text_size(11.5).text_color(t.blocked).child(this.messages.get(card.key))))
+        .children((item.subject.facts ?? []).map((f) => div().child(`${f.name}: ${f.value}`))))), card.key)
       .child(div().pt(8).border_t_1().border_color(t.border)
         .child(this.actions(card.key, item.id, group.machine, card.actions)));
   }
@@ -196,12 +212,11 @@ export default class Inbox extends View {
   group(group) {
     const t = theme();
     return v_flex().rounded(10).border_1().border_color(t.border).bg(t.surface)
-      .child(v_flex().gap(4).px(10).py(8).border_b_1().border_color(t.border)
+      .child(this.message(v_flex().gap(4).px(10).py(8).border_b_1().border_color(t.border)
         .child(h_flex().gap(6).items_center()
           .child(div().w(8).h(8).rounded(4).bg(t[group.agent.status] ?? t.unknown))
           .child(div().flex_1().truncate().text_size(12.5).font_semibold().text_color(t.foreground).child(group.agent.title || group.agent.address)))
-        .child(div().truncate().text_size(11).text_color(t.muted).child(group.agent.where))
-        .when(this.messages.has(group.key), (el) => el.child(div().text_size(11.5).text_color(t.blocked).child(this.messages.get(group.key))))
+        .child(div().truncate().text_size(11).text_color(t.muted).child(group.agent.where)), group.key)
         .child(div().pt(2).child(this.actions(group.key, group.actionItem, group.machine, group.actions))))
       .child(v_flex().gap(8).p(8).children(group.cards.map((c) => this.card(group, c))));
   }
