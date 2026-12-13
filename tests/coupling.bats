@@ -265,8 +265,8 @@ unconfigured_options() {  # <plugin>
   hits=$(cd "$ROOT" && git grep -n 'CLAUDE_PLUGIN_OPTION_\|user_config\.' -- ':!CHANGELOG.md' ':!tests/coupling.bats' || true)
   [ -z "$hits" ] || { echo "$hits"; false; }
   hits=$(cd "$ROOT" && git grep -nE '\.claude/dnbg([^-]|$)|config/dnbg([^-]|$)|share/dnbg([^-]|$)' -- \
-    ':!CHANGELOG.md' ':!changelog.d' ':!tests/coupling.bats' ':!tests/setup-nudge.bats' ':!tests/options.bats' \
-    ':!dnbg-workflow/scripts/options-admin.sh' ':!dnbg-workflow/hooks/setup-nudge.sh' ':!docs/configuration.md' || true)
+    ':!CHANGELOG.md' ':!changelog.d' ':!tests/coupling.bats' ':!tests/session-start.bats' ':!tests/options.bats' \
+    ':!dnbg-workflow/scripts/options-admin.sh' ':!docs/configuration.md' || true)
   [ -z "$hits" ] || { echo "$hits"; false; }
 }
 
