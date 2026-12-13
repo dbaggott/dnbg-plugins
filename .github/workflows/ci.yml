@@ -336,6 +336,20 @@ jobs:
             exit 1
           }
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          go-version-file: dnbg-inbox/core/go.mod
+          cache-dependency-path: dnbg-inbox/core/go.sum
+
+      - name: Vet and test the dnbg-inbox core
+        if: ${{ !cancelled() }}
+        working-directory: dnbg-inbox/core
+        run: |
+          set -euo pipefail
+          go vet ./...
+          go test ./...
+
       - name: Test the hooks modules
         if: ${{ !cancelled() }}
         # A plugin that runs as a hooks module carries `*.test.ts(x)` files that
