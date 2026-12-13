@@ -72,7 +72,7 @@ Herdr, from a checkout of this repo, link the mod into Herdr's mods folder
 and dock it:
 
 ```bash
-ln -s "$PWD/dnbg-inbox/surfaces/herdr-mod" ~/.config/herdr-app/mods/dnbg-inbox
+ln -s "$PWD/dnbg-inbox/surfaces/herdr-mod" "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/dnbg-inbox"
 dnbg-inbox/surfaces/herdr-mod/dock.sh
 ```
 
@@ -81,10 +81,11 @@ whichever space or tab is shown. Herdr's own layouts are read-only, so it
 works on a personal layout: it clones Herdr's `main` layout as
 `herdr-inbox` unless that exists (`dock.sh <name>` names another), adds the
 mod as a block once, and switches to it. It needs a running Herdr window and
-`jq`. The Dock badge is kept while the inbox is shown.
+`jq`. The Dock badge is kept while the inbox is shown, and cleared when it closes.
 
 Herdr does not see changes behind the symlink. After updating the checkout,
-`touch -h ~/.config/herdr-app/mods/dnbg-inbox` reloads the mod.
+`touch -h "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/dnbg-inbox"`
+reloads the mod.
 
 ## Develop
 

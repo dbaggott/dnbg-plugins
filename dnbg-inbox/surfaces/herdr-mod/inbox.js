@@ -28,7 +28,9 @@ export function agentMachines(terminals) {
 }
 
 // What, in Herdr's terminals, a fresh `ls` could answer differently: each
-// agent's status, turn and labels, where dismiss and snooze are kept.
+// agent's status and turn, and its labels, where dismiss and snooze are kept,
+// when the terminal carries them (`hc ls --json` does not). This surface's
+// own presses fetch again on their result regardless.
 export function agentsKey(terminals) {
   return JSON.stringify(terminals.filter((t) => t.status).map((t) => [t.address, t.status, t.turn ?? null, t.labels ?? null]));
 }

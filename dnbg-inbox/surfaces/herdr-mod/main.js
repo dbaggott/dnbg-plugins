@@ -10,8 +10,9 @@ import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, groupByAgent,
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
 const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
-// Herdr runs programs with the login shell's PATH, not an interactive shell's.
-const NOT_STARTED_HINT = "Install dnbg-inbox into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
+// Herdr started from the Dock runs programs with the login shell's PATH, not
+// an interactive shell's.
+const NOT_STARTED_HINT = "If dnbg-inbox is not installed there, install it into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
 
 export default class Inbox extends View {
   init(_props, cx) {
@@ -19,6 +20,12 @@ export default class Inbox extends View {
     this.failures = [];
     this.messages = new Map();
     this.busy = new Set();
+    // Keys whose press succeeded, held busy until a fetch started after the
+    // press has drawn the list again: key -> the fetch count at the press.
+    this.settling = new Map();
+    this.fetches = 0;
+    // Each machine's last good answer, kept while a fetch of it fails.
+    this.answered = new Map();
     // The press waiting on the operator: { key, itemId, machine, action, input? }.
     this.pending = null;
     this.badge = undefined;
@@ -33,6 +40,7 @@ export default class Inbox extends View {
     if (checking()) return;
     if (this.fetching) { this.again = true; return; }
     this.fetching = true;
+    const fetch = ++this.fetches;
     const machines = agentMachines(terminals());
     cx.spawn(async (cx) => {
       try {
@@ -41,20 +49,26 @@ export default class Inbox extends View {
           try {
             r = await exec("dnbg-inbox", ["ls", "--json"], { on: machine });
           } catch (e) {
-            return { machine, items: [], error: `${e?.message ?? e}. ${NOT_STARTED_HINT}` };
+            return this.failed(machine, `${e?.message ?? e}. ${NOT_STARTED_HINT}`);
           }
           try {
             if (r.code !== 0) throw new Error(r.stderr.trim() || `exited ${r.code}`);
-            return { machine, items: parseItemList(r.stdout) };
+            const answer = { machine, items: parseItemList(r.stdout) };
+            this.answered.set(machine, answer.items);
+            return answer;
           } catch (e) {
-            return { machine, items: [], error: String(e?.message ?? e) };
+            return this.failed(machine, String(e?.message ?? e));
           }
         }));
+        for (const m of this.answered.keys()) if (!machines.includes(m)) this.answered.delete(m);
         this.groups = groupByAgent(answers);
         this.failures = answers.filter((a) => a.error);
-        const live = new Set(this.groups.flatMap((g) => g.cards.map((c) => c.key)));
+        const cards = this.groups.flatMap((g) => g.cards.map((c) => c.key));
+        const live = new Set([...cards, ...this.groups.map((g) => g.key)]);
         for (const key of this.messages.keys()) if (!live.has(key)) this.messages.delete(key);
-        const badge = badgeText(live.size);
+        if (this.pending && !live.has(this.pending.key)) this.cancel();
+        for (const [key, at] of this.settling) if (at < fetch) this.settling.delete(key);
+        const badge = badgeText(cards.length);
         if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
       } finally {
         this.fetching = false;
@@ -62,6 +76,11 @@ export default class Inbox extends View {
         if (this.again) { this.again = false; this.refresh(cx); }
       }
     });
+  }
+
+  // A machine whose fetch failed keeps its last good items, under its error.
+  failed(machine, error) {
+    return { machine, items: this.answered.get(machine) ?? [], error };
   }
 
   press(cx, key, itemId, machine, action) {
@@ -109,7 +128,10 @@ export default class Inbox extends View {
       }
       this.busy.delete(key);
       if (outcome.message) this.messages.set(key, outcome.message);
-      if (outcome.refetch) this.refresh(cx);
+      if (outcome.refetch) {
+        this.settling.set(key, this.fetches);
+        this.refresh(cx);
+      }
       cx.notify();
     });
   }
@@ -126,7 +148,7 @@ export default class Inbox extends View {
   // theirs asks for beneath them.
   actions(key, itemId, machine, actions) {
     const t = theme();
-    const busy = this.busy.has(key);
+    const busy = this.busy.has(key) || this.settling.has(key);
     const row = h_flex().gap(6).flex_wrap().children(actions.map((a) =>
       this.button(`${key}-${a.id}`, a.label, (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); }, busy)));
     const p = this.pending?.key === key ? this.pending : null;
@@ -179,6 +201,7 @@ export default class Inbox extends View {
           .child(div().w(8).h(8).rounded(4).bg(t[group.agent.status] ?? t.unknown))
           .child(div().flex_1().truncate().text_size(12.5).font_semibold().text_color(t.foreground).child(group.agent.title || group.agent.address)))
         .child(div().truncate().text_size(11).text_color(t.muted).child(group.agent.where))
+        .when(this.messages.has(group.key), (el) => el.child(div().text_size(11.5).text_color(t.blocked).child(this.messages.get(group.key))))
         .child(div().pt(2).child(this.actions(group.key, group.actionItem, group.machine, group.actions))))
       .child(v_flex().gap(8).p(8).children(group.cards.map((c) => this.card(group, c))));
   }
@@ -201,5 +224,6 @@ export default class Inbox extends View {
 
   async close() {
     this.cancel();
+    setBadge(null);
   }
 }

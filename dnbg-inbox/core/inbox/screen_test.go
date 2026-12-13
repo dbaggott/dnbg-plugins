@@ -51,9 +51,10 @@ func TestAgentOutputLeavesClaudeCodeScreenWithoutInputBoxWhole(t *testing.T) {
 	}
 }
 
-func TestAgentOutputKeepsBoxCutWhenNoTranscriptLineAbove(t *testing.T) {
-	screen := "status line\n─────\n❯ \n─────\n  footer\n"
-	if got := AgentOutput("claude-code", screen); got != "status line" {
-		t.Errorf("got %q, want only what is above the input box", got)
+func TestAgentOutputKeepsDeeperIndentedLastOutput(t *testing.T) {
+	screen := "⏺ Next steps:\n  1. Run the migration on staging, then check the\n     dashboard before merging\n\n✻ Cooked for 5s\n         [-]\nstatus line\n\n─────\n❯ \n─────\n  footer\n"
+	want := "⏺ Next steps:\n  1. Run the migration on staging, then check the\n     dashboard before merging"
+	if got := AgentOutput("claude-code", screen); got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

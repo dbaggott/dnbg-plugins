@@ -22,10 +22,11 @@ func AgentOutput(app, text string) string {
 
 // claudeCodeOutput cuts Claude Code's screen at the top rule of its input
 // box (a line of ─ whose next line is the ❯ prompt), which drops the box and
-// the footer under it, then drops the lines between the transcript and the
-// box: the turn's "✻ … for 5s" line and any status line. The transcript is
-// the ⏺ entries and their two-space continuation lines. A screen without
-// the input box is left whole, since what is on it is not known.
+// the footer under it, then drops what Claude Code draws between the
+// transcript and the box: blank lines, the turn's "✻ … for 5s" line, the
+// [-] marker, and status lines, which start at the left edge where every
+// transcript line but a ⏺ entry is indented. A screen without the input box
+// is left whole, since what is on it is not known.
 func claudeCodeOutput(lines []string) []string {
 	box := -1
 	for i := len(lines) - 2; i >= 0; i-- {
@@ -38,11 +39,8 @@ func claudeCodeOutput(lines []string) []string {
 		return lines
 	}
 	end := box
-	for end > 0 && !isTranscript(lines[end-1]) {
+	for end > 0 && isClaudeCodeChrome(lines[end-1]) {
 		end--
-	}
-	if end == 0 {
-		return lines[:box]
 	}
 	return lines[:end]
 }
@@ -52,10 +50,13 @@ func isRule(line string) bool {
 	return line != "" && strings.Trim(line, "─") == ""
 }
 
-func isTranscript(line string) bool {
-	if strings.HasPrefix(line, "⏺") {
+func isClaudeCodeChrome(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	switch {
+	case trimmed == "", trimmed == "[-]", trimmed == "[+]", strings.HasPrefix(trimmed, "✻"):
 		return true
+	case strings.HasPrefix(line, " "), strings.HasPrefix(line, "⏺"):
+		return false
 	}
-	rest, ok := strings.CutPrefix(line, "  ")
-	return ok && rest != "" && rest[0] != ' '
+	return true
 }
