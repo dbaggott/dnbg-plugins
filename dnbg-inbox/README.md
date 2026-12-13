@@ -46,7 +46,10 @@ dnbg-inbox act <item-id> <action-id> [--text <text>] [--for <duration>]
 keeps no state of its own. A `blocked` agent gets an item that jumps to it; a
 `done` or `idle` agent gets one item per ask in its `inbox.ask` label for its
 current turn, or, with no such label, an item showing the last lines of its
-screen.
+screen. For a harness it knows (Claude Code), those lines leave out the
+harness's own interface below the agent's output: the input box, its footer,
+and the status lines above it. Any other harness's lines are shown as they
+are.
 
 `act` carries out an effect action from an item: `reply` (`--text`),
 `dismiss`, `snooze` and `snooze-agent` (`--for`, Go duration syntax such as
