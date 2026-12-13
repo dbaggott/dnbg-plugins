@@ -10,6 +10,15 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.47 — 2026-12-13
+
+Under [Herdr](https://herdr.dev), a Claude Code main session now labels its
+terminal at the end of every turn with what the turn's closing line asks of you:
+one ask for each action under **Your move:**, as a merge, a question or a check,
+with its PR and its command, or none for **Done:**. `dnbg-inbox` reads that
+label and shows one card per ask. Outside Herdr, in dispatched agents, and on
+Codex, opencode and agy, nothing is labelled.
+
 ## dnbg-practices 2026.12.3 — 2026-12-13
 
 - Installs on OpenAI's Codex CLI, from `.codex-plugin/plugin.json` and the repo's Codex marketplace.
