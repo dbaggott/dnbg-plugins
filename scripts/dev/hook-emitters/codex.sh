@@ -49,6 +49,7 @@ jq --argjson tools "$tools" '
        then {additionalContextLimit: 24000} else {} end);
   ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or (.check | IN($unshipped[]) | not)))
+  | map(select(.event != "turn-end"))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];
       if length > 0 and .[-1].event == $e.event and .[-1].matcher == $e.matcher
