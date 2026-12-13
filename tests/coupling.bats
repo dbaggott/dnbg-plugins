@@ -8,13 +8,13 @@ ROOT="${BATS_TEST_DIRNAME}/.."
 GATE_SECTION='All file changes in a covered repo go through a PR'
 
 # The tools check-worktree gates have one source, Claude's `harness_tool
-# file-edit`: the generated hooks.json matcher is built from it, and the adapter
+# file-edit`: the generated claude-hooks.json matcher is built from it, and the adapter
 # maps each of those tools to the file-edit capability the check acts on. The
 # rule names that capability, so no tool list can drift between the three.
 @test "check-worktree fires on exactly Claude's file-edit tools" {
   want=$(DNBG_HARNESS=claude bash -c ". '$ROOT/dnbg-workflow/scripts/lib-harness.sh'; harness_tool file-edit")
   got=$(jq -r '.hooks.PreToolUse[] | select(.hooks[].command | test("check-worktree")) | .matcher' \
-    "$ROOT/dnbg-workflow/hooks/hooks.json")
+    "$ROOT/dnbg-workflow/hooks/claude-hooks.json")
   [ -n "$want" ] && [ "$got" = "$want" ]
 }
 

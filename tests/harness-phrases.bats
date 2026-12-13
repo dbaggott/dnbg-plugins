@@ -86,7 +86,7 @@ ALLOWED=(
   done < <(git -C "$ROOT" grep -nE \
       '/clear([^a-zA-Z]|$)|/dnbg-[a-z-]+:|claude update|Claude Code|AskUserQuestion|PushNotification|SendMessage' \
       -- 'dnbg-*/scripts/*' 'dnbg-*/hooks/*' ':!dnbg-workflow/scripts/harness/*' \
-      ':!dnbg-workflow/hooks/adapters/*' ':!dnbg-workflow/hooks/hooks.json' ':!dnbg-comforts/*' \
+      ':!dnbg-workflow/hooks/adapters/*' ':!dnbg-workflow/hooks/claude-hooks.json' ':!dnbg-comforts/*' \
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#')
   [ "$bad" = 0 ]
 }
