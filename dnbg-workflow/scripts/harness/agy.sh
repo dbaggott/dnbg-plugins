@@ -7,10 +7,8 @@
 # `rootConversationId`. A dispatched agent has a conversation of its own, under
 # its root's.
 
-# `agy plugin install` copies a plugin to the user's config, or a workspace's.
-harness_install_patterns() {
-  printf '%s\n' "$HOME/.gemini/config/plugins/*" '*/.agents/plugins/*' '*/_agents/plugins/*'
-}
+# `agy plugin install` copies a plugin to <home>/.gemini/config/plugins/<plugin>.
+harness_install_prefix() { echo '*/.gemini/config/plugins/dnbg-workflow/'; }
 
 harness_session_id() { printf '%s\n' "${ANTIGRAVITY_CONVERSATION_ID:-}"; }
 
@@ -18,7 +16,11 @@ harness_session_id() { printf '%s\n' "${ANTIGRAVITY_CONVERSATION_ID:-}"; }
 harness_root_session_id() {
   printf '%s\n' "${ANTIGRAVITY_ROOT_CONVERSATION_ID:-${ANTIGRAVITY_CONVERSATION_ID:-}}"
 }
-harness_claim_id() { local id; id=$(harness_root_session_id); printf '%s\n' "${id:0:8}"; }
+harness_claim_id() {
+  local root
+  root=$(harness_root_session_id)
+  [ -z "$root" ] || printf '%s\n' "${root:0:8}"
+}
 
 harness_plugin_root() {
   if [ -n "${PLUGIN_ROOT:-}" ]; then printf '%s\n' "$PLUGIN_ROOT"

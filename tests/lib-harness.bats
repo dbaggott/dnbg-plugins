@@ -58,9 +58,6 @@ install_at() {  # <dir>
   run env HOME="$home" ANTIGRAVITY_CONVERSATION_ID=a ANTIGRAVITY_ROOT_CONVERSATION_ID=a \
     bash -c ". '$lib'; echo \$HARNESS \$(harness_session_id)"
   [ "$output" = "claude $SID" ]
-  lib=$(install_at "$BATS_TEST_TMPDIR/ws/.agents/plugins/dnbg-workflow")
-  run env HOME="$home" bash -c ". '$lib'; echo \$HARNESS"
-  [ "$output" = agy ]
 }
 
 @test "a copy no harness installed is Claude's, unless DNBG_HARNESS names one" {

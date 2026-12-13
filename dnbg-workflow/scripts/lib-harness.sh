@@ -5,25 +5,29 @@
 # Each harness's entries live in `harness/<name>.sh` beside this file, so a port
 # adds its own file and edits nothing here. An entry file defines:
 #
-#   harness_install_patterns              shell patterns, one per line, that
-#                                         match the directory of a plugin copy
-#                                         this harness installed
+#   harness_install_prefix                a case pattern matching the start of
+#                                         this harness's installed copy of
+#                                         dnbg-workflow's directory, with a
+#                                         trailing `/`
 #   harness_session_id                    this session's id, or nothing
-#   harness_root_session_id               the session id at the root of the
-#                                         dispatch tree this session is in, or
+#   harness_root_session_id               the id of the session at the root of
+#                                         this one's dispatch tree, which is this
+#                                         session's own in a main session, or
 #                                         nothing
-#   harness_claim_id                      the id an issue claim carries, derived
-#                                         from the root, so a dispatched agent
-#                                         reads its dispatcher's claim as its
-#                                         own; or nothing
+#   harness_claim_id                      the short id an issue claim is made,
+#                                         matched and released under, from the
+#                                         root session's id, so a dispatched
+#                                         agent's claims are its dispatcher's;
+#                                         or nothing
 #   harness_plugin_root                   the plugin's root directory
 #   harness_tool <capability>             the tool name, or names joined by `|`,
 #                                         for shell, file-edit, question, notify
 #   harness_hook_dispatched <hook-json>   0 for the main session, 1 for a
 #                                         dispatched agent, from a hook's input
-#   harness_agent_id <id>                 0 when <id> has the shape of a
-#                                         dispatched agent's id here; else
-#                                         prints that shape, as a noun phrase,
+#   harness_agent_id <id>                 0 when <id> has the shape of the
+#                                         agent id a dispatch returns here;
+#                                         otherwise prints what one is, as a
+#                                         fragment completing "an agent id is",
 #                                         and returns 1
 #   harness_context_size [agent]          context-size.sh's result line
 #   harness_session_usage <nonce>         session-usage.sh's result lines
@@ -52,27 +56,23 @@ DNBG_DENY=10
 
 LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-# The harness this process runs under: the one whose install holds this copy
-# of the plugin. It is a fact of the install, not of the environment, which a
-# harness started from inside another one inherits; a harness's variables are
-# read only once it is known, for its identities. This is the only detection,
-# for every script, hook and adapter. DNBG_HARNESS names it for a copy no
-# harness installed, such as a repo checkout under test; with neither, it is
-# Claude, whose `--plugin-dir` runs a checkout in place.
-_harness_patterns_of() {  # <entry-file>
-  # shellcheck source=./harness/claude.sh
-  . "$1" >/dev/null 2>&1 && harness_install_patterns 2>/dev/null
-}
-
+# The harness this process runs under, from the install the library was loaded
+# from: the entry file whose harness_install_prefix matches dnbg-workflow's
+# directory names it. The environment decides nothing here, since a harness
+# started from another's shell inherits that one's variables; each entry reads
+# its own variables once the harness is known (decision log 2026-12-13, 200-D4).
+# DNBG_HARNESS overrides it, for a run from a repo checkout such as the tests.
+# A copy no entry claims, a checkout without the override, is Claude's.
 harness_name() {
-  local f pattern
   if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"; return; fi
-  for f in "$LIB_HARNESS_DIR"/harness/*.sh; do
-    [ -f "$f" ] || continue
-    while IFS= read -r pattern; do
-      # shellcheck disable=SC2254  # the pattern is a glob by contract
-      case "$LIB_HARNESS_DIR/" in $pattern) basename "$f" .sh; return ;; esac
-    done < <( _harness_patterns_of "$f" )
+  local dir entry prefix
+  dir="$(cd "$LIB_HARNESS_DIR/.." && pwd -P)/"
+  for entry in "$LIB_HARNESS_DIR"/harness/*.sh; do
+    # shellcheck disable=SC1090  # each entry file in turn
+    prefix=$(. "$entry" >/dev/null 2>&1; harness_install_prefix 2>/dev/null) || continue
+    [ -n "$prefix" ] || continue
+    # shellcheck disable=SC2254  # the prefix is a pattern
+    case "$dir" in $prefix*) basename "$entry" .sh; return ;; esac
   done
   echo claude
 }

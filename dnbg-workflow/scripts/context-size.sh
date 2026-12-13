@@ -35,8 +35,8 @@ if [ "$#" -gt 0 ] && [ -z "$AGENT" ]; then bad_args "--agent needs an id"; fi
 
 # shellcheck source=./lib-harness.sh
 . "$(dirname "$0")/lib-harness.sh"
-if [ -n "$AGENT" ] && [ -n "$HARNESS_SUPPORTED" ]; then
-  SHAPE=$(harness_agent_id "$AGENT") || bad_args "an agent id is $SHAPE: $AGENT"
-fi
 [ -n "$HARNESS_SUPPORTED" ] || unknown no-session-id
+if [ -n "$AGENT" ] && ! WHAT=$(harness_agent_id "$AGENT"); then
+  bad_args "an agent id is $WHAT: $AGENT"
+fi
 harness_context_size "$AGENT"
