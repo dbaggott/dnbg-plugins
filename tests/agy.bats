@@ -330,3 +330,32 @@ record() {  # <command>
   [ "$(jq -r '.injectSteps[0].systemMessage.metadata.user_markdown' <<<"$output")" = \
     "NOTICE: dnbg needs agy 1.5.30 or newer, and this is 1.5.29. Run \`agy update\` in a terminal, or \`brew upgrade --cask antigravity-cli\` where Homebrew installed it." ]
 }
+
+@test "without jq the rules' entry says enforcement is inactive, and every hook exits 0" {
+  mkdir -p "$TMP/nojq"
+  local b
+  for b in bash cat dirname; do ln -s "$(command -v "$b")" "$TMP/nojq/$b"; done
+  session_input "$CID" "$CID" > "$TMP/main"
+  PATH="$TMP/nojq" adapter "$HOOKS/adapters/agy.sh" run inject-rules.sh main < "$TMP/main"
+  [ "$status" -eq 0 ]
+  [[ "$(jq -r '.injectSteps[0].systemMessage.systemMessage' <<<"$output")" == "## dnbg-workflow: enforcement is INACTIVE (\`jq\` is not installed)"* ]]
+  PATH="$TMP/nojq" adapter "$HOOKS/adapters/agy.sh" run setup-nudge.sh main < "$TMP/main"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  tool_input write_file "$(jq -cn --arg p "$REPO/tracked.txt" '{Path: $p}')" > "$TMP/in"
+  PATH="$TMP/nojq" adapter "$HOOKS/adapters/agy.sh" check check-worktree < "$TMP/in"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "a tool call with no name has no capability" {
+  with_check capability 'echo "cap=$DNBG_HOOK_CAPABILITY"; exit 10'
+  jq -cn '{hookEventName: "PreToolUse", conversationId: "c", toolCall: {args: {}}}' > "$TMP/in"
+  adapter "$TMP/plugin/hooks/adapters/agy.sh" check capability < "$TMP/in"
+  [ "$(jq -r .reason <<<"$output")" = "cap=" ]
+}
+
+@test "a half-written last transcript line is passed over" {
+  { cat "$FIXTURES/agy/transcript_full.jsonl"; printf '{"step_index":4,"type":"PLANNER_RES'; } > "$TMP/t.jsonl"
+  transcript_at "$CID" "$TMP/t.jsonl"
+  agy_lib harness_context_size
+  [ "$output" = "result=OK tokens=10237" ]
+}

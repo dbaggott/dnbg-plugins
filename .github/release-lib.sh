@@ -46,9 +46,10 @@ units() {
 
 # Takes a unit's name, and sets what the scripts need to know about it:
 # unit_version_file and unit_version_kind, where and how its version is kept;
-# unit_version_copies, other JSON files that carry the same version, such as
-# another harness's manifest; unit_fragments, its fragment directory; and
-# unit_shipping, the pathspecs whose changes reach its users.
+# unit_version_copies, other JSON files that carry the same version, which
+# release.conf's version_copies names for units=marketplace; unit_fragments,
+# its fragment directory; and unit_shipping, the pathspecs whose changes reach
+# its users.
 # shellcheck disable=SC2154 # release.conf sets version_file, version_kind and shipping_paths for units=version_file
 load_unit() {
   unit=$1
@@ -66,9 +67,12 @@ load_unit() {
       source=${source#./}
       unit_version_file=$source/.claude-plugin/plugin.json
       unit_version_kind=json
-      # agy's manifest, at the plugin's root.
+      # release.conf's version_copies, paths under the plugin, where present.
       unit_version_copies=()
-      [[ -f $source/plugin.json ]] && unit_version_copies=("$source/plugin.json")
+      local copy
+      for copy in "${version_copies[@]+"${version_copies[@]}"}"; do
+        [[ -f $source/$copy ]] && unit_version_copies+=("$source/$copy")
+      done
       unit_fragments=changelog.d/$unit
       unit_shipping=("$source")
       ;;
@@ -117,7 +121,7 @@ write_version() {
     json) updated=$(jq --arg v "$1" '.version = $v' "$unit_version_file") ;;
   esac
   printf '%s\n' "$updated" >"$unit_version_file"
-  for copy in "${unit_version_copies[@]}"; do
+  for copy in "${unit_version_copies[@]+"${unit_version_copies[@]}"}"; do
     updated=$(jq --arg v "$1" '.version = $v' "$copy")
     printf '%s\n' "$updated" >"$copy"
   done

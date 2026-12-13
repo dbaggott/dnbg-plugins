@@ -36,8 +36,14 @@ case "$MODE:$NAME" in
 esac
 
 # Without jq nothing can be parsed, and every hook lets the call through, as on
-# Claude; the session-start preflight says so (inject-rules.sh).
-command -v jq >/dev/null 2>&1 || exit 0
+# Claude. inject-rules.sh's preflight, which says so there, needs jq here to
+# reach the session, so the rules' own entry says it in a fixed step instead.
+if ! command -v jq >/dev/null 2>&1; then
+  [ "$MODE:$NAME" = run:inject-rules.sh ] && cat <<'EOF'
+{"injectSteps":[{"systemMessage":{"systemMessage":"## dnbg-workflow: enforcement is INACTIVE (`jq` is not installed)\n\ndnbg's hooks parse agy's input with `jq`, so none of them can run: edits to tracked files in the main checkout of a covered repo are not blocked, `gh issue create` is not gated, and the always-on rules and this harness's capability block were not loaded. Follow the worktree and issue flows from the skills directly, and install `jq` to restore all of it."}}]}
+EOF
+  exit 0
+fi
 
 INPUT=$(cat)
 SESSION=$(printf '%s' "$INPUT" | jq -r '.conversationId // empty' 2>/dev/null)
@@ -85,7 +91,8 @@ case "${FIELDS[0]}" in
 esac
 DNBG_HOOK_CAPABILITY=
 for capability in shell file-edit question notify; do
-  case "|$(harness_tool "$capability")|" in
+  tools=$(harness_tool "$capability") && [ -n "$tools" ] && [ -n "${FIELDS[1]}" ] || continue
+  case "|$tools|" in
     *"|${FIELDS[1]}|"*) DNBG_HOOK_CAPABILITY=$capability; break ;;
   esac
 done

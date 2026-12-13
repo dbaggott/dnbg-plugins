@@ -55,7 +55,7 @@ harness_phrase_entry() {  # <key> [args]
   esac
 }
 
-# The floor docs/requirements.md states; tests/coupling.bats holds them equal.
+# The floor docs/requirements.md states; tests/agy.bats holds them equal.
 AGY_FLOOR=1.5.30
 
 harness_client_version() {
@@ -84,17 +84,19 @@ _agy_transcript() {  # <conversation-id>
 
 # The last model response's input_tokens + cache_read_tokens. With an agent
 # id, which on agy is the dispatched agent's conversation id, that transcript.
+# A line that does not parse is passed over: a running conversation's last
+# line can be half written.
 harness_context_size() {  # [agent]
   local id=${1:-${ANTIGRAVITY_CONVERSATION_ID:-}} transcript tokens
   [ -n "$id" ] || { echo "result=UNKNOWN reason=no-session-id"; return 0; }
   transcript=$(_agy_transcript "$id") && [ -f "$transcript" ] \
     || { echo "result=UNKNOWN reason=no-transcript"; return 0; }
-  tokens=$( { if command -v tac >/dev/null; then tac "$transcript"; else tail -r "$transcript"; fi; } \
+  # awk ends a half-written last line, so reversing keeps it a line of its own.
+  tokens=$(awk 1 "$transcript" | { if command -v tac >/dev/null; then tac; else tail -r; fi; } \
     | jq -n -R -r '
     first(inputs
       | (try fromjson catch null)
-      | if type != "object" then error("not an object")
-        elif .type == "PLANNER_RESPONSE" and (.input_tokens | type) == "number"
+      | if type == "object" and .type == "PLANNER_RESPONSE" and (.input_tokens | type) == "number"
         then .input_tokens + (.cache_read_tokens // 0)
         else empty end)
     // "none"' 2>/dev/null) || true
