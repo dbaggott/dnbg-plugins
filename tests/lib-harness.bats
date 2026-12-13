@@ -53,8 +53,14 @@ calls_dir() { echo "$XDG_STATE_HOME/dnbg-plugins/claude/$SID/calls"; }
   [ "$output" = claude ]
 }
 
-@test "a Claude session started from another harness's shell is Claude's" {
-  run env CODEX_THREAD_ID=t OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS \$(harness_session_id)"
+@test "a harness started inside a Claude Code session is detected as itself" {
+  run env ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$LIB'; echo \$HARNESS \$(harness_session_id)"
+  [ "$output" = "agy a" ]
+  run env CODEX_THREAD_ID=t bash -c ". '$LIB'; echo \$HARNESS"
+  [ "$output" = codex ]
+  run env OPENCODE_SESSION_ID=o bash -c ". '$LIB'; echo \$HARNESS"
+  [ "$output" = opencode ]
+  run env DNBG_HARNESS=claude ANTIGRAVITY_CONVERSATION_ID=a bash -c ". '$LIB'; echo \$HARNESS \$(harness_session_id)"
   [ "$output" = "claude $SID" ]
 }
 

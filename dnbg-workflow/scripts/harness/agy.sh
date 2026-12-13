@@ -26,6 +26,12 @@ harness_tool() {  # <capability>
   esac
 }
 
+# A dispatched agent's id is its conversation id, a UUID.
+harness_agent_id() {  # <id>
+  [[ $1 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
+    || { echo 'a conversation id, a lowercase UUID'; return 1; }
+}
+
 harness_hook_dispatched() {  # <hook-json>
   printf '%s' "$1" | jq -r '
     if (.rootConversationId // "") != "" and .rootConversationId != .conversationId

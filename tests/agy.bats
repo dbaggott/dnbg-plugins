@@ -212,6 +212,17 @@ transcript_at() {  # <conversation> <file>
   [ "$output" = "result=UNKNOWN reason=no-session-id" ]
 }
 
+@test "a conversation id is an agent id on agy, and the handoff fires on its size" {
+  transcript_at "$CHILD" "$FIXTURES/agy/transcript_full.jsonl"
+  agy_lib "'$WORKFLOW/scripts/ready-handoff.sh' --agent=$CHILD --size=1000"
+  [ "$output" = "result=OK next=SHEPHERD tokens=10237 size=1000" ]
+  agy_lib "'$WORKFLOW/scripts/ready-handoff.sh' --agent=$CHILD --size=20000"
+  [ "$output" = "result=OK next=CARRY_ON tokens=10237 size=20000" ]
+  agy_lib "'$WORKFLOW/scripts/context-size.sh' --agent=a1b2c3"
+  [ "$status" -eq 2 ] && [ "${lines[0]}" = "result=ERROR reason=bad-args" ]
+  [[ "$output" == *"an agent id is a conversation id, a lowercase UUID: a1b2c3"* ]]
+}
+
 @test "usage counts the conversation's model responses when its transcript holds the nonce" {
   { cat "$FIXTURES/agy/transcript_full.jsonl"
     echo '{"step_index":4,"type":"GENERIC","content":"Command output:\nusage-0123456789abcdef\n"}'

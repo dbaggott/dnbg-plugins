@@ -77,6 +77,11 @@ harness_client_floor() {
   fi
 }
 
+# A dispatched agent's id, as the Agent tool returns it, is letters and digits.
+harness_agent_id() {  # <id>
+  case "$1" in ''|*[!A-Za-z0-9]*) echo 'letters and digits'; return 1 ;; esac
+}
+
 # A subagent's hook input carries `agent_id`; the main session's does not.
 harness_hook_dispatched() {  # <hook-json>
   if [ -n "$(printf '%s' "$1" | jq -r '.agent_id // empty')" ]; then echo 1; else echo 0; fi

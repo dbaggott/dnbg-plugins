@@ -11,6 +11,10 @@
 #                                         for shell, file-edit, question, notify
 #   harness_hook_dispatched <hook-json>   0 for the main session, 1 for a
 #                                         dispatched agent, from a hook's input
+#   harness_agent_id <id>                 0 when <id> has the shape of a
+#                                         dispatched agent's id here; else
+#                                         prints that shape, as a noun phrase,
+#                                         and returns 1
 #   harness_context_size [agent]          context-size.sh's result line
 #   harness_session_usage <nonce>         session-usage.sh's result lines
 #   harness_call_shell                    the current call: sets CALL_PID and
@@ -39,14 +43,13 @@ DNBG_DENY=10
 LIB_HARNESS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # The harness this process runs under, from the variables each one sets in the
-# commands its agent runs. A session started from inside another harness's
-# shell inherits that one's variables, so a session id of Claude's own wins;
-# `CLAUDE_PLUGIN_ROOT` decides nothing, since Codex hooks get it too. A hook
-# adapter, which knows its harness, sets DNBG_HARNESS. With nothing set it is
-# Claude, today's only supported harness.
+# commands its agent runs. A harness started from inside Claude Code's shell
+# inherits CLAUDE_CODE_SESSION_ID, so the other harnesses' own variables are
+# checked first; `CLAUDE_PLUGIN_ROOT` decides nothing, since Codex hooks get it
+# too. A hook adapter, which knows its harness, sets DNBG_HARNESS. With nothing
+# set it is Claude.
 harness_name() {
   if [ -n "${DNBG_HARNESS:-}" ]; then echo "$DNBG_HARNESS"
-  elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then echo claude
   elif [ -n "${CODEX_THREAD_ID:-}${CODEX_SESSION_ID:-}" ]; then echo codex
   elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then echo agy
   elif [ -n "${OPENCODE_SESSION_ID:-}" ]; then echo opencode
