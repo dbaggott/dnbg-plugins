@@ -10,6 +10,15 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.49 — 2026-12-14
+
+Under Herdr, the inbox now shows the card a turn asks for even when the session
+ends its turn with a background task or agent still running, as every merge
+handoff does with its merge watch. Before, no card appeared for such a turn,
+not even the generic one. The inbox's turn-end label now also records when the
+next turn starts, so update `dnbg-inbox` to a build from this release: an older
+one shows "the inbox.ask label could not be read" on every card.
+
 ## dnbg-workflow 2026.12.48 — 2026-12-14
 
 A dnbg agent's merge card in dnbg-inbox gets a Merge button. Pressing it merges
