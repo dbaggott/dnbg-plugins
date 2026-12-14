@@ -167,6 +167,12 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) ([]Item, e
 	case StateBlocked:
 		asks, source = []ResolvedAsk{blockedAsk(t.Status)}, GenericResolver{}.Name()
 	case StateDone, StateIdle, StateError:
+		// Herdr advances the turn when an agent stops, so a done or idle agent
+		// at turn 0 has finished no turn yet, as one just started has: it owes
+		// nothing. An error at turn 0 is one that failed to start.
+		if t.Turn == 0 && t.Status.State != StateError {
+			return nil, nil
+		}
 		snap := Snapshot{Terminal: t, Screen: in.screen(ctx, t.Address)}
 		for _, r := range in.Resolvers {
 			got, claimed, err := r.Resolve(ctx, snap)
