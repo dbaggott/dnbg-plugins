@@ -168,11 +168,7 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) ([]Item, e
 	source := ""
 	switch t.Status.State {
 	case StateBlocked:
-		ask, err := in.blockedAsk(ctx, t)
-		if err != nil {
-			return nil, err
-		}
-		asks, source = []ResolvedAsk{ask}, GenericResolver{}.Name()
+		asks, source = []ResolvedAsk{in.blockedAsk(ctx, t)}, GenericResolver{}.Name()
 	case StateDone, StateIdle, StateError:
 		snap := Snapshot{Terminal: t, Screen: in.screen(ctx, t.Address)}
 		for _, r := range in.Resolvers {
@@ -299,28 +295,13 @@ func actionsFor(t herdr.Terminal, kind string) []Action {
 	return []Action{reply, jump, dismiss, snooze, snoozeAgent}
 }
 
-// blockedAsk is a blocked agent's ask: the picker on its screen when its
-// harness's reader recognises one, and otherwise what its status says. The
-// screen is read only for a harness with a reader.
-func (in *Inbox) blockedAsk(ctx context.Context, t herdr.Terminal) (ResolvedAsk, error) {
+// blockedAsk is a blocked agent's ask: what its status says, with the
+// options of the picker on its screen when its harness's reader recognises
+// one, and the picker's question when it has one. The screen is read only for
+// a harness with a reader. A screen that cannot be read costs the card its
+// options, not the card: a blocked agent with no card is stuck unseen.
+func (in *Inbox) blockedAsk(ctx context.Context, t herdr.Terminal) ResolvedAsk {
 	s := t.Status
-	if ReadsPickers(s.App) {
-		screen, err := in.screen(ctx, t.Address)()
-		if err != nil {
-			return ResolvedAsk{}, fmt.Errorf("reading the screen of blocked %s: %w", t.Address, err)
-		}
-		if p, ok := ReadPicker(s.App, screen); ok && p.Question != "" {
-			labels := make([]string, len(p.Options))
-			for i, o := range p.Options {
-				labels[i] = o.Label
-			}
-			return ResolvedAsk{
-				Position: GenericPosition,
-				Ask:      Ask{Kind: KindBlocked, Text: p.Question, Options: labels},
-				Picker:   &p,
-			}, nil
-		}
-	}
 	text := s.Msg
 	if text == "" {
 		text = "Needs you"
@@ -328,21 +309,37 @@ func (in *Inbox) blockedAsk(ctx context.Context, t herdr.Terminal) (ResolvedAsk,
 			text += " (" + s.Kind + ")"
 		}
 	}
-	return ResolvedAsk{Position: GenericPosition, Ask: Ask{Kind: KindBlocked, Text: text}}, nil
+	ask := ResolvedAsk{Position: GenericPosition, Ask: Ask{Kind: KindBlocked, Text: text}}
+	if !ReadsPickers(s.App) {
+		return ask
+	}
+	screen, err := in.screen(ctx, t.Address)()
+	if err != nil {
+		return ask
+	}
+	p, ok := ReadPicker(s.App, screen)
+	if !ok {
+		return ask
+	}
+	if p.Question != "" {
+		ask.Ask.Text = p.Question
+	}
+	for _, o := range p.Options {
+		ask.Ask.Options = append(ask.Ask.Options, o.Label)
+	}
+	ask.Picker = &p
+	return ask
 }
 
-// OptionPrefix starts the id of an action that selects a picker option.
-const OptionPrefix = "option-"
-
 // optionActions puts one action per picker option before actions, each
-// with the id option-<n>-<digest>, so that a press names the exact picker it
-// was made on, and returns the keys that select each one by its id.
+// with the id option-<n>-<digest>, where n is the number the harness draws,
+// so that a press names the exact picker it was made on. It returns the keys
+// that select each one by its id.
 func optionActions(p Picker, actions []Action) ([]Action, map[string][]string) {
-	digest := p.Digest()
 	keys := make(map[string][]string, len(p.Options))
 	out := make([]Action, 0, len(p.Options)+len(actions))
-	for i, o := range p.Options {
-		id := OptionPrefix + strconv.Itoa(i+1) + "-" + digest
+	for _, o := range p.Options {
+		id := "option-" + strconv.Itoa(o.Number) + "-" + p.Digest
 		keys[id] = o.Keys
 		out = append(out, Action{ID: id, Label: o.Label, Kind: ActionEffect, Scope: ScopeItem})
 	}

@@ -117,16 +117,35 @@ func tenOptions() string {
 }
 
 func TestPickerDigest(t *testing.T) {
-	p := Picker{Question: "Which?", Options: []PickerOption{{Label: "a"}, {Label: "b"}}}
-	changed := []Picker{
-		{Question: "Which one?", Options: p.Options},
-		{Question: "Which?", Options: []PickerOption{{Label: "b"}, {Label: "a"}}},
-		{Question: "Which?", Options: []PickerOption{{Label: "a"}, {Label: "b"}, {Label: "c"}}},
-		{Question: "Which?\na", Options: []PickerOption{{Label: "b"}}},
-	}
-	for _, c := range changed {
-		if c.Digest() == p.Digest() {
-			t.Errorf("%+v has the digest of %+v", c, p)
+	read := func(screen string) Picker {
+		t.Helper()
+		p, ok := ReadPicker("claude-code", screen)
+		if !ok {
+			t.Fatalf("no picker read in %q", screen)
 		}
+		return p
+	}
+	const screen = "────\nWhich?\n❯ 1. a\n  2. b\n  3. Type something.\nEsc to cancel"
+	p := read(screen)
+	changed := map[string]string{
+		"question":                 strings.Replace(screen, "Which?", "Which one?", 1),
+		"order":                    strings.Replace(strings.Replace(screen, "1. a", "1. x", 1), "2. b", "2. a", 1),
+		"an option added":          strings.Replace(screen, "3. Type something.", "3. c\n  4. Type something.", 1),
+		"an option with no button": "────\nWhich?\n❯ 1. Type something.\n  2. a\n  3. b\nEsc to cancel",
+	}
+	for name, c := range changed {
+		if read(c).Digest == p.Digest {
+			t.Errorf("%s: same digest as %q", name, screen)
+		}
+	}
+}
+
+func TestCodexLabelsKeepAuthorsParentheses(t *testing.T) {
+	p, ok := ReadPicker("codex", "  Which plan?\n\n  › 1. Use plan (b)\n    2. Skip\n\n  enter submit")
+	if !ok {
+		t.Fatal("no picker read")
+	}
+	if p.Options[0].Label != "Use plan (b)" {
+		t.Errorf("label = %q, want the author's text", p.Options[0].Label)
 	}
 }

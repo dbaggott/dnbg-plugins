@@ -13,24 +13,28 @@ import (
 type Picker struct {
 	// Question is the text the harness draws above the options.
 	Question string
-	Options  []PickerOption
+	// Options are the options a button can answer, in order.
+	Options []PickerOption
+	// Digest names this exact picker: its question and every option it
+	// draws, those without a button included.
+	Digest string
 }
 
 // PickerOption is one option of a picker.
 type PickerOption struct {
-	Label string
+	// Number is the number the harness draws before the option.
+	Number int
+	Label  string
 	// Keys are the key names `hc keys` presses to select the option.
 	Keys []string
 }
 
-// Digest names this exact picker: its question and every option label, in
-// order.
-func (p Picker) Digest() string {
+func pickerDigest(question string, labels []string) string {
 	h := sha256.New()
-	h.Write([]byte(p.Question))
-	for _, o := range p.Options {
+	h.Write([]byte(question))
+	for _, l := range labels {
 		h.Write([]byte{0})
-		h.Write([]byte(o.Label))
+		h.Write([]byte(l))
 	}
 	return hex.EncodeToString(h.Sum(nil))[:8]
 }
@@ -50,10 +54,10 @@ type pickerLayout struct {
 	// top reports whether a line is the top of the picker's question. A run
 	// of blank lines is a top too.
 	top func(line string) bool
-	// label turns an option's text into its label. Nil keeps the text.
-	label func(string) string
-	// noButton reports whether an option is answered by more than one
-	// press, such as one that types an answer.
+	// labels turns the options' texts into their labels. Nil keeps them.
+	labels func(texts []string) []string
+	// noButton reports whether an option gets no button: one that types an
+	// answer, or one that leaves the picker without answering it.
 	noButton func(label string) bool
 }
 
@@ -100,27 +104,22 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 		return Picker{}, false
 	}
 
-	var p Picker
-	next := 1
+	var labels []string
 	for _, line := range lines[first:footer] {
 		n, text, ok := l.option(line)
 		if !ok {
 			continue
 		}
-		if n != next || n > 9 || multiSelectBox.MatchString(text) {
+		if n != len(labels)+1 || n > 9 || multiSelectBox.MatchString(text) {
 			return Picker{}, false
 		}
-		next++
-		if l.label != nil {
-			text = l.label(text)
-		}
-		if l.noButton != nil && l.noButton(text) {
-			continue
-		}
-		p.Options = append(p.Options, PickerOption{Label: text, Keys: []string{strconv.Itoa(n)}})
+		labels = append(labels, text)
 	}
-	if next <= 2 || len(p.Options) == 0 {
+	if len(labels) < 2 {
 		return Picker{}, false
+	}
+	if l.labels != nil {
+		labels = l.labels(labels)
 	}
 
 	var question []string
@@ -142,7 +141,19 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 		}
 		question = append([]string{line}, question...)
 	}
-	p.Question = strings.Join(question, "\n")
+
+	p := Picker{Question: strings.Join(question, "\n")}
+	p.Digest = pickerDigest(p.Question, labels)
+	for i, label := range labels {
+		if l.noButton != nil && l.noButton(label) {
+			continue
+		}
+		n := i + 1
+		p.Options = append(p.Options, PickerOption{Number: n, Label: label, Keys: []string{strconv.Itoa(n)}})
+	}
+	if len(p.Options) == 0 {
+		return Picker{}, false
+	}
 	return p, true
 }
 
@@ -187,20 +198,35 @@ var claudeCodePicker = pickerLayout{
 	noButton: isLabel("Type something.", "Chat about this"),
 }
 
-// codexPicker is the picker Codex draws above its footer, which ends a
-// permission prompt's options with the option's own shortcut key, as in
-// "Yes, proceed (y)". Above a question it draws a "•" heading.
+// codexPicker is the picker Codex draws above its footer. Above a question
+// it draws a "•" heading.
 var codexPicker = pickerLayout{
 	footer: func(last string) bool {
 		return strings.HasPrefix(last, "Press enter to confirm") || strings.HasPrefix(last, "enter submit")
 	},
 	cursor:   "›",
 	top:      func(line string) bool { return strings.HasPrefix(line, "•") },
-	label:    func(text string) string { return codexShortcut.ReplaceAllString(text, "") },
+	labels:   codexLabels,
 	noButton: isLabel("Other"),
 }
 
 var codexShortcut = regexp.MustCompile(` \((?:[a-z]|esc)\)$`)
+
+// codexLabels drops the shortcut key Codex draws after each option of a
+// permission prompt, as in "Yes, proceed (y)". It drops none unless every
+// option has one, so an option a question's author ended in "(b)" keeps it.
+func codexLabels(texts []string) []string {
+	for _, t := range texts {
+		if !codexShortcut.MatchString(t) {
+			return texts
+		}
+	}
+	out := make([]string, len(texts))
+	for i, t := range texts {
+		out[i] = codexShortcut.ReplaceAllString(t, "")
+	}
+	return out
+}
 
 // antigravityPicker is the picker Antigravity CLI draws under a rule, with
 // "esc to cancel" as the screen's last line.
