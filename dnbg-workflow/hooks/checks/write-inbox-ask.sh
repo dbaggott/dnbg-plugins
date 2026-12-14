@@ -48,12 +48,12 @@ command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
 # The terminal, its label's turn and whether that turn has ended, turn 0,
 # ended, when the label is not valid. A label with a pid other than the
 # terminal's foreground pid is another agent's, whose turn this agent cannot
-# end. The write carries the foreground pid, which is the hook's parent. A
-# terminal on another machine, `<machine>/<terminal>`, has pids of that
-# machine's, so it is never this hook's.
+# end. The write carries the foreground pid, which is the hook's parent. The
+# terminals `hc ls` lists for each machine added to this one, as
+# `<machine>/<terminal>`, have that machine's pids, so they are left out as
+# the inbox core leaves them out.
 TERMINAL=
-for address in $(hc ls --json 2>/dev/null \
-    | jq -r '.terminals[]?.address | select(type == "string" and (contains("/") | not))'); do
+while IFS= read -r address; do
   STATE=$(hc get --json -- "$address" 2>/dev/null | jq -er --argjson parent "$DNBG_HOOK_PARENT" '
     select(.foreground.pid == $parent)
     | (.labels["inbox.ask"] // "" | fromjson? // {})
@@ -62,7 +62,10 @@ for address in $(hc ls --json 2>/dev/null \
          and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
       then "\(.turn | floor) \(.turn | floor + 1) \(.ended or .pid != $parent)" else "0 1 true" end') \
     && { TERMINAL=$address; break; }
-done
+done < <(hc ls --json 2>/dev/null | jq -r '
+  [.machines[]?.name | select(type == "string") | . + "/"] as $remote
+  | .terminals[]?.address | select(type == "string" and . != "")
+  | select(. as $a | all($remote[]; . as $p | $a | startswith($p) | not))')
 [ -n "$TERMINAL" ] || exit 0
 PID=$DNBG_HOOK_PARENT
 read -r TURN NEXT ENDED <<<"$STATE"

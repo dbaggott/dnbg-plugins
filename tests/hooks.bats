@@ -650,7 +650,7 @@ fake_hc() {
 [ "${HC_FAIL:-}" = "$1" ] && exit 1
 parent=$(cat "$HC_PARENT")
 case "$1" in
-  ls) printf '%s\n' ${HC_TERMS-t2 t3 m/t3} | jq -Rcn '{terminals: [inputs | {address: .}]}' ;;
+  ls) printf '%s\n' ${HC_TERMS-t2 t3 m/t3} | jq -Rcn '{machines: [{name: "m"}], terminals: [inputs | {address: .}]}' ;;
   get)
     case "$4" in
       t3) pid=${HC_PID-$parent}; ask=${HC_ASK//\"pid\":4242/\"pid\":$parent} ;;
@@ -815,6 +815,25 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
     HC_PID=$pid turn_end "$INBOX_ASK/merge.md"
     [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
   done
+}
+
+@test "a hook parent that is not a pid matches no terminal, even one reporting that value" {
+  fake_hc
+  echo 1 > "$TMP/parent"
+  local parent pid
+  for parent in '' 0 007 -7 7x ' 7'; do
+    pid=${parent//[!0-9]/}; pid=$((10#${pid:-0}))
+    rm -f "$TMP/label"
+    run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_PARENT="$parent" \
+      HC_LABEL="$TMP/label" HC_PARENT="$TMP/parent" HC_PID="$pid" PATH="$TMP/hc-bin:$PATH" \
+      "$HOOKS/checks/write-inbox-ask.sh"
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
+  done
+  # The same run with a pid does write, so the cases above are the guard's.
+  run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_PARENT=7 \
+    HC_LABEL="$TMP/label" HC_PARENT="$TMP/parent" HC_PID=7 PATH="$TMP/hc-bin:$PATH" \
+    "$HOOKS/checks/write-inbox-ask.sh"
+  [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
 }
 
 @test "turn-start: starts the next turn, with no asks" {

@@ -164,13 +164,13 @@ adapter() {  # <adapter> <args…> < input
 
 # --- the inbox contract --------------------------------------------------------------
 #
-# A fake `hc` stands in for Herdr, as in hooks.bats: `ls` lists t2 and t3, and
-# `get` prints t3 with $HC_ASK as its `inbox.ask` label when set and the pid
-# of the process that runs the adapter, this test's shell, as its foreground
-# pid, or $HC_PID when set; t2 has pid 1. Pid 4242 in $HC_ASK stands for that
-# pid. `label` records its terminal and value in $TMP/label. A label is
-# compared on the fields these cases check, so one the writer adds does not
-# break them.
+# A fake `hc` stands in for Herdr, as in hooks.bats: `ls` lists t2 and t3,
+# HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_ASK as its
+# `inbox.ask` label when set and the pid of the process that runs the adapter,
+# this test's shell, as its foreground pid, or $HC_PID when set; t2 has pid 1.
+# Pid 4242 in $HC_ASK stands for that pid. `label` records its terminal and
+# value in $TMP/label. A label is compared on the fields these cases check, so
+# one the writer adds does not break them.
 
 inbox_hook() {  # <hook-input-file>
   mkdir -p "$TMP/hc-bin"
@@ -188,7 +188,7 @@ esac
 HC
   chmod +x "$TMP/hc-bin/hc"
   rm -f "$TMP/label"
-  HC_TERMINAL_ID=t3 HC_PARENT=$BASHPID HC_LABEL="$TMP/label" HC_ASK="${HC_ASK-}" PATH="$TMP/hc-bin:$PATH" \
+  HC_TERMINAL_ID=t2 HC_PARENT=$BASHPID HC_LABEL="$TMP/label" HC_ASK="${HC_ASK-}" PATH="$TMP/hc-bin:$PATH" \
     adapter "$HOOKS/adapters/codex.sh" check write-inbox-ask < "$1"
 }
 
