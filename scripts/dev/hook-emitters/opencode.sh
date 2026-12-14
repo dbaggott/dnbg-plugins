@@ -8,7 +8,9 @@
 # A check ships only where every capability any of its entries names has a
 # tool here: `check-picker-notify` pairs a question with a notification, and
 # opencode gives the agent no notification tool (parent R6). The wrapper has
-# no post-tool event, so an entry for one fails the generation.
+# no post-tool event, so an entry for one fails the generation. It has no turn
+# event either, and runs only scripts at a session start, so the turn entries
+# and a session-start entry that names a check are left out.
 #
 #   opencode.sh <hook-list>    print the config
 #   opencode.sh --path         print where it goes
@@ -33,7 +35,7 @@ jq --argjson tools "$tools" '
   def missing: (.capabilities // []) | any(($tools[.] // "") == "");
   ([.[] | select(missing) | .check // empty]) as $dropped
   | map(select((.check // "") as $c | $dropped | index($c) | not))
-  | map(select(.event | IN("turn-start", "turn-end") | not))
+  | map(select((.event | IN("turn-start", "turn-end")) or (.event == "session-start" and .check) | not))
   | map(
       if (.event | IN("session-start", "subagent-start", "pre-tool") | not)
       then error("opencode has no \(.event) hook") else . end
