@@ -10,6 +10,12 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.54 — 2026-12-14
+
+The inbox writer now labels only the Herdr terminal whose agent ran the hook. It no longer reads `HC_TERMINAL_ID`, which a process shared between sessions passes on from whichever terminal started it.
+
+On Codex, start sessions with `codex --no-daemon` to get inbox cards. A default Codex session runs its hooks in Codex's shared background daemon, so it now writes nothing. Before this change it could put its turn on another agent's terminal.
+
 ## dnbg-workflow 2026.12.53 — 2026-12-14
 
 In `dnbg-inbox`, a merge card about a GitHub PR now offers Merge whichever agent
