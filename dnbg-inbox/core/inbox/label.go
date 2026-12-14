@@ -13,8 +13,8 @@ import (
 // AskLabelKey is the terminal label a workflow writes its asks to.
 const AskLabelKey = "inbox.ask"
 
-// maxTurn is the schema's maximum for turn, the largest integer a JSON number
-// carries exactly.
+// maxTurn is the schema's maximum for turn, the largest integer a JSON reader
+// that holds numbers as doubles keeps exactly.
 const maxTurn = 1<<53 - 1
 
 // subjectURL is the schema's pattern for an ask's subject.
@@ -23,8 +23,7 @@ var subjectURL = regexp.MustCompile(`^https?://[^/]`)
 // ParseAskLabel decodes and validates an `inbox.ask` value against
 // protocol/ask-label.schema.json; the tests hold the two to the same cases.
 func ParseAskLabel(value string) (AskLabel, error) {
-	// Raw numbers are read by value below, as the schema reads them, so 3.0
-	// is the integer 3; nil tells a missing field.
+	// number reads the raw fields; nil tells a missing one.
 	var wire struct {
 		Version json.RawMessage `json:"version"`
 		Writer  string          `json:"writer"`
@@ -45,14 +44,14 @@ func ParseAskLabel(value string) (AskLabel, error) {
 		return l, err
 	}
 	if version.Cmp(big.NewRat(ProtocolVersion, 1)) != 0 {
-		return l, fmt.Errorf("version %s, want %d", version.RatString(), ProtocolVersion)
+		return l, fmt.Errorf("version %s, want %d", wire.Version, ProtocolVersion)
 	}
 	turn, err := number("turn", wire.Turn)
 	if err != nil {
 		return l, err
 	}
 	if !turn.IsInt() || turn.Sign() < 0 || turn.Cmp(big.NewRat(maxTurn, 1)) > 0 {
-		return l, fmt.Errorf("turn %s is not an integer from 0 to %d", turn.RatString(), maxTurn)
+		return l, fmt.Errorf("turn %s is not an integer from 0 to %d", wire.Turn, maxTurn)
 	}
 	l = AskLabel{Version: ProtocolVersion, Writer: wire.Writer, Turn: turn.Num().Uint64(), Asks: wire.Asks}
 	if l.Writer == "" {
