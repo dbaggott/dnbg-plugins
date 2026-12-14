@@ -86,7 +86,9 @@ case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
   PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
   UserPromptSubmit) DNBG_HOOK_EVENT=turn-start ;;
-  Stop) DNBG_HOOK_EVENT=turn-end ;;
+  # A turn that ends on Codex's question tool has no final message: it declared
+  # nothing, which is not a declaration that nothing is owed.
+  Stop) if [ -n "${FIELDS[6]}" ]; then DNBG_HOOK_EVENT=turn-end; else DNBG_HOOK_EVENT=; fi ;;
   SessionStart) DNBG_HOOK_EVENT=session-start ;;
   *) DNBG_HOOK_EVENT= ;;
 esac

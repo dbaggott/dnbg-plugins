@@ -203,6 +203,15 @@ written_label() {
   [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
 }
 
+@test "a turn that ends on Codex's question tool, with no final message, leaves the turn started" {
+  local stop
+  for stop in 'del(.last_assistant_message)' '.last_assistant_message = null' '.last_assistant_message = ""'; do
+    jq -c "$stop" "$FIXTURES/codex/hook-stop.json" > "$TMP/in"
+    HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
+  done
+}
+
 @test "Codex's session start writes an ended turn for a new or cleared session and for no other source" {
   local source
   for source in startup clear; do
