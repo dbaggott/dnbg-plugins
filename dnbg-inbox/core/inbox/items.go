@@ -167,12 +167,6 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) ([]Item, e
 	case StateBlocked:
 		asks, source = []ResolvedAsk{blockedAsk(t.Status)}, GenericResolver{}.Name()
 	case StateDone, StateIdle, StateError:
-		// Herdr advances the turn when an agent stops, so a done or idle agent
-		// at turn 0 has finished no turn yet, as one just started has: it owes
-		// nothing. An error at turn 0 is one that failed to start.
-		if t.Turn == 0 && t.Status.State != StateError {
-			return nil, nil
-		}
 		snap := Snapshot{Terminal: t, Screen: in.screen(ctx, t.Address)}
 		for _, r := range in.Resolvers {
 			got, claimed, err := r.Resolve(ctx, snap)
@@ -342,11 +336,17 @@ func (LabelResolver) Resolve(_ context.Context, s Snapshot) ([]ResolvedAsk, bool
 
 // GenericResolver claims every stopped agent with an idle item showing the
 // last lines of its screen, after its harness's own interface (AgentOutput).
+// A done or idle agent at turn 0 has finished no turn in its terminal, as one
+// just started has, so it gets no item: Herdr advances the turn when an agent
+// stops. An error at turn 0 is an agent that failed to start, and gets one.
 type GenericResolver struct{}
 
 func (GenericResolver) Name() string { return "generic" }
 
 func (GenericResolver) Resolve(_ context.Context, s Snapshot) ([]ResolvedAsk, bool, error) {
+	if s.Terminal.Turn == 0 && s.Terminal.Status.State != StateError {
+		return nil, true, nil
+	}
 	text, err := s.Screen()
 	if err != nil {
 		return nil, false, err

@@ -50,11 +50,17 @@ func TestStatusGates(t *testing.T) {
 }
 
 func TestAgentThatHasFinishedNoTurn(t *testing.T) {
-	f := newFakeHC(agent("t1", StateIdle, 0, nil), agent("t2", StateDone, 0, nil), agent("t3", StateError, 0, nil))
+	f := newFakeHC(
+		agent("t1", StateIdle, 0, nil),
+		agent("t2", StateDone, 0, nil),
+		agent("t3", StateError, 0, nil),
+		agent("t4", StateIdle, 0, map[string]string{AskLabelKey: labelJSON(t, twoAsks(0))}),
+		agent("t5", StateIdle, 0, map[string]string{AskLabelKey: `{"version":1,"writer":`}),
+	)
 	f.screens["t3"] = "Error: could not start\n"
 	got := items(t, f, now)
-	if want := []string{"t3:0:g"}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("ids = %v, want %v: only the error agent gets a card", ids(got), want)
+	if want := []string{"t3:0:g", "t4:0:0", "t4:0:1", "t5:0:g"}; !reflect.DeepEqual(ids(got), want) {
+		t.Fatalf("ids = %v, want %v: the error agent and the labelled agents get cards, the screen of no other is read", ids(got), want)
 	}
 	for _, c := range f.calls {
 		if c[0] == "read" && c[len(c)-1] != "t3" {
