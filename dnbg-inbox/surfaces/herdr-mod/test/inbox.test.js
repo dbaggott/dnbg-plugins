@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
-  notifierFailure, notifierValue, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, tint,
+  notifierFailure, notifierValue, orderActions, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -156,11 +156,11 @@ test("an agent's status picks its theme color, error taking blocked's", () => {
   assert.equal(statusColor(theme, "working"), "grey");
 });
 
-test("a card's kind picks its theme color: blocked and error want attention, stopped is done", () => {
-  const theme = { blocked: "red", done: "green", accent: "blue" };
+test("a card's kind picks its theme color: blocked and error are stuck, stopped recedes", () => {
+  const theme = { blocked: "red", dim: "grey", accent: "blue" };
   assert.equal(kindColor(theme, "blocked"), "red");
   assert.equal(kindColor(theme, "error"), "red");
-  assert.equal(kindColor(theme, "stopped"), "green");
+  assert.equal(kindColor(theme, "stopped"), "grey");
   for (const kind of ["question", "check", "merge"]) assert.equal(kindColor(theme, kind), "blue");
 });
 
@@ -276,7 +276,17 @@ test("Merge is the primary button, Dismiss and Snooze quiet", () => {
   assert.equal(actionWeight({ id: "reply" }), "plain");
 });
 
-test("a tint adds opacity to a six-digit color and leaves any other as it is", () => {
-  assert.equal(tint("#336699", 0.5), "#33669980");
-  assert.equal(tint("#33669980", 0.5), "#33669980");
+test("Merge comes first and the quiet buttons last, the rest in the core's order", () => {
+  const ids = (xs) => orderActions(xs.map((id) => ({ id }))).map((a) => a.id);
+  assert.deepEqual(ids(["reply", "dismiss", "snooze", "open", "merge"]), ["merge", "reply", "open", "dismiss", "snooze"]);
+});
+
+test("a subject's line names the issues it closes, by number in its own repository", () => {
+  const url = "https://github.com/acme/api/pull/572";
+  const closes = (value) => ({ url, facts: [{ name: "closes", value }] });
+  assert.equal(subjectLine({ url }), "acme/api #572");
+  assert.equal(subjectLine(closes("none")), "acme/api #572");
+  assert.equal(subjectLine(closes("https://github.com/acme/api/issues/569")), "acme/api #572 · closes #569");
+  assert.equal(subjectLine(closes("https://github.com/acme/api/issues/1, https://github.com/acme/web/issues/2")),
+    "acme/api #572 · closes #1, acme/web #2");
 });

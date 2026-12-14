@@ -131,12 +131,12 @@ export function statusColor(theme, status) {
   return theme[status === "error" ? "blocked" : status] ?? theme.unknown;
 }
 
-// A card's kind in the theme's color for what it needs: an agent blocked or
-// failed wants attention, one that stopped without declaring is done, and an
-// ask its workflow wrote is the accent.
+// A card's kind as the color of how much it needs: an agent blocked or
+// failed is stuck, an ask its workflow wrote is the accent, and one that
+// stopped without declaring anything recedes.
 export function kindColor(theme, kind) {
   if (kind === "blocked" || kind === "error") return theme.blocked;
-  return kind === "stopped" ? theme.done : theme.accent;
+  return kind === "stopped" ? theme.dim : theme.accent;
 }
 
 // Past nine the exact count tells the operator nothing more.
@@ -269,8 +269,23 @@ export function actionWeight(action) {
   return action.id === "dismiss" || action.id === "snooze" ? "quiet" : "plain";
 }
 
-// A theme color at the given opacity, for a tint behind its own ink.
-export function tint(color, alpha) {
-  if (!/^#[0-9a-f]{6}$/i.test(color ?? "")) return color;
-  return color + Math.round(alpha * 255).toString(16).padStart(2, "0");
+// Merge first, then the other plain buttons in the core's order, then the
+// quiet ones.
+export function orderActions(actions) {
+  const rank = { primary: 0, plain: 1, quiet: 2 };
+  return [...actions].sort((a, b) => rank[actionWeight(a)] - rank[actionWeight(b)]);
+}
+
+// The line under a subject's title: its short reference, and the issues it
+// closes, by number alone when they are in the subject's repository.
+export function subjectLine(subject) {
+  const ref = subjectRef(subject.url);
+  const closes = subject.facts?.find((f) => f.name === "closes")?.value;
+  if (!closes || closes === "none") return ref;
+  const repo = ref.replace(/ #\d+$/, "");
+  const issues = closes.split(", ").map((url) => {
+    const r = subjectRef(url);
+    return r.startsWith(`${repo} #`) ? r.slice(repo.length + 1) : r;
+  });
+  return `${ref} · closes ${issues.join(", ")}`;
 }

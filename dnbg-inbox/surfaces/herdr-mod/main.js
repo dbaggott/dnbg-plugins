@@ -7,7 +7,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
-import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, tint } from "./inbox.js";
+import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -262,15 +262,22 @@ export default class Inbox extends View {
   // The buttons of one card or group header: plain and primary ones first,
   // quiet ones at the row's end.
   buttons(key, itemId, machine, actions) {
+    const t = theme();
     const m = this.marks.get(key);
     const busy = Boolean(m?.pressing) || m?.settling !== undefined;
-    const make = (a) => this.button(`${key}-${a.id}`, a.label,
-      (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); }, busy, actionWeight(a));
-    const quiet = actions.filter((a) => actionWeight(a) === "quiet");
+    const onClick = (a) => (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); };
+    const make = (a) => this.button(`${key}-${a.id}`, a.label, onClick(a), busy, actionWeight(a));
+    // Dismiss and Snooze, on every card, are an icon each, named by a tooltip.
+    const icon = (a) => div().id(`${key}-${a.id}`).size(24).flex().items_center().justify_center().rounded(6)
+      .accessibility_label(a.label).tooltip(a.label).text_color(busy ? t.dim : t.muted)
+      .when(!busy, (el) => el.cursor_pointer().hover((s) => s.bg(t.selected).text_color(t.foreground)).on_click(onClick(a)))
+      .child(svg(`mods/dnbg-inbox/${a.id}.svg`).size(14));
+    const ordered = orderActions(actions);
+    const quiet = ordered.filter((a) => actionWeight(a) === "quiet");
     return h_flex().gap(6).items_start()
       .child(h_flex().flex_1().min_w_0().gap(6).flex_wrap().items_center()
-        .children(actions.filter((a) => actionWeight(a) !== "quiet").map(make)))
-      .when(quiet.length > 0, (el) => el.child(h_flex().flex_none().children(quiet.map(make))));
+        .children(ordered.filter((a) => actionWeight(a) !== "quiet").map(make)))
+      .when(quiet.length > 0, (el) => el.child(h_flex().flex_none().gap(2).children(quiet.map(icon))));
   }
 
   // What a pending press of a key's buttons asks for, or null.
@@ -291,13 +298,6 @@ export default class Inbox extends View {
       .child(close);
   }
 
-  // The ask's kind as a tinted chip in the color of what it needs.
-  kindLabel(kind) {
-    const color = kindColor(theme(), kind);
-    return div().px(6).py(1).rounded(4).bg(tint(color, 0.15))
-      .text_size(10).font_semibold().text_color(color).child(kind.toUpperCase());
-  }
-
   // The message the last press on a key left, beneath what it pressed.
   message(el, key) {
     const m = this.marks.get(key);
@@ -305,9 +305,10 @@ export default class Inbox extends View {
       .text_color(messageColor(theme(), m.result)).child(m.message)));
   }
 
-  // A card: a stripe in its kind's color down its left edge; the kind and its
-  // subject's short reference; the ask; the subject's title fact as a heading
-  // over the rest of its facts, laid out as label and value; the buttons.
+  // A card: a stripe down its left edge in the color of how much it needs;
+  // its subject's title as the headline, when the subject has one, over the
+  // subject's reference and the issues it closes, with the agent's ask beneath;
+  // the rest of the subject's facts, laid out as label and value; the buttons.
   card(group, card) {
     const t = theme();
     const { item } = card;
@@ -315,21 +316,22 @@ export default class Inbox extends View {
     const lines = (text) => text.split("\n").map((line) => div().child(line || " "));
     const facts = item.subject?.facts ?? [];
     const title = facts.find((f) => f.name === "title");
+    const shown = facts.filter((f) => f !== title && f.name !== "closes");
+    const ask = v_flex().children(lines(item.ask.text));
     const pending = this.pendingRow(card.key, item.id, group.machine);
     const body = v_flex().flex_1().min_w_0().gap(8).py(10).pl(10).pr(12)
-      .child(h_flex().gap(8).items_center()
-        .child(this.kindLabel(item.ask.kind))
-        .when(Boolean(item.subject), (el) => el.child(div().flex_1().min_w_0().truncate().text_right()
-          .text_size(11).text_color(t.dim).child(subjectRef(item.subject.url)))))
-      .child(v_flex().text_size(13).text_color(t.foreground).children(lines(item.ask.text)))
+      .when(Boolean(title), (el) => el.child(v_flex().gap(2)
+        .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(title.value))
+        .child(div().truncate().text_size(11).text_color(t.dim).child(subjectLine(item.subject)))))
+      .when(!title && Boolean(item.subject), (el) => el.child(div().truncate().text_size(11).text_color(t.dim).child(subjectLine(item.subject))))
+      .child(ask.text_size(title ? 12.5 : 13).text_color(title ? t.muted : t.foreground))
       .when(Boolean(item.ask.options?.length), (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
         .children(item.ask.options.map((o, i) => h_flex().gap(6)
           .child(div().flex_none().text_color(t.dim).child(`${i + 1}.`)).child(div().min_w_0().child(o))))))
       .when(Boolean(item.ask.command), (el) => el.child(div().px(8).py(6).rounded(5).bg(t.canvas)
         .font_family(settings().font_family ?? "JetBrains Mono").text_size(11.5).text_color(t.muted).child(item.ask.command)))
-      .when(Boolean(item.subject), (el) => el.child(v_flex().gap(3).px(8).py(6).rounded(5).bg(t.canvas).text_size(11.5)
-        .when(Boolean(title), (el) => el.child(div().pb(1).font_medium().text_color(t.foreground).child(title.value)))
-        .children(facts.filter((f) => f !== title).map((f) => h_flex().gap(8).items_start()
+      .when(shown.length > 0, (el) => el.child(v_flex().gap(3).px(8).py(6).rounded(5).bg(t.canvas).text_size(11.5)
+        .children(shown.map((f) => h_flex().gap(8).items_start()
           .child(div().w(64).flex_none().text_color(t.dim).child(f.name))
           .child(div().flex_1().min_w_0().text_color(t.muted).child(subjectRef(f.value)))))))
       .child(this.buttons(card.key, item.id, group.machine, card.actions))
