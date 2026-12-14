@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  actArgs, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
-  notifierFailure, notifierValue, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor,
+  actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
+  notifierFailure, notifierValue, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, tint,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -261,4 +261,22 @@ test("the inbox joins the shared panels once, after Herdr's defaults when unset"
   assert.deepEqual(panelsWithInbox(undefined), ["files", "changes", "inbox"]);
   assert.deepEqual(panelsWithInbox([]), ["inbox"]);
   assert.equal(panelsWithInbox(["files", "inbox"]), null);
+});
+
+test("a GitHub subject reads as owner/repo #n, any other URL as itself", () => {
+  assert.equal(subjectRef("https://github.com/acme/api/pull/570"), "acme/api #570");
+  assert.equal(subjectRef("https://github.com/acme/api/issues/561"), "acme/api #561");
+  assert.equal(subjectRef("https://example.com/x"), "https://example.com/x");
+});
+
+test("Merge is the primary button, Dismiss and Snooze quiet", () => {
+  assert.equal(actionWeight({ id: "merge" }), "primary");
+  assert.equal(actionWeight({ id: "dismiss" }), "quiet");
+  assert.equal(actionWeight({ id: "snooze" }), "quiet");
+  assert.equal(actionWeight({ id: "reply" }), "plain");
+});
+
+test("a tint adds opacity to a six-digit color and leaves any other as it is", () => {
+  assert.equal(tint("#336699", 0.5), "#33669980");
+  assert.equal(tint("#33669980", 0.5), "#33669980");
 });

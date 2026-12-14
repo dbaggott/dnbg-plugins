@@ -253,3 +253,24 @@ export function panelsWithInbox(panels) {
   const list = Array.isArray(panels) ? panels : ["files", "changes"];
   return list.includes(PANEL_ID) ? null : [...list, PANEL_ID];
 }
+
+// A GitHub pull request or issue URL as its short reference, owner/repo #n,
+// and any other URL as itself.
+export function subjectRef(url) {
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:pull|issues)\/(\d+)/.exec(url ?? "");
+  return m ? `${m[1]} #${m[2]}` : url;
+}
+
+// How a card's button is drawn: Merge, the one press that changes the world,
+// solid; Dismiss and Snooze, which only put the card away, quiet; the rest
+// plain.
+export function actionWeight(action) {
+  if (action.id === "merge") return "primary";
+  return action.id === "dismiss" || action.id === "snooze" ? "quiet" : "plain";
+}
+
+// A theme color at the given opacity, for a tint behind its own ink.
+export function tint(color, alpha) {
+  if (!/^#[0-9a-f]{6}$/i.test(color ?? "")) return color;
+  return color + Math.round(alpha * 255).toString(16).padStart(2, "0");
+}

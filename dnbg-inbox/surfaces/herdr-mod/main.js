@@ -6,8 +6,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared } from "herdr";
-import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor } from "./inbox.js";
+import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
+import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, tint } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -244,45 +244,58 @@ export default class Inbox extends View {
     });
   }
 
-  button(id, label, onClick, disabled) {
+  // weight is actionWeight's: a primary button solid, a quiet one bare until
+  // hovered, a plain one a tint, so it stands out from the card that holds it.
+  // A label wider than the row, such as a long picker option, wraps within it.
+  button(id, label, onClick, disabled, weight = "plain") {
     const t = theme();
-    // A label wider than the row, such as a long picker option, wraps within
-    // it. The fill is a tint, so a button stands out from whichever surface
-    // holds it, a card or a group header.
-    return h_flex().id(id).min_h(22).py(3).px(8).max_w_full().min_w_0().items_center().rounded(6).border_1().border_color(t.input)
-      .bg(t.hover).text_size(11.5).text_color(disabled ? t.dim : t.foreground)
-      .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.selected)).on_click(onClick))
+    const primary = weight === "primary" && !disabled;
+    return h_flex().id(id).min_h(24).py(3).px(9).max_w_full().min_w_0().items_center().rounded(6).text_size(11.5)
+      .when(weight === "plain", (el) => el.border_1().border_color(t.input).bg(t.hover))
+      .when(primary, (el) => el.bg(t.solid).font_medium())
+      .text_color(disabled ? t.dim : primary ? t.solid_foreground : weight === "quiet" ? t.muted : t.foreground)
+      .when(!disabled, (el) => el.cursor_pointer()
+        .hover((s) => primary ? s.opacity(0.85) : s.bg(t.selected).text_color(t.foreground)).on_click(onClick))
       .child(div().min_w_0().child(label));
   }
 
-  // The buttons of one card or group header, with what a pending press of
-  // theirs asks for beneath them.
-  actions(key, itemId, machine, actions) {
-    const t = theme();
+  // The buttons of one card or group header: plain and primary ones first,
+  // quiet ones at the row's end.
+  buttons(key, itemId, machine, actions) {
     const m = this.marks.get(key);
     const busy = Boolean(m?.pressing) || m?.settling !== undefined;
-    const row = h_flex().gap(6).flex_wrap().children(actions.map((a) =>
-      this.button(`${key}-${a.id}`, a.label, (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); }, busy)));
-    const p = this.pending?.key === key ? this.pending : null;
-    if (!p) return row;
-    const close = this.button(`${key}-cancel`, "Cancel", (_e, cx) => { this.cancel(); cx.notify(); });
-    if (p.action.input === "duration") {
-      return v_flex().gap(6).child(row).child(h_flex().gap(6).items_center()
-        .child(div().text_size(11.5).text_color(t.muted).child(`${p.action.label} for`))
-        .children(SNOOZE_LENGTHS.map((d) => this.button(`${key}-for-${d}`, d, (_e, cx) => { this.cancel(); this.act(cx, key, itemId, machine, p.action, d); })))
-        .child(close));
-    }
-    return v_flex().gap(6).child(row).child(h_flex().gap(6).items_center()
-      .child(Input.new(p.input).flex_1().h(26).px(8).rounded(6).border_1().border_color(t.accent).bg(t.background).text_size(12).text_color(t.foreground))
-      .child(this.button(`${key}-send`, "Send", (_e, cx) => this.submitText(cx)))
-      .child(close));
+    const make = (a) => this.button(`${key}-${a.id}`, a.label,
+      (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); }, busy, actionWeight(a));
+    const quiet = actions.filter((a) => actionWeight(a) === "quiet");
+    return h_flex().gap(6).items_start()
+      .child(h_flex().flex_1().min_w_0().gap(6).flex_wrap().items_center()
+        .children(actions.filter((a) => actionWeight(a) !== "quiet").map(make)))
+      .when(quiet.length > 0, (el) => el.child(h_flex().flex_none().children(quiet.map(make))));
   }
 
-  // The ask's kind as a label in the color of what it needs.
+  // What a pending press of a key's buttons asks for, or null.
+  pendingRow(key, itemId, machine) {
+    const t = theme();
+    const p = this.pending?.key === key ? this.pending : null;
+    if (!p) return null;
+    const close = this.button(`${key}-cancel`, "Cancel", (_e, cx) => { this.cancel(); cx.notify(); }, false, "quiet");
+    if (p.action.input === "duration") {
+      return h_flex().gap(6).items_center()
+        .child(div().text_size(11.5).text_color(t.muted).child(`${p.action.label} for`))
+        .children(SNOOZE_LENGTHS.map((d) => this.button(`${key}-for-${d}`, d, (_e, cx) => { this.cancel(); this.act(cx, key, itemId, machine, p.action, d); })))
+        .child(close);
+    }
+    return h_flex().gap(6).items_center()
+      .child(Input.new(p.input).flex_1().h(26).px(8).rounded(6).border_1().border_color(t.accent).bg(t.background).text_size(12).text_color(t.foreground))
+      .child(this.button(`${key}-send`, "Send", (_e, cx) => this.submitText(cx), false, "primary"))
+      .child(close);
+  }
+
+  // The ask's kind as a tinted chip in the color of what it needs.
   kindLabel(kind) {
     const color = kindColor(theme(), kind);
-    return h_flex().child(div().px(6).py(1).rounded(4).border_1().border_color(color)
-      .text_size(10.5).font_medium().text_color(color).child(kind.toUpperCase()));
+    return div().px(6).py(1).rounded(4).bg(tint(color, 0.15))
+      .text_size(10).font_semibold().text_color(color).child(kind.toUpperCase());
   }
 
   // The message the last press on a key left, beneath what it pressed.
@@ -292,35 +305,55 @@ export default class Inbox extends View {
       .text_color(messageColor(theme(), m.result)).child(m.message)));
   }
 
+  // A card: a stripe in its kind's color down its left edge; the kind and its
+  // subject's short reference; the ask; the subject's title fact as a heading
+  // over the rest of its facts, laid out as label and value; the buttons.
   card(group, card) {
     const t = theme();
     const { item } = card;
+    const color = kindColor(t, item.ask.kind);
     const lines = (text) => text.split("\n").map((line) => div().child(line || " "));
-    return this.message(v_flex().id(card.key).gap(8).p(10).rounded(8).border_1().border_color(t.input).bg(t.popover).shadow_sm()
-      .child(this.kindLabel(item.ask.kind))
-      .child(v_flex().text_size(12.5).text_color(t.foreground).children(lines(item.ask.text)))
-      .when(Boolean(item.ask.options?.length), (el) => el.child(v_flex().text_size(12).text_color(t.muted)
-        .children(item.ask.options.map((o, i) => div().child(`${i + 1}. ${o}`)))))
-      .when(Boolean(item.ask.command), (el) => el.child(div().p(6).rounded(4).bg(t.canvas).text_size(11.5).text_color(t.muted).child(item.ask.command)))
-      .when(Boolean(item.subject), (el) => el.child(v_flex().text_size(11.5).text_color(t.muted)
-        .child(div().truncate().child(item.subject.url))
-        .children((item.subject.facts ?? []).map((f) => div().child(`${f.name}: ${f.value}`))))), card.key)
-      .child(div().pt(8).border_t_1().border_color(t.border)
-        .child(this.actions(card.key, item.id, group.machine, card.actions)));
+    const facts = item.subject?.facts ?? [];
+    const title = facts.find((f) => f.name === "title");
+    const pending = this.pendingRow(card.key, item.id, group.machine);
+    const body = v_flex().flex_1().min_w_0().gap(8).py(10).pl(10).pr(12)
+      .child(h_flex().gap(8).items_center()
+        .child(this.kindLabel(item.ask.kind))
+        .when(Boolean(item.subject), (el) => el.child(div().flex_1().min_w_0().truncate().text_right()
+          .text_size(11).text_color(t.dim).child(subjectRef(item.subject.url)))))
+      .child(v_flex().text_size(13).text_color(t.foreground).children(lines(item.ask.text)))
+      .when(Boolean(item.ask.options?.length), (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
+        .children(item.ask.options.map((o, i) => h_flex().gap(6)
+          .child(div().flex_none().text_color(t.dim).child(`${i + 1}.`)).child(div().min_w_0().child(o))))))
+      .when(Boolean(item.ask.command), (el) => el.child(div().px(8).py(6).rounded(5).bg(t.canvas)
+        .font_family(settings().font_family ?? "JetBrains Mono").text_size(11.5).text_color(t.muted).child(item.ask.command)))
+      .when(Boolean(item.subject), (el) => el.child(v_flex().gap(3).px(8).py(6).rounded(5).bg(t.canvas).text_size(11.5)
+        .when(Boolean(title), (el) => el.child(div().pb(1).font_medium().text_color(t.foreground).child(title.value)))
+        .children(facts.filter((f) => f !== title).map((f) => h_flex().gap(8).items_start()
+          .child(div().w(64).flex_none().text_color(t.dim).child(f.name))
+          .child(div().flex_1().min_w_0().text_color(t.muted).child(subjectRef(f.value)))))))
+      .child(this.buttons(card.key, item.id, group.machine, card.actions))
+      .when(pending !== null, (el) => el.child(pending));
+    return h_flex().id(card.key).items_stretch().rounded(8).border_1().border_color(t.input).bg(t.popover).shadow_sm().overflow_hidden()
+      .child(div().w(3).flex_none().bg(color))
+      .child(this.message(body, card.key));
   }
 
-  // Three surfaces, each set apart from the next: the group's header a
-  // raised band, its cards lifted off the recessed body beneath it.
+  // An agent's cards under a header on the panel itself: its status, title
+  // and where it runs, with its own buttons beside them.
   group(group) {
     const t = theme();
-    return v_flex().rounded(10).border_1().border_color(t.input).bg(t.canvas)
-      .child(this.message(v_flex().gap(4).px(10).py(8).rounded_t(9).bg(t.raised).border_b_1().border_color(t.input)
-        .child(h_flex().gap(6).items_center()
-          .child(div().w(8).h(8).rounded(4).bg(statusColor(t, group.agent.status)))
-          .child(div().flex_1().truncate().text_size(13.5).font_bold().text_color(t.foreground).child(group.agent.title || group.agent.address)))
-        .child(div().truncate().text_size(11).text_color(t.muted).child(group.agent.where)), group.key)
-        .child(div().pt(2).child(this.actions(group.key, group.actionItem, group.machine, group.actions))))
-      .child(v_flex().gap(12).p(10).children(group.cards.map((c) => this.card(group, c))));
+    const pending = this.pendingRow(group.key, group.actionItem, group.machine);
+    return v_flex().gap(8)
+      .child(this.message(v_flex().gap(6).px(2)
+        .child(h_flex().gap(8).items_center()
+          .child(div().w(8).h(8).flex_none().rounded(4).bg(statusColor(t, group.agent.status)))
+          .child(v_flex().flex_1().min_w_0()
+            .child(div().truncate().text_size(13).font_semibold().text_color(t.foreground).child(group.agent.title || group.agent.address))
+            .child(div().truncate().text_size(11).text_color(t.dim).child(group.agent.where)))
+          .child(div().flex_none().child(this.buttons(group.key, group.actionItem, group.machine, group.actions))))
+        .when(pending !== null, (el) => el.child(pending)), group.key))
+      .children(group.cards.map((c) => this.card(group, c)));
   }
 
   // The tab-row button, styled as Herdr's Files and Changes buttons are, with
