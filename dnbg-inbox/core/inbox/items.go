@@ -40,17 +40,39 @@ type SubjectProvider interface {
 // up `ls`.
 const FactsTimeout = 10 * time.Second
 
-// Merger merges a pull request when the operator presses Merge.
-type Merger interface {
+// Performer is the installed merge performer, ARCHITECTURE.md's "The merge
+// performer".
+type Performer interface {
+	// Installed reports whether a performer is installed.
+	Installed() bool
+	// Compose returns the merge command for a pull request as GitHub's state
+	// stands.
+	Compose(ctx context.Context, prURL string) (MergeCommand, error)
+	// Merge merges a pull request when the operator presses Merge.
 	Merge(ctx context.Context, prURL string) ActResult
 }
+
+// MergeCommand is what the performer composes for a pull request: its form,
+// the reason for a FormNone, and otherwise the command.
+type MergeCommand struct {
+	Form, Reason, Command string
+}
+
+// FormNone is the form of a pull request with nothing to merge yet.
+const FormNone = "none"
+
+// FactMerge is the fact a merge card gets when it has no command: why.
+const FactMerge = "merge"
 
 // Inbox computes items from Herdr's terminals.
 type Inbox struct {
 	Herdr     herdr.Client
 	Providers []SubjectProvider
-	// Merger runs Merge; with none, pressing it is an error.
-	Merger Merger
+	// Performer offers and runs Merge; with none, no card offers it.
+	Performer Performer
+	// ReadTimeout bounds the subject reads of one Items call; zero means
+	// FactsTimeout.
+	ReadTimeout time.Duration
 }
 
 // New returns the inbox that reads and writes Herdr through client.
@@ -78,40 +100,104 @@ func (in *Inbox) Items(ctx context.Context, nowMs int64) (items []Item, errs []e
 			items = append(items, Visible(in.TerminalItems(ctx, t), t, nowMs)...)
 		}
 	}
-	in.addFacts(ctx, items)
+	in.readSubjects(ctx, items)
 	return items, errs, nil
 }
 
-// addFacts fills in the facts of every claimed subject, reading each distinct
-// URL once, all at the same time, within FactsTimeout.
-func (in *Inbox) addFacts(ctx context.Context, items []Item) {
-	ctx, cancel := context.WithTimeout(ctx, FactsTimeout)
+// composed is a merge command the performer composed, or why it could not.
+type composed struct {
+	mc  MergeCommand
+	err error
+}
+
+// readSubjects fills in the facts of every claimed subject, and composes the
+// command of every card that offers Merge, reading each distinct URL once,
+// all at the same time, within the read timeout.
+func (in *Inbox) readSubjects(ctx context.Context, items []Item) {
+	timeout := in.ReadTimeout
+	if timeout == 0 {
+		timeout = FactsTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	facts := map[string][]Fact{}
-	seen := map[string]bool{}
+	commands := map[string]composed{}
+	factsSeen, commandsSeen := map[string]bool{}, map[string]bool{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, it := range items {
-		if it.provider == nil || seen[it.Subject.URL] {
+		if it.Subject == nil {
 			continue
 		}
 		url := it.Subject.URL
-		seen[url] = true
-		wg.Add(1)
-		go func(p SubjectProvider) {
-			defer wg.Done()
-			got := p.Facts(ctx, url)
-			mu.Lock()
-			facts[url] = got
-			mu.Unlock()
-		}(it.provider)
+		if it.provider != nil && !factsSeen[url] {
+			factsSeen[url] = true
+			wg.Go(func() {
+				got := it.provider.Facts(ctx, url)
+				mu.Lock()
+				facts[url] = got
+				mu.Unlock()
+			})
+		}
+		if it.offers(ActMerge) && !commandsSeen[url] {
+			commandsSeen[url] = true
+			wg.Go(func() {
+				mc, err := in.Performer.Compose(ctx, url)
+				mu.Lock()
+				commands[url] = composed{mc, err}
+				mu.Unlock()
+			})
+		}
 	}
 	wg.Wait()
 	for i := range items {
-		if items[i].provider != nil {
-			items[i].Subject.Facts = facts[items[i].Subject.URL]
+		it := &items[i]
+		if it.Subject == nil {
+			continue
+		}
+		if it.provider != nil {
+			it.Subject.Facts = facts[it.Subject.URL]
+		}
+		if c, ok := commands[it.Subject.URL]; ok && it.offers(ActMerge) {
+			it.showComposed(c)
 		}
 	}
+}
+
+// showComposed puts the composed merge command on a card that offers Merge,
+// in place of its ask's command. A card with no command to show gets why as
+// a fact, and no Merge.
+func (it *Item) showComposed(c composed) {
+	switch {
+	case c.err != nil:
+		it.noMerge("could not compose the merge command: " + c.err.Error())
+	case c.mc.Form == FormNone:
+		it.noMerge("nothing to merge yet: " + c.mc.Reason)
+	default:
+		it.Ask.Command = c.mc.Command
+	}
+}
+
+func (it *Item) noMerge(why string) {
+	it.Ask.Command = ""
+	it.Subject.Facts = append(it.Subject.Facts, Fact{Name: FactMerge, Value: why})
+	out := it.Actions[:0]
+	for _, a := range it.Actions {
+		if a.ID != ActMerge {
+			out = append(out, a)
+		}
+	}
+	it.Actions = out
+}
+
+// offers reports whether the item has the action id.
+func (it *Item) offers(id string) bool {
+	for _, a := range it.Actions {
+		if a.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // labelState is the state of an agent's `inbox.ask` label, as the card
@@ -152,8 +238,6 @@ type card struct {
 	key    string
 	// subjectURL is what an ask's card is about, if anything.
 	subjectURL string
-	// writer is the writer of the label an ask's card came from.
-	writer string
 	// picker is the picker a blocked agent's screen shows, if its harness's
 	// reader recognised one.
 	picker *Picker
@@ -218,7 +302,6 @@ func askCards(l AskLabel) []card {
 			ask:        Ask{Kind: a.Kind, Text: a.Text, Options: a.Options, Command: a.Command},
 			key:        key,
 			subjectURL: a.Subject,
-			writer:     l.Writer,
 		})
 	}
 	return cards
@@ -310,7 +393,7 @@ func (in *Inbox) item(t herdr.Terminal, turn string, c card) Item {
 		it.Subject = &Subject{URL: c.subjectURL}
 		provided = in.claim(&it)
 	}
-	it.Actions, it.optionKeys = actions(t, c, it.Subject, provided)
+	it.Actions, it.optionKeys = actions(t, c, it.Subject, provided, in.performerInstalled)
 	return it
 }
 
@@ -337,9 +420,10 @@ const (
 )
 
 // actions builds every card's buttons, per ARCHITECTURE.md's card decision,
-// from the card, its claimed subject and the actions that subject's provider
-// adds. It returns the keys each picker option's action presses, by action id.
-func actions(t herdr.Terminal, c card, subject *Subject, provided []Action) ([]Action, map[string][]string) {
+// from the card, its claimed subject, the actions that subject's provider
+// adds, and whether a merge performer is installed. It returns the keys each
+// picker option's action presses, by action id.
+func actions(t herdr.Terminal, c card, subject *Subject, provided []Action, performer func() bool) ([]Action, map[string][]string) {
 	jump := Action{ID: ActJump, Label: "Jump", Kind: ActionNavigate, Scope: ScopeAgent, Target: &Target{Terminal: t.Address}}
 	dismiss := Action{ID: ActDismiss, Label: "Dismiss", Kind: ActionEffect, Scope: ScopeItem}
 	snooze := Action{ID: ActSnooze, Label: "Snooze", Kind: ActionEffect, Scope: ScopeItem, Input: InputDuration}
@@ -348,7 +432,7 @@ func actions(t herdr.Terminal, c card, subject *Subject, provided []Action) ([]A
 	case c.source == SourceLabel:
 		reply := Action{ID: ActReply, Label: "Reply", Kind: ActionEffect, Scope: ScopeItem, Input: InputText}
 		out := append([]Action{reply, jump, dismiss, snooze, snoozeAgent}, provided...)
-		if offersMerge(c, subject) {
+		if c.ask.Kind == KindMerge && subject != nil && subject.Kind == SubjectGitHubPR && performer() {
 			out = append(out, Action{ID: ActMerge, Label: "Merge", Kind: ActionEffect, Scope: ScopeItem})
 		}
 		return out, nil
@@ -360,10 +444,8 @@ func actions(t herdr.Terminal, c card, subject *Subject, provided []Action) ([]A
 	return []Action{jump, dismiss, snooze, snoozeAgent}, nil
 }
 
-// offersMerge reports whether an ask's card gets Merge: a merge ask about a
-// pull request, written by dnbg, whose merge script it runs.
-func offersMerge(c card, s *Subject) bool {
-	return c.writer == WriterDnbg && c.ask.Kind == KindMerge && s != nil && s.Kind == SubjectGitHubPR
+func (in *Inbox) performerInstalled() bool {
+	return in.Performer != nil && in.Performer.Installed()
 }
 
 // optionActions returns one action per option of picker p, if any, each with
