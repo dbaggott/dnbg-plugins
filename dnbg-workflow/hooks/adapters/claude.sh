@@ -10,7 +10,8 @@
 #
 # A check reads its input from DNBG_HOOK_* variables, which this adapter fills
 # from Claude's stdin:
-#   DNBG_HOOK_EVENT       pre-tool | post-tool | turn-start | turn-end
+#   DNBG_HOOK_EVENT       pre-tool | post-tool | turn-start | turn-end |
+#                         session-start
 #   DNBG_HOOK_CAPABILITY  shell | file-edit | question | notify
 #   DNBG_HOOK_COMMAND     a shell call's command
 #   DNBG_HOOK_FILE        a file edit's path
@@ -19,6 +20,8 @@
 #   DNBG_HOOK_PROMPT      the id of the operator's prompt this call answers
 #   DNBG_HOOK_DISPATCHED  1 in a dispatched agent, else 0
 #   DNBG_HOOK_MESSAGE     at turn-end, the turn's final message, as markdown
+#   DNBG_HOOK_SOURCE      at session-start, how the session started: startup,
+#                         resume, clear, compact or fork
 # and exits 0 to allow, or DNBG_DENY (lib-harness.sh) with the reason on stdout
 # to deny.
 # Claude blocks on exit 2 with the reason on stderr. Any other exit is the
@@ -53,15 +56,16 @@ FIELDS=()
 while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | jq -j '
   [.hook_event_name, .tool_name, .tool_input.command,
    (.tool_input.file_path // .tool_input.notebook_path),
-   .cwd, .session_id, .prompt_id, .last_assistant_message]
+   .cwd, .session_id, .prompt_id, .last_assistant_message, .source]
   | map((. // "") | tostring + "\u0000") | add')
-[ "${#FIELDS[@]}" -eq 8 ] || exit 1
+[ "${#FIELDS[@]}" -eq 9 ] || exit 1
 
 case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
   PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
   UserPromptSubmit) DNBG_HOOK_EVENT=turn-start ;;
   Stop) DNBG_HOOK_EVENT=turn-end ;;
+  SessionStart) DNBG_HOOK_EVENT=session-start ;;
   *) DNBG_HOOK_EVENT= ;;
 esac
 DNBG_HOOK_CAPABILITY=
@@ -76,10 +80,11 @@ DNBG_HOOK_CWD=${FIELDS[4]}
 DNBG_HOOK_SESSION=${FIELDS[5]}
 DNBG_HOOK_PROMPT=${FIELDS[6]}
 DNBG_HOOK_MESSAGE=${FIELDS[7]}
+DNBG_HOOK_SOURCE=${FIELDS[8]}
 DNBG_HOOK_DISPATCHED=$(harness_hook_dispatched "$INPUT")
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
   DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
-  DNBG_HOOK_MESSAGE
+  DNBG_HOOK_MESSAGE DNBG_HOOK_SOURCE
 
 harness_record_hook "$DNBG_HOOK_SESSION" "$NAME"
 

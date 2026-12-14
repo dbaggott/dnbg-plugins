@@ -1,53 +1,69 @@
 #!/usr/bin/env bash
-# Turn-end and turn-start hook: writes what the turn asks of the operator to the
-# agent's Herdr terminal, as the `inbox.ask` label
-# (dnbg-inbox/protocol/ask-label.schema.json), read from the turn's closing line
-# (findings-review's references/report.md, "The closing line").
+# Turn-start, turn-end and session-start hook: dnbg's writer of the inbox
+# contract (dnbg-inbox/protocol/contract.md). It writes the `inbox.ask` label
+# on the agent's Herdr terminal, with what the turn asks of the operator read
+# from the turn's closing line (findings-review's references/report.md, "The
+# closing line").
 #
-# The label counts turns itself, rather than leaving that to Herdr: Claude Code
-# goes on reporting `working` after a turn ends while a background task or agent
-# it started runs, and Herdr's turn moves only when that status leaves
-# `working`, so neither says the turn has ended. At every turn end of a main
-# session the hook writes the asks, an empty list when nothing is owed, with
-# `ended` true and a turn one past the label's last. At every turn start,
-# including one a task notification starts, it writes the same turn with `ended`
-# false and no asks, so the inbox stops showing the turn that was.
+# With N the label's turn when the label is valid, otherwise 0, so that the
+# count goes on across restarts in the same terminal:
+#
+#   turn-start, one a task notification starts included: N+1, `ended` false,
+#     no asks.
+#   turn-end: the asks, `ended` true, at N when the label says turn N started,
+#     otherwise at N+1, as for a turn whose start went unseen.
+#   session-start from `startup` or `clear`: N+1, `ended` true, no asks. Any
+#     other source writes nothing, since a resumed session's turn may still be
+#     running.
 #
 # Each action under `**Your move:**` is one ask: each item of the list that
 # starts beneath the line when the line ends there, otherwise the line's
-# paragraph and the fenced block beneath it. Its first fenced block is its
-# command. Its kind is `merge` when that command, or
+# paragraph and the fenced block beneath it. A line that says only `nothing`
+# or `none`, in any case, with any trailing punctuation, has no asks. An ask's
+# first fenced block is its command. Its kind is `merge` when that command, or
 # a code span in its text, is `gh pr merge`; `question` when its text asks a
 # question or opens on a verb that asks for an answer; otherwise `check`. A
 # merge ask's subject is the PR its `gh pr merge <n> --repo <owner/repo>` names,
 # in its command, then its text; any other ask's, or a merge ask with no such
 # command, is the first PR URL in its text.
 #
-# Input is the hook adapters' (adapters/claude.sh): DNBG_HOOK_EVENT, turn-end or
-# turn-start, and at turn-end DNBG_HOOK_MESSAGE carrying the turn's final
-# message. It exits 0 whatever happens: a turn-end hook that denies keeps the
-# turn going, and a turn-start one refuses the prompt.
+# Input is the hook adapters' (adapters/claude.sh): DNBG_HOOK_EVENT, turn-start,
+# turn-end or session-start; at turn-end DNBG_HOOK_MESSAGE, the turn's final
+# message; at session-start DNBG_HOOK_SOURCE, how the session started. It exits
+# 0 whatever happens: a turn-end hook that denies keeps the turn going, and a
+# turn-start one refuses the prompt.
 
 [ -n "${HC_TERMINAL_ID:-}" ] && [ "${DNBG_HOOK_DISPATCHED:-}" = 0 ] || exit 0
 command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
 
-# The label's last turn, 0 when no label counting turns is there.
-TURN=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -e '
+# The label's turn and whether it has ended: turn 0, ended, when it is not valid.
+STATE=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -er '
   (.labels["inbox.ask"] // "" | fromjson? // {})
-  | if type == "object" and (.ended | type) == "boolean" and (.turn | type) == "number" and .turn >= 0 and .turn == (.turn | floor)
-    then .turn else 0 end') || exit 0
+  | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
+       and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
+       and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
+    then "\(.turn | floor) \(.turn | floor + 1) \(.ended)" else "0 1 true" end') || exit 0
+read -r TURN NEXT ENDED <<<"$STATE"
+
+label() {  # <turn> <ended> <asks>
+  hc label --json -- "$HC_TERMINAL_ID" \
+    "inbox.ask=$(jq -cn --argjson turn "$1" --argjson ended "$2" --argjson asks "$3" \
+      '{version: 1, writer: "dnbg", turn: $turn, ended: $ended, asks: $asks}')" \
+    >/dev/null 2>&1
+}
 
 case "${DNBG_HOOK_EVENT:-}" in
-  turn-start)
-    hc label --json -- "$HC_TERMINAL_ID" \
-      "inbox.ask=$(jq -cn --argjson turn "$TURN" '{version: 1, writer: "dnbg", turn: $turn, ended: false, asks: []}')" \
-      >/dev/null 2>&1
+  turn-start) label "$NEXT" false '[]'; exit 0 ;;
+  session-start)
+    case "${DNBG_HOOK_SOURCE:-}" in
+      startup|clear) label "$NEXT" true '[]' ;;
+    esac
     exit 0 ;;
   turn-end) ;;
   *) exit 0 ;;
 esac
 
-LABEL=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc --argjson turn "$TURN" '
+ASKS=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc '
   def strip: sub("^\\s+"; "") | sub("\\s+$"; "");
   def blank: test("^\\s*$");
   def indent: capture("^(?<i>[ \t]*)").i | length;
@@ -109,19 +125,21 @@ LABEL=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc --argjson turn "$TURN" '
   | ([range($lines | length) as $i
       | select(($lines[$i].f | not) and ($lines[$i].t | test("^\\*\\*(Your move|Done):\\*\\*")))
       | $i] | last) as $at
-  | {version: 1, writer: "dnbg", turn: ($turn + 1), ended: true,
-     asks: (if $at == null or ($lines[$at].t | startswith("**Done:**")) then []
-            else ($lines[$at].t | sub("^\\*\\*Your move:\\*\\*\\s*"; "")) as $head
-              # The actions follow the line itself, or start beneath it when it ends there.
-              | (if $head != "" then [{t: $head, f: false, d: false}] + $lines[$at + 1:]
-                 else $lines[$at + 1:] | .[(first(range(length) as $i | select(.[$i].t | blank | not) | $i) // length):]
-                 end) as $body
-              | (if ($body | length) > 0 and ($body[0] | item_start($body[0].t | indent))
-                 then $body | items($body[0].t | indent)
-                 else [$body | paragraph] end)
-              | map(action | select(.text != ""))
-            end)}
+  | if $at == null or ($lines[$at].t | startswith("**Done:**")) then []
+    else ($lines[$at].t | sub("^\\*\\*Your move:\\*\\*\\s*"; "")) as $head
+      | if $head | test("^(nothing|none)[[:punct:]]*\\s*$"; "i") then []
+        else
+          # The actions follow the line itself, or start beneath it when it ends there.
+          (if $head != "" then [{t: $head, f: false, d: false}] + $lines[$at + 1:]
+           else $lines[$at + 1:] | .[(first(range(length) as $i | select(.[$i].t | blank | not) | $i) // length):]
+           end) as $body
+          | (if ($body | length) > 0 and ($body[0] | item_start($body[0].t | indent))
+             then $body | items($body[0].t | indent)
+             else [$body | paragraph] end)
+          | map(action | select(.text != ""))
+        end
+    end
 ') || exit 0
 
-hc label --json -- "$HC_TERMINAL_ID" "inbox.ask=$LABEL" >/dev/null 2>&1
+if [ "$ENDED" = false ]; then label "$TURN" true "$ASKS"; else label "$NEXT" true "$ASKS"; fi
 exit 0

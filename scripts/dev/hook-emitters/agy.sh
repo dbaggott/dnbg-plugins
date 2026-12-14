@@ -8,7 +8,8 @@
 # agy has no subagent-start event: SessionStart fires for a dispatched agent's
 # conversation too. So both kinds of entry become SessionStart handlers, and the
 # adapter runs each only in the conversation it is for. agy's SessionStart has
-# no source either, so an entry's `source` is dropped.
+# no source either, so an entry's `source` is dropped, and a session-start entry
+# that names a check, which needs the source, is left out.
 #
 # A check ships whole or not at all: when one of its entries names a capability
 # agy has no tool for, every entry of that check is left out.
@@ -39,6 +40,7 @@ jq --argjson tools "$tools" '
     {type: "command", command: "./hooks/adapters/agy.sh \(args)", timeout: .timeout};
   ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or ([.check] | inside($unshipped) | not)))
+  | map(select(.event == "session-start" and .check | not))
   | {"dnbg-workflow": (
       {SessionStart: [.[]
         | if .event == "session-start" then handler("run \(.run) main")

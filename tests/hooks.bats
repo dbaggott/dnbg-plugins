@@ -626,7 +626,7 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
   [ ! -e "$TMP/state/dnbg-plugins/claude/s1/picker-notify" ]
 }
 
-# --- write-inbox-ask: the turn-end and turn-start hook -----------------------
+# --- write-inbox-ask: the turn-start, turn-end and session-start hook ----------
 #
 # A fake `hc` stands in for Herdr: `get` prints the terminal, with $HC_ASK as
 # its `inbox.ask` label when set, or fails with HC_FAIL=get, and `label`
@@ -658,6 +658,12 @@ stop_payload() {  # <message-file> [agent-id]
      + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
 }
 
+session_payload() {  # <source> [agent-id]
+  jq -cn --arg s "$1" --arg a "${2-}" \
+    '{hook_event_name:"SessionStart", session_id:"s1", source:$s}
+     + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
+}
+
 prompt_payload() {  # <prompt> [agent-id]
   jq -cn --arg p "$1" --arg a "${2-}" \
     '{hook_event_name:"UserPromptSubmit", session_id:"s1", prompt:$p}
@@ -681,6 +687,11 @@ turn_end() {  # <message-file> [agent-id]
 
 turn_start() {  # [agent-id]
   prompt_payload "<task-notification>done</task-notification>" "${1-}" > "$TMP/payload.json"
+  run_inbox_hook "$TMP/payload.json"
+}
+
+session_start() {  # <source> [agent-id]
+  session_payload "$@" > "$TMP/payload.json"
   run_inbox_hook "$TMP/payload.json"
 }
 
@@ -743,28 +754,71 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
     '["check","https://github.com/o/r/pull/4"]' ]
 }
 
-@test "turn-end: the turn is one past the label's own count, which Herdr's turn does not touch" {
-  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/none.md"
-  [ "$(written_label | jq -c '[.turn, .ended]')" = '[5,true]' ]
-  HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/none.md"
-  [ "$(written_label | jq -c '[.turn, .ended]')" = '[6,true]' ]
+@test "turn-end: ends the turn the label started, or the next one when it saw no start" {
+  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[4,true,1]' ]
+  HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[6,true,1]' ]
+  HC_ASK= turn_end "$INBOX_ASK/merge.md"
+  [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[1,true,1]' ]
   # A label in Herdr's count, or one that is not a label at all, starts the count again.
   local ask
   for ask in '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
-    '{"version":1,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}'; do
+    '{"version":1,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}' \
+    '{"version":2,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
+    '{"version":1,"writer":"","turn":4,"ended":true,"asks":[]}' \
+    '{"version":1,"writer":"dnbg","turn":4,"ended":true}'; do
     HC_ASK=$ask turn_end "$INBOX_ASK/none.md"
     [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[1,true]' ]
   done
+  # A turn written as 3.0 or 3e0 is the integer 3, as the schema reads it.
+  for ask in '{"version":1,"writer":"x","turn":3.0,"ended":true,"asks":[]}' \
+    '{"version":1,"writer":"x","turn":3e0,"ended":false,"asks":[]}'; do
+    HC_ASK=$ask turn_start
+    [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[4,false]' ]
+  done
 }
 
-@test "turn-start: marks the label's turn as over, with no asks" {
+@test "turn-start: starts the next turn, with no asks" {
   HC_ASK="$(jq -c . "$INBOX_ASK/merge.json" | jq -c '.turn = 5')" turn_start
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
-  # With no label counting turns, its count starts at 0.
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":false,"asks":[]}' ]
+  # A turn the label says started, but never ended, is passed over too.
+  HC_ASK='{"version":1,"writer":"dnbg","turn":6,"ended":false,"asks":[]}' turn_start
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":7,"ended":false,"asks":[]}' ]
+  # With no valid label, its count starts at 0.
   HC_ASK= turn_start
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":0,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":1,"ended":false,"asks":[]}' ]
+}
+
+@test "session-start: a new or cleared session ends a turn of its own, with no asks" {
+  local source
+  for source in startup clear; do
+    HC_ASK="$(jq -c '.turn = 5' "$INBOX_ASK/merge.json")" session_start "$source"
+    [ "$status" -eq 0 ] && [ -z "$output" ]
+    [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
+    HC_ASK= session_start "$source"
+    [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":1,"ended":true,"asks":[]}' ]
+  done
+}
+
+@test "session-start: a resumed or compacted session writes nothing" {
+  local source
+  for source in resume compact; do
+    rm -f "$TMP/label"
+    HC_ASK="$(jq -c '.turn = 5' "$INBOX_ASK/merge.json")" session_start "$source"
+    [ "$status" -eq 0 ] && [ -z "$output" ]
+    [ ! -e "$TMP/label" ]
+  done
+}
+
+@test "turn-end: a line saying nothing is owed has no asks" {
+  local line
+  for line in '**Your move:** nothing' '**Your move:** None.' '**Your move:** NOTHING!'; do
+    [ "$(asks_of "$line")" = '[]' ]
+  done
+  [ "$(asks_of '**Your move:** nothing more than a look at https://github.com/o/r/pull/4' | jq length)" = 1 ]
 }
 
 @test "turn-end and turn-start: outside Herdr the hook writes nothing" {
@@ -776,11 +830,14 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   [ ! -e "$TMP/label" ]
 }
 
-@test "turn-end and turn-start: in a dispatched agent the hook writes nothing" {
+@test "turn-end, turn-start and session-start: in a dispatched agent the hook writes nothing" {
   turn_end "$INBOX_ASK/merge.md" a1
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
   turn_start a1
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+  session_start startup a1
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
 }
@@ -805,20 +862,23 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":1,"ended":true,"asks":[]}' ]
 }
 
-@test "the adapter runs a check on Stop as turn-end, with the final message, and on UserPromptSubmit as turn-start" {
+@test "the adapter runs a check on Stop as turn-end, with the final message, on UserPromptSubmit as turn-start, and on SessionStart as session-start, with its source" {
   mkdir -p "$TMP/hooks/checks" "$TMP/hooks/adapters"
   cp "$HOOKS/adapters/claude.sh" "$TMP/hooks/adapters/"
   ln -s "$HOOKS/../scripts" "$TMP/scripts"
-  printf '#!/usr/bin/env bash\nprintf "%%s|%%s|%%s" "$DNBG_HOOK_EVENT" "$DNBG_HOOK_DISPATCHED" "$DNBG_HOOK_MESSAGE" > "%s"\n' \
+  printf '#!/usr/bin/env bash\nprintf "%%s|%%s|%%s|%%s" "$DNBG_HOOK_EVENT" "$DNBG_HOOK_DISPATCHED" "$DNBG_HOOK_SOURCE" "$DNBG_HOOK_MESSAGE" > "%s"\n' \
     "$TMP/seen" > "$TMP/hooks/checks/spy.sh"
   chmod +x "$TMP/hooks/checks/spy.sh"
   printf 'Done.\n\n**Done:** nothing is running; this session can be closed.\n' > "$TMP/msg.md"
   XDG_STATE_HOME="$TMP/state" run "$TMP/hooks/adapters/claude.sh" check spy <<<"$(stop_payload "$TMP/msg.md")"
   [ "$status" -eq 0 ]
-  [ "$(cat "$TMP/seen")" = "turn-end|0|$(cat "$TMP/msg.md")" ]
+  [ "$(cat "$TMP/seen")" = "turn-end|0||$(cat "$TMP/msg.md")" ]
   XDG_STATE_HOME="$TMP/state" run "$TMP/hooks/adapters/claude.sh" check spy <<<"$(prompt_payload "next")"
   [ "$status" -eq 0 ]
-  [ "$(cat "$TMP/seen")" = "turn-start|0|" ]
+  [ "$(cat "$TMP/seen")" = "turn-start|0||" ]
+  XDG_STATE_HOME="$TMP/state" run "$TMP/hooks/adapters/claude.sh" check spy <<<"$(session_payload clear)"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TMP/seen")" = "session-start|0|clear|" ]
 }
 
 # --- missing dependencies: the gates must fail open --------------------------
@@ -954,6 +1014,17 @@ core() {  # <check> <capability> [command]
 @test "the committed hook configs are the ones generated from the hook list" {
   run "$BATS_TEST_DIRNAME/../scripts/dev/gen-hooks.sh" --check
   [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "only Claude Code's hook config runs the inbox writer at a session start" {
+  [ "$(jq -c '[.hooks.SessionStart[] | select(.hooks[].command | endswith("check write-inbox-ask")) | .matcher]' \
+    "$HOOKS/claude-hooks.json")" = '["startup","clear"]' ]
+  [ "$(jq '[.hooks.SessionStart[]?.hooks[].command | select(contains("write-inbox-ask"))] | length' \
+    "$HOOKS/codex-hooks.json")" = 0 ]
+  [ "$(jq '[.[] | select(.event == "session-start" and .check == "write-inbox-ask")] | length' \
+    "$BATS_TEST_DIRNAME/../opencode/hooks.json")" = 0 ]
+  [ "$(jq '[.["dnbg-workflow"].SessionStart[]?.command | select(contains("write-inbox-ask"))] | length' \
+    "$HOOKS/../hooks.json")" = 0 ]
 }
 
 @test "claude-hooks.json runs every hook through Claude's adapter" {
