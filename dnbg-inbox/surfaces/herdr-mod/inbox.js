@@ -83,8 +83,9 @@ export function navigation(machine, action) {
 }
 
 // The Herdr command that shows a terminal: agent.focus when a pane shows it,
-// and otherwise terminal.peek. On a terminal with no pane, agent.focus
-// succeeds and shows nothing, a sub-agent's included (Herdr 0.1.21).
+// and otherwise terminal.peek. Herdr documents agent.focus as showing
+// sub-agents too, but on 0.1.21 it succeeds and shows nothing on any terminal
+// without a pane, a sub-agent's included.
 export function showCommand(terminal, panes) {
   return panes.some((p) => p.terminal === terminal) ? "agent.focus" : "terminal.peek";
 }
