@@ -45,9 +45,9 @@ type ResolvedAsk struct {
 	Writer string
 }
 
-// AskResolver says what a stopped (done, idle or error) agent asks. Resolvers run in
-// order and the first to claim the agent decides its items; a claim with no
-// asks means the agent owes nothing.
+// AskResolver says what a stopped (done, idle or error) agent asks. Resolvers
+// run in order and the first to claim the agent decides its items; a claim with
+// no asks means the agent owes nothing.
 type AskResolver interface {
 	Name() string
 	Resolve(ctx context.Context, s Snapshot) (asks []ResolvedAsk, claimed bool, err error)
