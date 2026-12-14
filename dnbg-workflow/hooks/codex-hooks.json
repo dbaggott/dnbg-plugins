@@ -25,6 +25,23 @@
             "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh run setup-nudge.sh",
             "timeout": 10,
             "additionalContextLimit": 24000
+          },
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
+            "timeout": 10,
+            "additionalContextLimit": 24000
+          }
+        ]
+      },
+      {
+        "matcher": "clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
+            "timeout": 10,
+            "additionalContextLimit": 24000
           }
         ]
       }
@@ -68,6 +85,28 @@
           {
             "type": "command",
             "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check check-retrospectives",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
             "timeout": 10
           }
         ]

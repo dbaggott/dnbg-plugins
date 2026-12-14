@@ -10,7 +10,11 @@
 # hooks/adapters/claude.sh documents, filled here from Codex's stdin, whose
 # shape is Claude's: Codex blocks on exit 2 with the reason on stderr, and reads
 # a session-start script's output as Claude does. Any other exit is the check
-# failing, which Codex shows as a failed hook and does not block.
+# failing, which Codex shows as a failed hook and does not block. Its turn and
+# session events are Claude's too (observed on 0.177.4): UserPromptSubmit at a
+# turn start, Stop at a turn end with `last_assistant_message`, and SessionStart
+# with a `source` of startup (a new session, `/new` included), clear, resume,
+# compact or fork.
 #
 # Two inputs differ from Claude's. An `apply_patch` edit's `tool_input.command`
 # is the patch, which names each file it touches on a `*** Add File:`,
@@ -67,13 +71,17 @@ fi
 # One jq call, its fields NUL-separated, since a command can hold newlines.
 FIELDS=()
 while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | jq -j '
-  [.hook_event_name, .tool_name, .tool_input.command, .cwd, .session_id, .tool_use_id]
+  [.hook_event_name, .tool_name, .tool_input.command, .cwd, .session_id, .tool_use_id,
+   .last_assistant_message, .source]
   | map((. // "") | tostring + "\u0000") | add')
-[ "${#FIELDS[@]}" -eq 6 ] || exit 1
+[ "${#FIELDS[@]}" -eq 8 ] || exit 1
 
 case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
   PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
+  UserPromptSubmit) DNBG_HOOK_EVENT=turn-start ;;
+  Stop) DNBG_HOOK_EVENT=turn-end ;;
+  SessionStart) DNBG_HOOK_EVENT=session-start ;;
   *) DNBG_HOOK_EVENT= ;;
 esac
 DNBG_HOOK_CAPABILITY=
@@ -88,9 +96,12 @@ DNBG_HOOK_FILE=
 DNBG_HOOK_CWD=${FIELDS[3]}
 DNBG_HOOK_SESSION=${FIELDS[4]}
 DNBG_HOOK_PROMPT=
+DNBG_HOOK_MESSAGE=${FIELDS[6]}
+DNBG_HOOK_SOURCE=${FIELDS[7]}
 DNBG_HOOK_DISPATCHED=$(harness_hook_dispatched "$INPUT")
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
-  DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED
+  DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
+  DNBG_HOOK_MESSAGE DNBG_HOOK_SOURCE
 
 harness_record_hook "$DNBG_HOOK_SESSION" "$NAME"
 

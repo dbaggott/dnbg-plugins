@@ -26,7 +26,11 @@ dnbg-workflow writes the inbox contract
 
 - **Claude Code**: writes the contract at turn start, turn end, and a new or
   cleared session's start.
-- **Codex**: not yet, https://github.com/dbaggott/dnbg-plugins/issues/271.
+- **Codex**: writes the contract at turn start, turn end, and a new or
+  cleared session's start, `/new` included. Codex also runs a hook before it
+  shows a question, `PreToolUse` on its question tool with the questions and
+  their options, and one before a permission prompt, `PermissionRequest` with
+  the tool and its input. Neither writes anything yet.
 - **OpenCode**: not yet, https://github.com/dbaggott/dnbg-plugins/issues/272.
 - **Antigravity CLI**: not yet,
   https://github.com/dbaggott/dnbg-plugins/issues/273.

@@ -1016,11 +1016,9 @@ core() {  # <check> <capability> [command]
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
-@test "only Claude Code's hook config runs the inbox writer at a session start" {
+@test "a harness's hook config runs the inbox writer at a session start only where it tells the sources apart" {
   [ "$(jq -c '[.hooks.SessionStart[] | select(.hooks[].command | endswith("check write-inbox-ask")) | .matcher]' \
     "$HOOKS/claude-hooks.json")" = '["startup","clear"]' ]
-  [ "$(jq '[.hooks.SessionStart[]?.hooks[].command | select(contains("write-inbox-ask"))] | length' \
-    "$HOOKS/codex-hooks.json")" = 0 ]
   [ "$(jq '[.[] | select(.event == "session-start" and .check == "write-inbox-ask")] | length' \
     "$BATS_TEST_DIRNAME/../opencode/hooks.json")" = 0 ]
   [ "$(jq '[.["dnbg-workflow"].SessionStart[]?.command | select(contains("write-inbox-ask"))] | length' \
