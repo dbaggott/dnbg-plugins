@@ -25,7 +25,11 @@ dnbg-workflow writes the inbox contract
 ([`protocol/contract.md`](protocol/contract.md)) for these harnesses:
 
 - **Claude Code**: writes the contract at turn start, turn end, and a new or
-  cleared session's start.
+  cleared session's start. Claude Code runs `PermissionRequest` as it shows a
+  question, on its question tool, `AskUserQuestion`, with the questions and
+  their options, in every permission mode, and as it shows a permission
+  prompt, with the tool, its input and suggested permission changes, which are
+  not the prompt's choices.
 - **Codex**: writes the contract at turn start, turn end, and a new or
   cleared session's start, `/new` included. Codex also runs a hook before it
   shows a question, `PreToolUse` on its question tool with the questions and
