@@ -101,9 +101,19 @@ func TestAgentOutputDropsCodexTurnLines(t *testing.T) {
 	}
 }
 
-func TestAgentOutputLeavesCodexScreenWithoutPromptWhole(t *testing.T) {
-	screen := readScreen(t, "screen-codex-question.txt")
-	if got := AgentOutput("codex", screen); got != screen {
-		t.Errorf("AgentOutput changed a Codex screen with no prompt at its bottom")
+func TestAgentOutputKeepsCodexReplyLineStartingWorkedFor(t *testing.T) {
+	screen := "• All done.\n  Worked for the team on X.\n\n› Ask Codex to do anything\n\n  footer\n"
+	want := "• All done.\n  Worked for the team on X."
+	if got := AgentOutput("codex", screen); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestAgentOutputLeavesCodexPickerScreensWhole(t *testing.T) {
+	for _, name := range []string{"screen-codex-question.txt", "screen-codex-permission.txt"} {
+		screen := readScreen(t, name)
+		if got := AgentOutput("codex", screen); got != screen {
+			t.Errorf("AgentOutput changed %s, whose bottom is a picker", name)
+		}
 	}
 }
