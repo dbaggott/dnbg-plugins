@@ -5,7 +5,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, run, terminals, theme, setBadge, checking } from "herdr";
-import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, groupByAgent, navigation, parseItemList, statusColor } from "./inbox.js";
+import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, groupByAgent, messageColor, navigation, parseItemList, statusColor } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -190,13 +190,11 @@ export default class Inbox extends View {
       .text_size(10.5).font_medium().text_color(color).child(kind.toUpperCase()));
   }
 
-  // The message the last press on a key left, beneath what it pressed, in
-  // the error color only when the press failed.
+  // The message the last press on a key left, beneath what it pressed.
   message(el, key) {
     const m = this.marks.get(key);
-    const t = theme();
     return el.when(m?.message !== undefined, (el) => el.child(div().text_size(11.5)
-      .text_color(m.result === "error" ? t.blocked : t.done).child(m.message)));
+      .text_color(messageColor(theme(), m.result)).child(m.message)));
   }
 
   card(group, card) {
