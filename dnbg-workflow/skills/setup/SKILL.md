@@ -11,6 +11,16 @@ On opencode, read `references/opencode.md` before step 3.
 
 ## 1. Read the state
 
+First record this install's scripts as dnbg-inbox's merge performer, so the
+record follows the version now installed. Keep the `result=` line it prints
+for step 3:
+
+```bash
+"<skill-dir>/../../scripts/record-merge-performer.sh"
+```
+
+Then read the state:
+
 ```bash
 "<skill-dir>/../../scripts/setup-check.sh"
 ```
@@ -56,7 +66,7 @@ The user may stop at any check. Go to step 3 with whatever is left.
 
 ## 3. Show the setup
 
-If you walked any check or set anything, run step 1's command again and read
+If you walked any check or set anything, run `setup-check.sh` again and read
 `open` from the new result.
 
 Then show the whole setup in this shape, a line each, with nothing said about
@@ -106,6 +116,8 @@ it before or between:
 > - ✅ **Standard model:** `<model>`. Change with `/dnbg-workflow:setup`.
 > - ✅ **Auto-update:** on. *(or: ➖ recommended. Turn it on with `/plugin`,
 >   then **Marketplaces**, **`<marketplace>`**, **Enable auto-update**.)*
+> - ✅ **Inbox merges:** dnbg-inbox runs the merge scripts in `<dir>`.
+>   *(or: ❌ dnbg-inbox can't find the merge scripts: `<why>`.)*
 > - ✅ **Incomplete setup notice:** on. Turn it off with
 >   `/dnbg-workflow:setup`. *(or: ➖ off. Turn it on with
 >   `/dnbg-workflow:setup`.)*
@@ -142,6 +154,11 @@ lines there are, and what each says:
   when a `check=plugin-options` line for `dnbg-agent-summaries`,
   `dnbg-work-summary` and `dnbg-comforts` respectively reads `state=ok`, from
   its `values=`: `summary_dir`, `owners` and `standard_model`.
+- **Inbox merges** takes its state from the `check=merge-performer` line: ✅
+  at `ok`, with `<dir>` its `performer=`, and the ❌ wording at `missing` and
+  `broken`, where `<why>` names the record file, `record=`, and the `reason=`
+  the record script refused with, if it did. At `unknown` it is "❌ **Inbox
+  merges:** can't be checked until `jq` is installed."
 - **Incomplete setup notice** appears only while `open` names a check, with its
   state from the `check=setup-notice` line.
 

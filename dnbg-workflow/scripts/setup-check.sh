@@ -19,6 +19,7 @@
 #   check=plugins state=<ok|unknown> self=<plugin@marketplace|none> installed=<plugin,…|none>
 #   check=auto-update state=<on|off|unknown> [marketplace=<name>]
 #   check=plugin-options plugin=<name> state=<ok|unknown> [values=<json>]
+#   check=merge-performer state=<ok|missing|broken|unknown> record=<file> [performer=<dir>]
 #   check=<harness check> state=<ok|open|unknown> …
 #   result=OK setup=<complete|incomplete> open=<check,…|none>
 #   result=ERROR reason=bad-args
@@ -31,8 +32,8 @@
 # `plugins` without Claude Code's record of installs, `auto-update` without
 # `jq`, at `self=none` or with no entry for the marketplace. `retrospectives`,
 # `version-stamp`, `auto-run-spec-reviews`, `auto-start-pr-reviewer`,
-# `setup-notice`, the two handoff sizes, `plugins`, `auto-update` and
-# `plugin-options` are never open.
+# `setup-notice`, the two handoff sizes, `plugins`, `auto-update`,
+# `plugin-options` and `merge-performer` are never open.
 #
 # The harness's own checks are its lib-harness.sh entry's,
 # `harness_setup_checks`, open at `state=open`; on Codex, `codex-sandbox` and
@@ -64,6 +65,12 @@
 # installed, with the options its own copy of the resolver prints, read from
 # its user-scope install, else its first; `unknown` when that cannot be run,
 # as for a release from before the options file.
+#
+# `merge-performer` is the record `record-merge-performer.sh` writes, read as
+# dnbg-inbox reads it: `missing` with no file or no `performer` in it,
+# `broken` when the file is not a JSON object, its `performer` is not a
+# string, or its directory lacks an executable `merge-command.sh` or
+# `merge-pr.sh`, and `unknown` without `jq`.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -213,6 +220,22 @@ if has jq && KEYS=$(jq -r '.plugins | keys[]' "$RECORD" 2>/dev/null); then
 else
   echo "check=plugins state=unknown self=none installed=none"
   echo "check=auto-update state=unknown"
+fi
+
+PERFORMER_RECORD="${XDG_CONFIG_HOME:-${HOME:-}/.config}/dnbg-inbox/config.json"
+if ! has jq; then
+  echo "check=merge-performer state=unknown record=$PERFORMER_RECORD"
+elif [ ! -e "$PERFORMER_RECORD" ]; then
+  echo "check=merge-performer state=missing record=$PERFORMER_RECORD"
+elif ! PERFORMER=$(jq -er 'objects | if has("performer") then .performer else "" end | strings' "$PERFORMER_RECORD" 2>/dev/null); then
+  echo "check=merge-performer state=broken record=$PERFORMER_RECORD"
+elif [ -z "$PERFORMER" ]; then
+  echo "check=merge-performer state=missing record=$PERFORMER_RECORD"
+elif [ -f "$PERFORMER/merge-command.sh" ] && [ -x "$PERFORMER/merge-command.sh" ] &&
+  [ -f "$PERFORMER/merge-pr.sh" ] && [ -x "$PERFORMER/merge-pr.sh" ]; then
+  echo "check=merge-performer state=ok record=$PERFORMER_RECORD performer=$PERFORMER"
+else
+  echo "check=merge-performer state=broken record=$PERFORMER_RECORD performer=$PERFORMER"
 fi
 
 while IFS= read -r LINE; do
