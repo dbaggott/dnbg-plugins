@@ -30,7 +30,7 @@ dnbg-workflow writes the inbox contract
   cleared session's start, `/new` included. Codex also runs a hook before it
   shows a question, `PreToolUse` on its question tool with the questions and
   their options, and one before a permission prompt, `PermissionRequest` with
-  the tool and its input. Neither writes anything yet.
+  the tool and its input.
 - **OpenCode**: not yet, https://github.com/dbaggott/dnbg-plugins/issues/272.
 - **Antigravity CLI**: not yet,
   https://github.com/dbaggott/dnbg-plugins/issues/273.

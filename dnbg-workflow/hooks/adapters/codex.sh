@@ -14,7 +14,8 @@
 # session events are Claude's too (observed on 0.177.4): UserPromptSubmit at a
 # turn start, Stop at a turn end with `last_assistant_message`, and SessionStart
 # with a `source` of startup (a new session, `/new` included), clear, resume,
-# compact or fork.
+# compact or fork. A dispatched agent fires SubagentStart and SubagentStop
+# instead, so these are always the main session's.
 #
 # Two inputs differ from Claude's. An `apply_patch` edit's `tool_input.command`
 # is the patch, which names each file it touches on a `*** Add File:`,
@@ -40,13 +41,18 @@ esac
 # Under any other harness the checks would read Codex's input with that one's
 # tool names and identities, and let every call through. That happens when the
 # copy sits where no harness_install_patterns line of Codex's matches, so each
-# check denies, saying where the copy is and how to fix it, and the rules'
-# entry says so once per session.
+# check on a tool call denies, saying where the copy is and how to fix it, and
+# the rules' entry says so once per session. A check at a turn or session event
+# does nothing: a deny there would refuse the operator's prompt or keep the
+# turn from ending.
 if [ "$HARNESS" != codex ]; then
   COPY=$(cd "$HOOKS/.." && pwd -P)
   FIX="Install it with \`codex plugin add\`, or, to run it from a repo checkout, set DNBG_HARNESS=codex."
   case "$MODE:$NAME" in
     check:*)
+      case "$(jq -r '.hook_event_name // empty' 2>/dev/null)" in
+        UserPromptSubmit|Stop|SessionStart) exit 0 ;;
+      esac
       echo "dnbg-workflow at $COPY is not where Codex installs plugins, so it reads as $HARNESS's copy and its $NAME check cannot run; this call is blocked rather than let through unchecked. $FIX" >&2
       exit 2 ;;
     run:inject-rules.sh|run:inject-rules-subagent.sh)

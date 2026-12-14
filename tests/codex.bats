@@ -153,6 +153,15 @@ adapter() {  # <adapter> <args…> < input
   [[ "$output" == "## dnbg-workflow: enforcement is INACTIVE (this copy is not Codex's install)"* ]]
 }
 
+@test "a copy that does not read as Codex's lets every turn and session-start check through" {
+  unset DNBG_HARNESS
+  local f
+  for f in hook-prompt hook-stop hook-session-start; do
+    adapter "$HOOKS/adapters/codex.sh" check write-inbox-ask < "$FIXTURES/codex/$f.json"
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
+  done
+}
+
 # --- the inbox contract --------------------------------------------------------------
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `get` prints the terminal
@@ -207,12 +216,6 @@ written_label() {
     inbox_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
   done
-}
-
-@test "a dispatched agent's turn end writes no label" {
-  jq -c '.agent_id = "019f-child"' "$FIXTURES/codex/hook-stop.json" > "$TMP/in"
-  inbox_hook "$TMP/in"
-  [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
 }
 
 @test "Codex's hook config runs the inbox writer at turn start, turn end, and a startup or clear session start" {
