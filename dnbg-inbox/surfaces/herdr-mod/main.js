@@ -5,7 +5,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, run, terminals, theme, setBadge, checking } from "herdr";
-import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, groupByAgent, navigation, parseItemList } from "./inbox.js";
+import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, groupByAgent, navigation, parseItemList, statusColor } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -13,12 +13,6 @@ const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
 // Herdr started from the Dock runs programs with the login shell's PATH, not
 // an interactive shell's.
 const NOT_STARTED_HINT = "If dnbg-inbox is not installed there, install it into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
-
-// An agent's status in its theme color. The theme has none for `error`, which
-// wants attention as `blocked` does.
-function statusColor(t, status) {
-  return t[status === "error" ? "blocked" : status] ?? t.unknown;
-}
 
 export default class Inbox extends View {
   init(_props, cx) {
