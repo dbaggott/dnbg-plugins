@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# Turn-end hook: writes what the turn asks of the operator to the agent's Herdr
-# terminal, as the `inbox.ask` label (dnbg-inbox/protocol/ask-label.schema.json),
-# read from the turn's closing line (findings-review's references/report.md,
-# "The closing line"). It writes at every turn end of a main session, an empty
-# list when nothing is owed, since the inbox ignores a label from an earlier
-# turn.
+# Turn-end and turn-start hook: writes what the turn asks of the operator to the
+# agent's Herdr terminal, as the `inbox.ask` label
+# (dnbg-inbox/protocol/ask-label.schema.json), read from the turn's closing line
+# (findings-review's references/report.md, "The closing line").
+#
+# The label counts turns itself, rather than leaving that to Herdr: Claude Code
+# goes on reporting `working` after a turn ends while a background task or agent
+# it started runs, and Herdr's turn moves only when that status leaves
+# `working`, so neither says the turn has ended. At every turn end of a main
+# session the hook writes the asks, an empty list when nothing is owed, with
+# `ended` true and a turn one past the label's last. At every turn start,
+# including one a task notification starts, it writes the same turn with `ended`
+# false and no asks, so the inbox stops showing the turn that was.
 #
 # Each action under `**Your move:**` is one ask: each item of the list that
 # starts beneath the line when the line ends there, otherwise the line's
@@ -16,18 +23,29 @@
 # in its command, then its text; any other ask's, or a merge ask with no such
 # command, is the first PR URL in its text.
 #
-# Input is the hook adapters' (adapters/claude.sh), DNBG_HOOK_MESSAGE carrying
-# the turn's final message. It exits 0 whatever happens: a turn-end hook that
-# denies keeps the turn going.
+# Input is the hook adapters' (adapters/claude.sh): DNBG_HOOK_EVENT, turn-end or
+# turn-start, and at turn-end DNBG_HOOK_MESSAGE carrying the turn's final
+# message. It exits 0 whatever happens: a turn-end hook that denies keeps the
+# turn going, and a turn-start one refuses the prompt.
 
 [ -n "${HC_TERMINAL_ID:-}" ] && [ "${DNBG_HOOK_DISPATCHED:-}" = 0 ] || exit 0
 command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
 
-# Herdr advances the terminal's turn when the agent goes done (observed on hc
-# 0.1.23), and the agent cannot go done before this hook returns, since a Stop
-# hook may keep the turn going. So the label is for the turn after the one read
-# here.
-TURN=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -e '.turn | numbers + 1') || exit 0
+# The label's last turn, 0 when no label counting turns is there.
+TURN=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -e '
+  (.labels["inbox.ask"] // "" | fromjson? // {})
+  | if type == "object" and (.ended | type) == "boolean" and (.turn | type) == "number" and .turn >= 0 and .turn == (.turn | floor)
+    then .turn else 0 end') || exit 0
+
+case "${DNBG_HOOK_EVENT:-}" in
+  turn-start)
+    hc label --json -- "$HC_TERMINAL_ID" \
+      "inbox.ask=$(jq -cn --argjson turn "$TURN" '{version: 1, writer: "dnbg", turn: $turn, ended: false, asks: []}')" \
+      >/dev/null 2>&1
+    exit 0 ;;
+  turn-end) ;;
+  *) exit 0 ;;
+esac
 
 LABEL=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc --argjson turn "$TURN" '
   def strip: sub("^\\s+"; "") | sub("\\s+$"; "");
@@ -91,7 +109,7 @@ LABEL=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc --argjson turn "$TURN" '
   | ([range($lines | length) as $i
       | select(($lines[$i].f | not) and ($lines[$i].t | test("^\\*\\*(Your move|Done):\\*\\*")))
       | $i] | last) as $at
-  | {version: 1, writer: "dnbg", turn: $turn,
+  | {version: 1, writer: "dnbg", turn: ($turn + 1), ended: true,
      asks: (if $at == null or ($lines[$at].t | startswith("**Done:**")) then []
             else ($lines[$at].t | sub("^\\*\\*Your move:\\*\\*\\s*"; "")) as $head
               # The actions follow the line itself, or start beneath it when it ends there.

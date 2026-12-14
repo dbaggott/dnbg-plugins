@@ -27,7 +27,7 @@ done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .
 jq --argjson tools "$tools" '
   def event: {"session-start": "SessionStart", "subagent-start": "SubagentStart",
                "pre-tool": "PreToolUse", "post-tool": "PostToolUse",
-               "turn-end": "Stop"}[.event]
+               "turn-start": "UserPromptSubmit", "turn-end": "Stop"}[.event]
              // error("unknown event \(.event)");
   def matcher:
     if .capabilities then [.capabilities[] | $tools[.] // ""] | join("|")

@@ -147,7 +147,7 @@ Hooks, all in `dnbg-workflow`:
 | `check-issue-create.sh` | blocks a `gh issue create` in a configured repo that does not go through `issue-workflow` |
 | `check-retrospectives.sh` | blocks `write-retrospective.sh` while the `retrospectives` option is off |
 | `check-picker-notify.sh` | blocks a picker that no `PushNotification` call precedes, once per picker |
-| `write-inbox-ask.sh` | at the end of each turn under [Herdr](https://herdr.dev), labels the agent's terminal with what the turn's closing line asks of you, for [`dnbg-inbox`](dnbg-inbox/README.md) |
+| `write-inbox-ask.sh` | at the end of each turn under [Herdr](https://herdr.dev), labels the agent's terminal with what the turn's closing line asks of you, for [`dnbg-inbox`](dnbg-inbox/README.md), and at the start of each turn marks that label's turn as over |
 
 These hooks hold no credentials and make no network calls, except that under Herdr `write-inbox-ask.sh` uses Herdr's `hc` to read and label the session's own terminal. They write only small files to a per-session state directory: a record of each hook run and each shell call, and `check-picker-notify.sh`'s marker. They fail open: if a tool they need is missing, they stop protecting rather than stop you.
 

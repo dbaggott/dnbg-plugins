@@ -10,7 +10,7 @@
 #
 # A check reads its input from DNBG_HOOK_* variables, which this adapter fills
 # from Claude's stdin:
-#   DNBG_HOOK_EVENT       pre-tool | post-tool | turn-end
+#   DNBG_HOOK_EVENT       pre-tool | post-tool | turn-start | turn-end
 #   DNBG_HOOK_CAPABILITY  shell | file-edit | question | notify
 #   DNBG_HOOK_COMMAND     a shell call's command
 #   DNBG_HOOK_FILE        a file edit's path
@@ -60,6 +60,7 @@ while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | j
 case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
   PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
+  UserPromptSubmit) DNBG_HOOK_EVENT=turn-start ;;
   Stop) DNBG_HOOK_EVENT=turn-end ;;
   *) DNBG_HOOK_EVENT= ;;
 esac
