@@ -43,7 +43,7 @@ export default class Inbox extends View {
     // the one queue every notifier run goes through, so a remove never
     // overtakes its post; and the line, if any, saying why banners fail.
     this.delivered = null;
-    this.bannerSeen = null;
+    this.bannerSeen = new Set();
     this.notifierQueue = Promise.resolve();
     this.notifierError = null;
     this.notifier = `${home()}/Applications/Herdr Inbox.app/Contents/MacOS/terminal-notifier`;
@@ -75,7 +75,7 @@ export default class Inbox extends View {
           }
           try {
             if (r.code !== 0) throw new Error(r.stderr.trim() || `exited ${r.code}`);
-            const answer = { machine, items: parseItemList(r.stdout) };
+            const answer = { machine, items: parseItemList(r.stdout), first: !this.answered.has(machine) };
             this.answered.set(machine, answer.items);
             return answer;
           } catch (e) {
@@ -94,7 +94,8 @@ export default class Inbox extends View {
         if (this.pending && !live.has(this.pending.key)) this.cancel();
         const badge = badgeText(cards.length);
         if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
-        this.banners(cx, this.groups, window()?.active ?? true);
+        const seeding = new Set(answers.filter((a) => a.first).map((a) => a.machine));
+        this.banners(cx, this.groups, seeding, window()?.active ?? false);
       } finally {
         this.fetching = false;
         cx.notify();
@@ -105,21 +106,26 @@ export default class Inbox extends View {
 
   // Brings the inbox's banners in line with the cards a fetch found, through
   // the notifier queue.
-  banners(cx, groups, active) {
+  banners(cx, groups, seeding, active) {
     const cards = new Map(groups.flatMap((g) => g.cards.map((c) => [c.key, { group: g, card: c }])));
+    const seed = new Set(groups.filter((g) => seeding.has(g.machine)).flatMap((g) => g.cards.map((c) => c.key)));
     this.notifierQueue = this.notifierQueue.then(async () => {
-      if (this.delivered === null) {
-        const r = await this.runNotifier(["-list", "ALL"]);
-        if (r) this.delivered = parseBannerList(r.stdout);
-      }
-      const plan = bannerPlan({ delivered: this.delivered ?? new Set(), seen: this.bannerSeen, keys: [...cards.keys()], active });
-      this.bannerSeen = plan.seen;
-      for (const group of plan.remove) {
-        if (await this.runNotifier(["-remove", group])) this.delivered.delete(group);
-      }
-      for (const key of plan.post) {
-        const { group, card } = cards.get(key);
-        if (await this.runNotifier(bannerArgs(group, card, await this.clickCommand(group)))) this.delivered?.add(bannerGroup(key));
+      try {
+        if (this.delivered === null) {
+          const r = await this.runNotifier(["-list", "ALL"]);
+          if (r) this.delivered = parseBannerList(r.stdout);
+        }
+        const plan = bannerPlan({ delivered: this.delivered ?? new Set(), seen: this.bannerSeen, keys: [...cards.keys()], seed, active });
+        this.bannerSeen = plan.seen;
+        for (const group of plan.remove) {
+          if (await this.runNotifier(["-remove", group])) this.delivered.delete(group);
+        }
+        for (const key of plan.post) {
+          const { group, card } = cards.get(key);
+          if (await this.runNotifier(bannerArgs(group, card, await this.clickCommand(group)))) this.delivered?.add(bannerGroup(key));
+        }
+      } catch (e) {
+        this.notifierError = String(e?.message ?? e);
       }
     });
     const queued = this.notifierQueue;
@@ -141,9 +147,10 @@ export default class Inbox extends View {
   }
 
   // The shell command a click on the group's banner runs to show its agent,
-  // decided when the banner is posted; null when herdr-app can't be found.
+  // decided when the banner is posted; null when herdr-app can't be found,
+  // which is looked up again for the next banner.
   async clickCommand(group) {
-    if (this.herdrApp === undefined) {
+    if (!this.herdrApp) {
       try {
         const r = await exec("/usr/bin/which", ["herdr-app"]);
         this.herdrApp = r.code === 0 ? r.stdout.trim() : null;

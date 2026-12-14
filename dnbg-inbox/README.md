@@ -132,8 +132,9 @@ and once a minute besides, and puts the item count on the Dock icon.
 When a card arrives while Herdr is not the active app, the mod posts a macOS
 banner: the agent, where it runs, and the card's first line. Clicking it shows
 the agent in Herdr, and the banner leaves Notification Center when its card
-leaves the inbox. Cards already there when the mod starts, and cards that
-arrive while Herdr is in front, get no banner.
+leaves the inbox. Cards that arrive while Herdr is in front get no banner,
+and neither do cards already there when the mod starts or when a machine's
+agents first come into view.
 
 Install the core on every machine with agents, then, on the machine running
 Herdr, from a checkout of this repo, link the mod into Herdr's mods folder

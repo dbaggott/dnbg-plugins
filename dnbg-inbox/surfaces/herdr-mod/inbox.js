@@ -164,25 +164,27 @@ export function parseBannerList(stdout) {
 
 // Which banners to post and which to remove after a fetch. `delivered` is the
 // inbox's banners in Notification Center; `seen` is the card keys already
-// accounted for, null before the first fetch; `keys` are the cards now;
-// `active` is whether Herdr is the active app. A card new to `seen` gets a
-// banner only while Herdr is not active, and the first fetch posts none:
-// either way the operator saw it arrive, or it was there before the mod
-// started. Every banner whose card is gone is removed, those from an earlier
-// run included. `seen` comes back pruned to `keys`, so a card that leaves and
-// returns is new again.
-export function bannerPlan({ delivered, seen, keys, active }) {
+// accounted for; `keys` are the cards now; `seed` is the cards of machines
+// answering for the first time since the mod started, or since they last had
+// no agent; `active` is whether Herdr is the active app. A card new to `seen`
+// gets a banner only while Herdr is not active and its machine is not
+// seeding: the operator saw it arrive, or it was there before the mod could
+// see it. Every banner whose card is gone is removed, those from an earlier
+// run included. `seen` comes back as `keys`, so a card that leaves and returns
+// is new again.
+export function bannerPlan({ delivered, seen, keys, seed, active }) {
   const now = new Set(keys);
-  const post = seen && !active ? keys.filter((k) => !seen.has(k)) : [];
+  const post = active ? [] : keys.filter((k) => !seen.has(k) && !seed.has(k));
   const remove = [...delivered].filter((g) => !now.has(g.slice(BANNER_GROUP_PREFIX.length)));
   return { post, remove, seen: now };
 }
 
 // terminal-notifier reads each value as a property list, so a value whose
-// first character starts one is misread unless escaped with a backslash, and
-// a leading backslash is dropped. Only the first character needs it.
+// first non-blank character starts one is misread unless the value starts
+// with a backslash, and a leading backslash is dropped. Nothing past the
+// first character needs it.
 export function notifierValue(text) {
-  return /^[[({<"\\]/.test(text) ? `\\${text}` : text;
+  return /^(\s*[[({<"]|\\)/.test(text) ? `\\${text}` : text;
 }
 
 function shellQuote(s) {

@@ -162,8 +162,8 @@ test("a card's kind picks its theme color: blocked and error want attention, sto
   for (const kind of ["question", "check", "merge"]) assert.equal(kindColor(theme, kind), "blue");
 });
 
-const plan = (delivered, seen, keys, active) =>
-  bannerPlan({ delivered: new Set(delivered.map(bannerGroup)), seen: seen && new Set(seen), keys, active });
+const plan = (delivered, seen, keys, active, seed = []) =>
+  bannerPlan({ delivered: new Set(delivered.map(bannerGroup)), seen: new Set(seen), keys, seed: new Set(seed), active });
 
 test("a card new while Herdr is not active gets a banner", () => {
   const p = plan([], ["a"], ["a", "b"], false);
@@ -178,9 +178,13 @@ test("a card new while Herdr is active gets none, then or after switching away",
 });
 
 test("the first fetch posts nothing for the cards already there", () => {
-  const p = plan([], null, ["a", "b"], false);
+  const p = plan([], [], ["a", "b"], false, ["a", "b"]);
   assert.deepEqual(p.post, []);
   assert.deepEqual([...p.seen], ["a", "b"]);
+});
+
+test("a machine answering for the first time posts nothing for its cards, while another's new card posts", () => {
+  assert.deepEqual(plan([], ["a"], ["a", "b", "vps/c"], false, ["vps/c"]).post, ["b"]);
 });
 
 test("a banner whose card is gone is removed, and one whose card is there kept", () => {
@@ -188,7 +192,7 @@ test("a banner whose card is gone is removed, and one whose card is there kept",
 });
 
 test("on the first fetch, a banner from an earlier run whose card is gone is removed", () => {
-  const p = plan(["gone", "kept"], null, ["kept"], false);
+  const p = plan(["gone", "kept"], [], ["kept"], false, ["kept"]);
   assert.deepEqual(p.remove, [bannerGroup("gone")]);
   assert.deepEqual(p.post, []);
 });
@@ -208,7 +212,9 @@ test("the inbox's banners are the groups of the list with its prefix", () => {
 
 test("a value starting with a property-list character is escaped, and nothing else changes", () => {
   for (const c of ["[", "(", "{", "<", '"', "\\"]) assert.equal(notifierValue(`${c}WIP] x`), `\\${c}WIP] x`);
+  assert.equal(notifierValue("  (draft) x"), "\\  (draft) x");
   assert.equal(notifierValue("'quoted' x"), "'quoted' x");
+  assert.equal(notifierValue(" plain"), " plain");
   assert.equal(notifierValue("plain [x]"), "plain [x]");
 });
 
