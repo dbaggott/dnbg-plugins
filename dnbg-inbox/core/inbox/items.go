@@ -43,6 +43,9 @@ type ResolvedAsk struct {
 	SubjectURL string
 	// Writer is the writer of the label the ask came from, if any.
 	Writer string
+	// Picker is the picker a blocked agent's screen shows, if its harness's
+	// reader recognised one.
+	Picker *Picker
 }
 
 // AskResolver says what a stopped (done, idle or error) agent asks. Resolvers
@@ -165,7 +168,11 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) ([]Item, e
 	source := ""
 	switch t.Status.State {
 	case StateBlocked:
-		asks, source = []ResolvedAsk{blockedAsk(t.Status)}, GenericResolver{}.Name()
+		ask, err := in.blockedAsk(ctx, t)
+		if err != nil {
+			return nil, err
+		}
+		asks, source = []ResolvedAsk{ask}, GenericResolver{}.Name()
 	case StateDone, StateIdle, StateError:
 		snap := Snapshot{Terminal: t, Screen: in.screen(ctx, t.Address)}
 		for _, r := range in.Resolvers {
@@ -196,6 +203,9 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) ([]Item, e
 			Actions:  actionsFor(t, a.Ask.Kind),
 			Source:   source,
 			position: a.Position,
+		}
+		if a.Picker != nil {
+			it.Actions, it.optionKeys = optionActions(*a.Picker, it.Actions)
 		}
 		if a.SubjectURL != "" {
 			it.Subject = &Subject{URL: a.SubjectURL}
@@ -289,7 +299,28 @@ func actionsFor(t herdr.Terminal, kind string) []Action {
 	return []Action{reply, jump, dismiss, snooze, snoozeAgent}
 }
 
-func blockedAsk(s *herdr.Status) ResolvedAsk {
+// blockedAsk is a blocked agent's ask: the picker on its screen when its
+// harness's reader recognises one, and otherwise what its status says. The
+// screen is read only for a harness with a reader.
+func (in *Inbox) blockedAsk(ctx context.Context, t herdr.Terminal) (ResolvedAsk, error) {
+	s := t.Status
+	if ReadsPickers(s.App) {
+		screen, err := in.screen(ctx, t.Address)()
+		if err != nil {
+			return ResolvedAsk{}, fmt.Errorf("reading the screen of blocked %s: %w", t.Address, err)
+		}
+		if p, ok := ReadPicker(s.App, screen); ok && p.Question != "" {
+			labels := make([]string, len(p.Options))
+			for i, o := range p.Options {
+				labels[i] = o.Label
+			}
+			return ResolvedAsk{
+				Position: GenericPosition,
+				Ask:      Ask{Kind: KindBlocked, Text: p.Question, Options: labels},
+				Picker:   &p,
+			}, nil
+		}
+	}
 	text := s.Msg
 	if text == "" {
 		text = "Needs you"
@@ -297,7 +328,25 @@ func blockedAsk(s *herdr.Status) ResolvedAsk {
 			text += " (" + s.Kind + ")"
 		}
 	}
-	return ResolvedAsk{Position: GenericPosition, Ask: Ask{Kind: KindBlocked, Text: text}}
+	return ResolvedAsk{Position: GenericPosition, Ask: Ask{Kind: KindBlocked, Text: text}}, nil
+}
+
+// OptionPrefix starts the id of an action that selects a picker option.
+const OptionPrefix = "option-"
+
+// optionActions puts one action per picker option before actions, each
+// with the id option-<n>-<digest>, so that a press names the exact picker it
+// was made on, and returns the keys that select each one by its id.
+func optionActions(p Picker, actions []Action) ([]Action, map[string][]string) {
+	digest := p.Digest()
+	keys := make(map[string][]string, len(p.Options))
+	out := make([]Action, 0, len(p.Options)+len(actions))
+	for i, o := range p.Options {
+		id := OptionPrefix + strconv.Itoa(i+1) + "-" + digest
+		keys[id] = o.Keys
+		out = append(out, Action{ID: id, Label: o.Label, Kind: ActionEffect, Scope: ScopeItem})
+	}
+	return append(out, actions...), keys
 }
 
 // LabelResolver reads the `inbox.ask` label. It claims the agent when the
