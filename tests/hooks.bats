@@ -709,6 +709,21 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   [ "$(asks_of '**Your move:** run `gh pr merge`')" = '[{"kind":"merge","text":"run `gh pr merge`"}]' ]
 }
 
+@test "turn-end: a merge ask's subject is the PR its command merges, else the first PR URL" {
+  # The text names another PR first; the command names the one to merge.
+  [ "$(asks_of '**Your move:** https://github.com/o/r/pull/4 merged; now merge https://github.com/o/r/pull/5:\n\n```\ngh pr merge 5 --repo o/r --squash\n```' | jq -r '.[0].subject')" = \
+    https://github.com/o/r/pull/5 ]
+  # A code span in the text is the command when there is no fenced block.
+  [ "$(asks_of '**Your move:** after https://github.com/o/r/pull/4, run `gh pr merge 6 --repo o/s.x --auto`' | jq -r '.[0].subject')" = \
+    https://github.com/o/s.x/pull/6 ]
+  # A merge command without --repo leaves the first PR URL.
+  [ "$(asks_of '**Your move:** merge https://github.com/o/r/pull/4\n\n```\ngh pr merge 4 --squash\n```' | jq -r '.[0].subject')" = \
+    https://github.com/o/r/pull/4 ]
+  # Any other ask keeps the first PR URL, whatever its command.
+  [ "$(asks_of '**Your move:** check https://github.com/o/r/pull/4 before gh pr merge 5 --repo o/r' | jq -c '.[0] | [.kind, .subject]')" = \
+    '["check","https://github.com/o/r/pull/4"]' ]
+}
+
 @test "turn-end: outside Herdr the hook writes nothing" {
   TERMINAL=none turn_end "$INBOX_ASK/merge.md"
   [ "$status" -eq 0 ] && [ -z "$output" ]
