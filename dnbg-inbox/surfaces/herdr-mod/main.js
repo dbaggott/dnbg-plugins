@@ -1,11 +1,13 @@
 // The dnbg-inbox queue: one group per agent, its cards beneath, from
 // `dnbg-inbox ls --json` on every machine with agents. Navigate actions run
 // here; effect actions run `dnbg-inbox act` on the agent's machine.
+// Docked by dock.sh as a panel beside Files and Changes; a second copy, with
+// props {part: "button"}, is the tab-row button that opens and closes it.
 
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, run, panes, terminals, theme, setBadge, checking, home, window } from "herdr";
-import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor } from "./inbox.js";
+import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared } from "herdr";
+import { actArgs, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -18,9 +20,17 @@ const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
 const NOT_STARTED_HINT = "If dnbg-inbox is not installed there, install it into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
 const NOTIFIER_MISSING = "No banners: the notifier is not installed. Run dnbg-inbox/surfaces/herdr-mod/notifier.sh, as dnbg-inbox/README.md says.";
 const HERDR_APP_MISSING = "Banners can't show their agent: herdr-app is not on the login-shell PATH.";
+// The panel copy's card count, for the button copy to show.
+const COUNT_KEY = "dnbg-inbox.count";
 
 export default class Inbox extends View {
   init(_props, cx) {
+    this.part = props()?.part === "button" ? "button" : "panel";
+    if (this.part === "button") {
+      const panels = panelsWithInbox(shared("workspace.panels"));
+      if (panels && !checking()) setShared("workspace.panels", panels);
+      return;
+    }
     this.groups = [];
     this.failures = [];
     // What a card or group header shows beyond its item, by key:
@@ -94,6 +104,7 @@ export default class Inbox extends View {
         if (this.pending && !live.has(this.pending.key)) this.cancel();
         const badge = badgeText(cards.length);
         if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
+        if (shared(COUNT_KEY) !== cards.length) setShared(COUNT_KEY, cards.length);
         const seeding = new Set(answers.filter((a) => a.first).map((a) => a.machine));
         this.banners(cx, this.groups, seeding, window()?.active ?? false);
       } finally {
@@ -312,16 +323,47 @@ export default class Inbox extends View {
       .child(v_flex().gap(12).p(10).children(group.cards.map((c) => this.card(group, c))));
   }
 
+  // The tab-row button, styled as Herdr's Files and Changes buttons are, with
+  // the card count beside its label.
+  renderButton() {
+    const t = theme();
+    const { present, open } = panelState(layout());
+    const count = shared(COUNT_KEY) ?? 0;
+    const toggle = (_e, cx) => {
+      cx.stop_propagation();
+      if (open) { run("layout.hide", { id: "panel" }); return; }
+      run("layout.select", { stack: "panel-body", child: PANEL_ID });
+      run("layout.show", { id: "panel" });
+    };
+    return h_flex().id("dnbg-inbox-button-row").size_full().items_end()
+      .child(h_flex().h(35).items_center().when(present, (el) => el
+        .child(h_flex().id("panel-inbox").h(28).px(9).gap(6).flex_none().items_center().rounded(7)
+          .accessibility_label("Inbox").text_size(12.5)
+          .when(open, (el) => el.bg(t.selected)).text_color(open ? t.foreground : t.muted)
+          .hover((s) => s.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(toggle)
+          .child(svg("mods/dnbg-inbox/inbox.svg").size(14)).child("Inbox")
+          .when(count > 0, (el) => el.child(div().px(6).rounded(8).bg(t.accent).text_size(11).font_medium()
+            .text_color(t.background).child(String(count)))))));
+  }
+
   render(cx) {
+    if (this.part === "button") return this.renderButton();
     this.checkAgents(cx);
     const t = theme();
     const where = (m) => m ?? "this computer";
     const count = this.groups.reduce((n, g) => n + g.cards.length, 0);
-    return v_flex().id("dnbg-inbox").size_full().bg(t.chrome)
-      .child(h_flex().px(12).py(10).gap(6).items_center()
-        .child(div().text_size(13).font_semibold().text_color(t.foreground).child("Inbox"))
-        .when(count > 0, (el) => el.child(div().text_size(12).text_color(t.muted).child(String(count)))))
-      .child(v_flex().id("dnbg-inbox-list").flex_1().min_h(0).px(10).pb(10).gap(20).overflow_y_scrollbar()
+    // Bare, as Herdr's panels are in its main layout: no fill of its own and a
+    // 32 pt header, the count where Files shows its folder.
+    const bare = props()?.bare === true;
+    return v_flex().id("dnbg-inbox").size_full().when(!bare, (el) => el.bg(t.chrome))
+      .child(bare
+        ? h_flex().h(32).flex_none().px(14).gap(8).items_center().text_size(12.5)
+          .child(div().font_medium().text_color(t.foreground).child("Inbox"))
+          .child(div().flex_1().text_right().text_color(t.dim).child(count > 0 ? String(count) : ""))
+        : h_flex().px(12).py(10).gap(6).items_center()
+          .child(div().text_size(13).font_semibold().text_color(t.foreground).child("Inbox"))
+          .when(count > 0, (el) => el.child(div().text_size(12).text_color(t.muted).child(String(count)))))
+      .child(v_flex().id("dnbg-inbox-list").flex_1().min_h(0).px(bare ? 14 : 10).pb(10).gap(20).overflow_y_scrollbar()
         .children(this.failures.map((f) => div().text_size(11.5).text_color(t.blocked).child(`${where(f.machine)}: ${f.error}`)))
         .children([this.notifierError, this.herdrApp === null ? HERDR_APP_MISSING : null].filter(Boolean)
           .map((line) => div().text_size(11.5).text_color(t.blocked).child(line)))
@@ -330,7 +372,9 @@ export default class Inbox extends View {
   }
 
   async close() {
+    if (this.part === "button") return;
     this.cancel();
     setBadge(null);
+    setShared(COUNT_KEY, null);
   }
 }

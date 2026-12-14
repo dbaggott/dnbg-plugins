@@ -221,3 +221,33 @@ export function notifierFailure({ code, stderr }) {
   if (code === 3) return "Notifications are not allowed for Herdr Inbox. Allow them in System Settings → Notifications → Herdr Inbox.";
   return stderr.trim() || `the notifier exited ${code}`;
 }
+
+// Herdr's main layout shows Files and Changes as children of the `panel-body`
+// stack in the `panel` column, toggled by its tab row; the inbox is a third
+// child of that stack, under this id.
+export const PANEL_ID = "inbox";
+
+export function findNode(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// Whether the layout has the inbox in its panel stack, and whether that panel
+// is the one shown.
+export function panelState(layout) {
+  const panel = findNode(layout, "panel"), body = findNode(layout, "panel-body");
+  const present = Boolean(body?.children?.some((c) => c.id === PANEL_ID));
+  return { present, open: present && Boolean(panel) && !panel.hidden && body.active === PANEL_ID };
+}
+
+// Herdr's tab row restores each space's panel only when the panel is among
+// the shared `workspace.panels`, which defaults to Files and Changes when
+// unset. The list with the inbox in it, or null when it already is.
+export function panelsWithInbox(panels) {
+  const list = Array.isArray(panels) ? panels : ["files", "changes"];
+  return list.includes(PANEL_ID) ? null : [...list, PANEL_ID];
+}

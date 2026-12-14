@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   actArgs, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
-  notifierFailure, notifierValue, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor,
+  notifierFailure, notifierValue, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -243,4 +243,20 @@ test("a refused notifier says to allow it, another failure says what it printed"
   assert.match(notifierFailure({ code: 3, stderr: "" }), /System Settings → Notifications → Herdr Inbox/);
   assert.equal(notifierFailure({ code: 5, stderr: "refused\n" }), "refused");
   assert.equal(notifierFailure({ code: 5, stderr: "" }), "the notifier exited 5");
+});
+
+const tree = (hidden, active) => ({ id: "root", children: [{ id: "panel", hidden, children: [
+  { id: "panel-body", active, children: [{ id: "files" }, { id: "changes" }, { id: "inbox" }] }] }] });
+
+test("the inbox panel is open only when its column is shown with it active", () => {
+  assert.deepEqual(panelState(tree(false, "inbox")), { present: true, open: true });
+  assert.deepEqual(panelState(tree(true, "inbox")), { present: true, open: false });
+  assert.deepEqual(panelState(tree(false, "files")), { present: true, open: false });
+  assert.deepEqual(panelState({ id: "root", children: [] }), { present: false, open: false });
+});
+
+test("the inbox joins the shared panels once, after Herdr's defaults when unset", () => {
+  assert.deepEqual(panelsWithInbox(undefined), ["files", "changes", "inbox"]);
+  assert.deepEqual(panelsWithInbox([]), ["inbox"]);
+  assert.equal(panelsWithInbox(["files", "inbox"]), null);
 });

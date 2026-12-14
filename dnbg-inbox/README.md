@@ -167,12 +167,16 @@ Herdr Inbox, in System Settings → Notifications. Run it again after updating
 terminal-notifier or Herdr. Without the notifier, or with its notifications
 not allowed, the inbox posts no banners and says why above its cards.
 
-`dock.sh` puts the inbox at the right edge of the window, where it stays
-whichever space or tab is shown. Herdr's own layouts are read-only, so it
-works on a personal layout: it clones Herdr's `main` layout as
-`herdr-inbox` unless that exists (`dock.sh <name>` names another), adds the
-mod as a block once, and switches to it. It needs a running Herdr window and
-`jq`. The Dock badge is kept while the inbox is shown, and cleared when it closes.
+`dock.sh` makes the inbox a panel beside Herdr's Files and Changes, with an
+Inbox button after theirs in the tab row that opens and closes it and shows
+the card count. As with Files and Changes, each space remembers whether its
+panel was open. Herdr's own layouts are read-only, so it works on a personal
+layout: it clones Herdr's `main` layout as `herdr-inbox` unless that exists
+(`dock.sh <name>` names another), adds the panel and the button once each,
+removes the separate inbox column an earlier `dock.sh` added, and switches to
+the layout. It needs a running Herdr window and `jq`. The inbox keeps fetching,
+posting banners and setting the Dock badge while its panel is closed; the badge
+is cleared when the inbox leaves the layout.
 
 Herdr does not see changes behind the symlink. After updating the checkout,
 `touch -h "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/dnbg-inbox"`
