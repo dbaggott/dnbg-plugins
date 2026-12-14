@@ -229,7 +229,7 @@ export function notifierFailure({ code, stderr }) {
 // child of that stack, under this id.
 export const PANEL_ID = "inbox";
 
-export function findNode(node, id) {
+function findNode(node, id) {
   if (node?.id === id) return node;
   for (const child of node?.children ?? []) {
     const found = findNode(child, id);
@@ -257,7 +257,7 @@ export function panelsWithInbox(panels) {
 // A GitHub pull request or issue URL as its short reference, owner/repo #n,
 // and any other URL as itself.
 export function subjectRef(url) {
-  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:pull|issues)\/(\d+)/.exec(url ?? "");
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:pull|issues)\/(\d+)(?:[/?#]\S*)?$/.exec(url ?? "");
   return m ? `${m[1]} #${m[2]}` : url;
 }
 

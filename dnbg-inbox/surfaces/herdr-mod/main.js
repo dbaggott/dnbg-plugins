@@ -31,6 +31,8 @@ export default class Inbox extends View {
       if (panels && !checking()) setShared("workspace.panels", panels);
       return;
     }
+    // Shared values persist; a count left by an earlier run is stale.
+    if (!checking()) setShared(COUNT_KEY, null);
     this.groups = [];
     this.failures = [];
     // What a card or group header shows beyond its item, by key:
@@ -250,8 +252,9 @@ export default class Inbox extends View {
   button(id, label, onClick, disabled, weight = "plain") {
     const t = theme();
     const primary = weight === "primary" && !disabled;
+    const plain = weight === "plain" || (weight === "primary" && disabled);
     return h_flex().id(id).min_h(24).py(3).px(9).max_w_full().min_w_0().items_center().rounded(6).text_size(11.5)
-      .when(weight === "plain", (el) => el.border_1().border_color(t.input).bg(t.hover))
+      .when(plain, (el) => el.border_1().border_color(t.input).bg(t.hover))
       .when(primary, (el) => el.bg(t.solid).font_medium())
       .text_color(disabled ? t.dim : primary ? t.solid_foreground : weight === "quiet" ? t.muted : t.foreground)
       .when(!disabled, (el) => el.cursor_pointer()
@@ -356,9 +359,9 @@ export default class Inbox extends View {
     const pending = this.pendingRow(group.key, group.actionItem, group.machine);
     return v_flex().gap(8)
       .child(this.message(v_flex().gap(6).px(2)
-        .child(h_flex().gap(8).items_center()
+        .child(h_flex().gap(8).flex_wrap().items_center()
           .child(div().w(8).h(8).flex_none().rounded(4).bg(statusColor(t, group.agent.status)))
-          .child(v_flex().flex_1().min_w_0()
+          .child(v_flex().flex_1().min_w(120)
             .child(div().truncate().text_size(13).font_semibold().text_color(t.foreground).child(group.agent.title || group.agent.address))
             .child(div().truncate().text_size(11).text_color(t.dim).child(whereLine(group.agent.where, group.agent.title))))
           .child(div().flex_none().child(this.buttons(group.key, group.actionItem, group.machine, group.actions))))
@@ -414,8 +417,14 @@ export default class Inbox extends View {
         .children(this.groups.map((g) => this.group(g))));
   }
 
+  // The button copy takes the inbox out of the shared panels it added it to,
+  // so a layout without the inbox never has Herdr's tab row restore it.
   async close() {
-    if (this.part === "button") return;
+    if (this.part === "button") {
+      const panels = shared("workspace.panels");
+      if (Array.isArray(panels)) setShared("workspace.panels", panels.filter((p) => p !== PANEL_ID));
+      return;
+    }
     this.cancel();
     setBadge(null);
     setShared(COUNT_KEY, null);

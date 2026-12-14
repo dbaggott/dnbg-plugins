@@ -27,14 +27,17 @@ if [ ! -f "$file" ]; then
   fi
 fi
 
-for id in panel-body tabs; do
+for id in panel panel-body tabs; do
   if ! jq -e --arg id "$id" '[.. | objects | select(.id? == $id)] | length == 1' "$file" >/dev/null; then
     echo "dock.sh: $name has no \"$id\" node, as Herdr's main layout does; clone main, or add a block with \"content\": {\"mod\": \"dnbg-inbox\", \"props\": {\"bare\": true}} where you want it" >&2
     exit 1
   fi
 done
 
+# A copy, so the rewrite keeps the layout's mode; removed on any exit.
 tmp=$(mktemp "$file.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cp -p "$file" "$tmp"
 jq '
   def docked: (.id? == "dnbg-inbox" and .content.mod? == "dnbg-inbox");
   def panel: {id: "inbox", type: "block", content: {mod: "dnbg-inbox", props: {bare: true}}};
@@ -47,13 +50,12 @@ jq '
          then .children += [panel] else . end)
   | ([.. | objects | select(.id? == "inbox-button")] | length > 0) as $buttoned
   | walk(if type == "object" and .id? == "tabs" and .type == "block" and ($buttoned | not)
-         then {id: "tabs-row", type: "row", size: .size, resizable: false,
-               children: [(. | del(.size)), button]}
+         then {id: "tabs-row", type: "row", resizable: false, children: [del(.size), button]}
+              + (if has("size") then {size: .size} else {} end)
          else . end)
   | walk(if type == "object" and .id? == "inbox-button" then .size = width else . end)
 ' "$file" >"$tmp"
 if cmp -s "$tmp" <(jq . "$file"); then
-  rm -f "$tmp"
   echo "dock.sh: $name already shows dnbg-inbox"
 else
   mv "$tmp" "$file"

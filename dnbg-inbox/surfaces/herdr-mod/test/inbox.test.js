@@ -267,6 +267,8 @@ test("a GitHub subject reads as owner/repo #n, any other URL as itself", () => {
   assert.equal(subjectRef("https://github.com/acme/api/pull/570"), "acme/api #570");
   assert.equal(subjectRef("https://github.com/acme/api/issues/561"), "acme/api #561");
   assert.equal(subjectRef("https://example.com/x"), "https://example.com/x");
+  assert.equal(subjectRef("https://github.com/acme/api/pull/570/files"), "acme/api #570");
+  assert.equal(subjectRef("https://github.com/acme/api/pull/570 is open"), "https://github.com/acme/api/pull/570 is open");
 });
 
 test("Merge is the primary button, Dismiss and Snooze quiet", () => {
