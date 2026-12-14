@@ -427,6 +427,9 @@ SOURCE='"source": {"source": "github", "repo": "dbaggott/dnbg-plugins"}'
   echo '{"other": 1}' > "$RECORD"
   check
   has_line "check=merge-performer state=missing record=$RECORD"
+  echo '{"performer": false}' > "$RECORD"
+  check
+  has_line "check=merge-performer state=broken record=$RECORD"
 
   # The record script replaces a file that is no JSON object.
   echo 'not json' > "$RECORD"
@@ -434,6 +437,19 @@ SOURCE='"source": {"source": "github", "repo": "dbaggott/dnbg-plugins"}'
   [[ "$output" == result=OK* ]]
   check
   has_line "check=merge-performer state=ok record=$RECORD performer=$TREE/scripts"
+}
+
+@test "the record script writes through a symlink, keeping the file's mode" {
+  RECORD="$XDG_CONFIG_HOME/dnbg-inbox/config.json"
+  target="$BATS_TEST_TMPDIR/dotfiles/config.json"
+  mkdir -p "$(dirname "$RECORD")" "$(dirname "$target")"
+  echo '{"other": 1}' > "$target"; chmod 644 "$target"
+  ln -s "$target" "$RECORD"
+  run "$TREE/scripts/record-merge-performer.sh"
+  [[ "$output" == result=OK* ]]
+  [ -L "$RECORD" ]
+  [ "$(jq -c . "$target")" = "{\"other\":1,\"performer\":\"$TREE/scripts\"}" ]
+  [ "$(stat -c %a "$target" 2>/dev/null || stat -f %Lp "$target")" = 644 ]
 }
 
 @test "the merge-performer check is unknown without jq, and the record script refuses" {

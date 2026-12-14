@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -35,9 +36,9 @@ type SubjectProvider interface {
 	Facts(ctx context.Context, url string) []Fact
 }
 
-// FactsTimeout bounds the fetching of every subject's facts in one Items
-// call, so a slow subject source costs cards their facts rather than holding
-// up `ls`.
+// FactsTimeout bounds the reading of every subject's facts and merge command
+// in one Items call, so a slow subject source costs cards their facts rather
+// than holding up `ls`.
 const FactsTimeout = 10 * time.Second
 
 // Performer is the installed merge performer, ARCHITECTURE.md's "The merge
@@ -180,7 +181,9 @@ func (it *Item) showComposed(c composed) {
 
 func (it *Item) noMerge(why string) {
 	it.Ask.Command = ""
-	it.Subject.Facts = append(it.Subject.Facts, Fact{Name: FactMerge, Value: why})
+	// Cards about one URL share its facts, so the append must not write into
+	// their array.
+	it.Subject.Facts = append(slices.Clip(it.Subject.Facts), Fact{Name: FactMerge, Value: why})
 	out := it.Actions[:0]
 	for _, a := range it.Actions {
 		if a.ID != ActMerge {
@@ -271,9 +274,10 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) []Item {
 	default:
 		cards = []card{fallbackCard(labelErr)}
 	}
+	installed := sync.OnceValue(in.performerInstalled)
 	items := make([]Item, len(cards))
 	for i, c := range cards {
-		items[i] = in.item(t, turn, c)
+		items[i] = in.item(t, turn, c, installed)
 	}
 	return items
 }
@@ -372,8 +376,8 @@ func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 }
 
 // item is card c of terminal t at turn, with its subject claimed and its
-// buttons.
-func (in *Inbox) item(t herdr.Terminal, turn string, c card) Item {
+// buttons, offering Merge only if installed reports a performer.
+func (in *Inbox) item(t herdr.Terminal, turn string, c card, installed func() bool) Item {
 	it := Item{
 		ID: ItemID(t.Address, t.Pid(), turn, c.key),
 		Agent: Agent{
@@ -393,7 +397,7 @@ func (in *Inbox) item(t herdr.Terminal, turn string, c card) Item {
 		it.Subject = &Subject{URL: c.subjectURL}
 		provided = in.claim(&it)
 	}
-	it.Actions, it.optionKeys = actions(t, c, it.Subject, provided, in.performerInstalled)
+	it.Actions, it.optionKeys = actions(t, c, it.Subject, provided, installed)
 	return it
 }
 

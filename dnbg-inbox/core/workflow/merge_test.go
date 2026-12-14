@@ -313,3 +313,16 @@ func TestComposeTimesOut(t *testing.T) {
 		t.Errorf("Compose returned after %s", d)
 	}
 }
+
+// A script that exits 0 succeeded, though a child it left behind still holds
+// its stdout.
+func TestExecRunnerSucceedsPastALingeringChild(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "s.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho result=MERGED\nsleep 5 &\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := ExecRunner{}.Run(t.Context(), script)
+	if err != nil || string(out) != "result=MERGED\n" {
+		t.Errorf("out %q, err %v", out, err)
+	}
+}

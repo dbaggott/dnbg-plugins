@@ -68,8 +68,9 @@
 #
 # `merge-performer` is the record `record-merge-performer.sh` writes, read as
 # dnbg-inbox reads it: `missing` with no file or no `performer` in it,
-# `broken` when the file is not a JSON object or its directory lacks an
-# executable `merge-command.sh` or `merge-pr.sh`, `unknown` without `jq`.
+# `broken` when the file is not a JSON object, its `performer` is not a
+# string, or its directory lacks an executable `merge-command.sh` or
+# `merge-pr.sh`, and `unknown` without `jq`.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -226,7 +227,7 @@ if ! has jq; then
   echo "check=merge-performer state=unknown record=$PERFORMER_RECORD"
 elif [ ! -e "$PERFORMER_RECORD" ]; then
   echo "check=merge-performer state=missing record=$PERFORMER_RECORD"
-elif ! PERFORMER=$(jq -er 'objects | .performer // ""' "$PERFORMER_RECORD" 2>/dev/null); then
+elif ! PERFORMER=$(jq -er 'objects | if has("performer") then .performer else "" end | strings' "$PERFORMER_RECORD" 2>/dev/null); then
   echo "check=merge-performer state=broken record=$PERFORMER_RECORD"
 elif [ -z "$PERFORMER" ]; then
   echo "check=merge-performer state=missing record=$PERFORMER_RECORD"

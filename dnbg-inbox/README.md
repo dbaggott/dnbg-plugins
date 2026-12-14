@@ -112,8 +112,8 @@ dnbg-workflow's `scripts/` is the performer. The core finds it in the folder
 `DNBG_INBOX_WORKFLOW_SCRIPTS` names, else where dnbg-workflow's setup recorded
 it, the `performer` key of `~/.config/dnbg-inbox/config.json` (under
 `$XDG_CONFIG_HOME` when that is set), else the newest version in Claude Code's
-plugin cache. Run the setup on any harness, and again after an update, which
-it records too. dnbg-workflow's merge script merges with the first method the
+plugin cache. The setup rewrites the record on every run, so run it once on
+each harness, and again after updating dnbg-workflow. Its merge script merges with the first method the
 repository allows, of squash, merge and rebase, so a repository with a merge
 convention enforces it in GitHub's allowed merge methods.
 

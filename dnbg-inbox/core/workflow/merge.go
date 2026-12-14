@@ -57,6 +57,10 @@ func (ExecRunner) Run(ctx context.Context, path string, args ...string) ([]byte,
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
+	// A script that exited 0 succeeded, whatever child still holds its pipes.
+	if errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState.Success() {
+		return out, nil
+	}
 	if err != nil {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
 			return out, fmt.Errorf("%s: %w: %s", filepath.Base(path), err, msg)
