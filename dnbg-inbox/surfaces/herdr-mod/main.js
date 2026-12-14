@@ -127,17 +127,21 @@ export default class Inbox extends View {
     const m = this.mark(key);
     m.pressing = true;
     delete m.message;
+    delete m.result;
     cx.notify();
     cx.spawn(async (cx) => {
       let outcome;
       try {
         outcome = actOutcome(await exec("dnbg-inbox", actArgs(itemId, action, input), { on: machine }));
       } catch (e) {
-        outcome = { refetch: false, message: String(e?.message ?? e) };
+        outcome = { result: "error", refetch: false, message: String(e?.message ?? e) };
       }
       const m = this.mark(key);
       delete m.pressing;
-      if (outcome.message) m.message = outcome.message;
+      if (outcome.message) {
+        m.message = outcome.message;
+        m.result = outcome.result;
+      }
       if (outcome.refetch) {
         m.settling = this.fetches;
         this.refresh(cx);
@@ -186,10 +190,13 @@ export default class Inbox extends View {
       .text_size(10.5).font_medium().text_color(color).child(kind.toUpperCase()));
   }
 
-  // The message the last press on a key left, beneath what it pressed.
+  // The message the last press on a key left, beneath what it pressed, in
+  // the error color only when the press failed.
   message(el, key) {
-    const message = this.marks.get(key)?.message;
-    return el.when(message !== undefined, (el) => el.child(div().text_size(11.5).text_color(theme().blocked).child(message)));
+    const m = this.marks.get(key);
+    const t = theme();
+    return el.when(m?.message !== undefined, (el) => el.child(div().text_size(11.5)
+      .text_color(m.result === "error" ? t.blocked : t.done).child(m.message)));
   }
 
   card(group, card) {

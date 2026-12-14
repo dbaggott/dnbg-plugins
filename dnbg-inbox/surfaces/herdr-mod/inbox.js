@@ -91,19 +91,19 @@ export function actArgs(itemId, action, input) {
   return args;
 }
 
-// What an `act` run means for the view: `refetch` when the list may have
-// changed, which a stale result says outright and an ok one implies, and the
-// message to show on the card, if any. A run that printed no result is an
-// error whose message is what it said on stderr.
+// What an `act` run means for the view: the run's `result`, `refetch` when the
+// list may have changed, which a stale result says outright and an ok one
+// implies, and the message to show on the card, if any. A run that printed no
+// result is an error whose message is what it said on stderr.
 export function actOutcome({ code, stdout, stderr }) {
   let result;
   try {
     result = JSON.parse(stdout);
   } catch {
-    return { refetch: false, message: stderr.trim() || `dnbg-inbox act exited ${code}` };
+    return { result: "error", refetch: false, message: stderr.trim() || `dnbg-inbox act exited ${code}` };
   }
-  if (result.result === "stale") return { refetch: true, message: null };
-  return { refetch: result.result === "ok", message: result.message ?? null };
+  if (result.result === "stale") return { result: "stale", refetch: true, message: null };
+  return { result: result.result, refetch: result.result === "ok", message: result.message ?? null };
 }
 
 // An agent's status in the theme's color for it. The theme has none for

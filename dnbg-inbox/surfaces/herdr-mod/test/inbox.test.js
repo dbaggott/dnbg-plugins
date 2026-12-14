@@ -91,13 +91,14 @@ test("a press passes text as --text and a duration as --for", () => {
 });
 
 for (const file of actResults) {
-  test(`${file}: stale refetches; any other result's message goes on the card`, () => {
+  test(`${file}: stale refetches; any other result's message goes on the card with its result`, () => {
     const stdout = read(file);
     const { result, message } = JSON.parse(stdout);
     const outcome = actOutcome({ code: result === "error" ? 1 : 0, stdout, stderr: "" });
     if (result === "stale") {
-      assert.deepEqual(outcome, { refetch: true, message: null });
+      assert.deepEqual(outcome, { result: "stale", refetch: true, message: null });
     } else {
+      assert.equal(outcome.result, result);
       assert.equal(outcome.message, message ?? null);
     }
   });
@@ -105,12 +106,12 @@ for (const file of actResults) {
 
 test("a message on an ok result is kept for the card", () => {
   const outcome = actOutcome({ code: 0, stdout: '{"version":1,"result":"ok","message":"queued"}', stderr: "" });
-  assert.deepEqual(outcome, { refetch: true, message: "queued" });
+  assert.deepEqual(outcome, { result: "ok", refetch: true, message: "queued" });
 });
 
-test("an act that printed no result shows what it said on stderr", () => {
-  assert.deepEqual(actOutcome({ code: 2, stdout: "", stderr: "usage: ...\n" }), { refetch: false, message: "usage: ..." });
-  assert.deepEqual(actOutcome({ code: 1, stdout: "", stderr: "" }), { refetch: false, message: "dnbg-inbox act exited 1" });
+test("an act that printed no result is an error showing what it said on stderr", () => {
+  assert.deepEqual(actOutcome({ code: 2, stdout: "", stderr: "usage: ...\n" }), { result: "error", refetch: false, message: "usage: ..." });
+  assert.deepEqual(actOutcome({ code: 1, stdout: "", stderr: "" }), { result: "error", refetch: false, message: "dnbg-inbox act exited 1" });
 });
 
 test("the badge is the item count, and null at zero", () => {
