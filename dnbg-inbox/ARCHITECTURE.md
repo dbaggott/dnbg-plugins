@@ -167,9 +167,10 @@ is a performer; the core reads only these parts of their output:
   when `ls` runs, in place of the ask's own `command`. A `none` form shows its
   reason and offers no Merge, and so does a composition that fails or runs out
   of time, with its error as a fact.
-- `merge-pr.sh --pr=<URL>`: the `result=` line. Pressing Merge runs it, under
-  the operator's own `gh` login. It merges only when the composed merge works
-  now, and otherwise merges nothing and says why.
+- `merge-pr.sh --pr=<URL>`: the `result=` line, and on `result=NOT-READY` the
+  `pr=` line's `form=` and `reason=`, which say why nothing merged. Pressing
+  Merge runs it, under the operator's own `gh` login. It merges only when the
+  composed merge works now, and otherwise merges nothing.
 
 ## Principles
 
