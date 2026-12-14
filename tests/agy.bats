@@ -296,16 +296,16 @@ record() {  # <command>
 # --- the inbox contract on agy --------------------------------------------------------
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `get` prints the terminal
-# with $HC_ASK as its `inbox.ask` label when set, and `label` records the value
-# it was given in $TMP/label. The label's fields are asserted one by one, since
-# the writer owns its whole shape.
+# with $HC_ASK as its `inbox.ask` label when set and a foreground pid, and
+# `label` records the value it was given in $TMP/label. The label's fields are
+# asserted one by one, since the writer owns its whole shape.
 
 inbox_hook() {  # <input-file>
   mkdir -p "$TMP/hc-bin"
   cat > "$TMP/hc-bin/hc" <<'HC'
 #!/usr/bin/env bash
 case "$1" in
-  get) jq -cn --arg ask "${HC_ASK-}" '{labels: (if $ask == "" then {} else {"inbox.ask": $ask} end)}' ;;
+  get) jq -cn --arg ask "${HC_ASK-}" '{labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: 4242}}' ;;
   label) printf '%s' "$5" > "$HC_LABEL" ;;
 esac
 HC

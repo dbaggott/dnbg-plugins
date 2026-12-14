@@ -165,9 +165,9 @@ adapter() {  # <adapter> <args…> < input
 # --- the inbox contract --------------------------------------------------------------
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `get` prints the terminal
-# with $HC_ASK as its `inbox.ask` label when set, and `label` records its value
-# in $TMP/label. A label is compared on the fields these cases check, so one the
-# writer adds does not break them.
+# with $HC_ASK as its `inbox.ask` label when set and a foreground pid, and
+# `label` records its value in $TMP/label. A label is compared on the fields
+# these cases check, so one the writer adds does not break them.
 
 inbox_hook() {  # <hook-input-file>
   mkdir -p "$TMP/hc-bin"
@@ -175,7 +175,7 @@ inbox_hook() {  # <hook-input-file>
 #!/usr/bin/env bash
 case "$1" in
   get) jq -cn --arg a "$4" --arg ask "${HC_ASK-}" \
-         '{address: $a, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end)}' ;;
+         '{address: $a, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: 4242}}' ;;
   label) printf '%s' "$5" > "$HC_LABEL" ;;
 esac
 HC

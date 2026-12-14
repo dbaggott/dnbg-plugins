@@ -31,6 +31,10 @@ turn.
 
 ## What to write
 
+- **`pid`** is the terminal's foreground pid as Herdr reports it at the write
+  (`hc get --json`, `.foreground.pid`): the agent's own process, also while a
+  hook or a tool of the agent's runs. A label with any other pid is another
+  agent's, which the inbox reads as no label.
 - **`asks`** lists what the turn needs from the operator. An empty list means
   nothing is owed.
 - **Each ask has a `kind`**, saying what it asks of the operator:
