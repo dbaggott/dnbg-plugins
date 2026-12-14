@@ -55,8 +55,9 @@ payload, records that the hook ran (below), and runs the script or check:
 | `checks/write-inbox-ask.sh` | at the end of every turn (`Stop`) and the start of every turn (`UserPromptSubmit`) | Only in a main session under Herdr (`$HC_TERMINAL_ID` set): reads that terminal's `inbox.ask` label with `hc get`, then sets it with `hc label`: at a turn's end, to what the turn's final message's closing line asks; at a turn's start, to say the turn has started. Blocks nothing. |
 
 The `PreToolUse` and `PostToolUse` hooks see the tool payload for **every** call of those
-types, including in repos this project has nothing to do with, and the `Stop`
-hook sees each turn's final message.
+types, including in repos this project has nothing to do with, the `Stop`
+hook sees each turn's final message, and the `UserPromptSubmit` hook sees each
+prompt you submit, which it does not read.
 The adapter takes the event name, the tool name, the command string, the file
 path, `cwd`, `agent_id`, `session_id`, `prompt_id` and the final message out of
 it, and hands each check what it needs. The payload it gets after a picker also carries your answers, which
