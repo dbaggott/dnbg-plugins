@@ -23,9 +23,9 @@ It is not a Claude Code plugin, and the marketplace does not list it.
 
 dnbg-workflow writes the inbox contract
 ([`protocol/contract.md`](protocol/contract.md)) for these harnesses. It writes
-the label on the Herdr terminal whose foreground process ran the hook, and on
-no terminal when none did, as for a hook run by a server shared between
-sessions:
+the label on the Herdr terminal whose foreground process group ran the hook,
+and on no terminal when none did, as for a hook run by a server shared
+between sessions in a process group of its own:
 
 - **Claude Code**: writes the contract at turn start, turn end, and a new or
   cleared session's start. Claude Code runs `PreToolUse` on its question
@@ -37,7 +37,7 @@ sessions:
 - **Codex**: writes the contract at turn start, turn end, and a new or
   cleared session's start, `/new` included, only when started with
   `codex --no-daemon`. By default Codex runs every session's hooks in one
-  shared background daemon, which is no terminal's own process, so dnbg cannot
+  shared background daemon, in a process group of its own, so dnbg cannot
   tell which terminal a hook's session is in, and writes nothing.
   `daemon_auto_start = false` in Codex's config does not keep a session out of
   a daemon already running; `--no-daemon` does. Codex also runs a hook before it

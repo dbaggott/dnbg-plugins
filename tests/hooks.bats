@@ -630,13 +630,13 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
 #
 # A fake `hc` stands in for Herdr. `ls` lists $HC_TERMS, by default t2, t3
 # and m/t3, a terminal on another machine. `get` prints one: t3 with $HC_ASK
-# as its `inbox.ask` label when set, and the pid of the process that ran the
-# hook as its foreground pid, or $HC_PID when set, none when set empty; m/t3
-# with that same pid, and t2 with pid 1, each with no label. It fails with
+# as its `inbox.ask` label when set, and as its foreground pid the process
+# group in $TMP/group, or $HC_PID when set, none when set empty; m/t3 with
+# that same pid, and t2 with pid 1, each with no label. It fails with
 # HC_FAIL=get. `label` records its terminal and value in $TMP/label, or fails
-# with HC_FAIL=label. Pid 4242, the fixtures' pid, stands for the hook's
-# parent's in $HC_ASK and in the labels read back. With no label counting turns on the terminal, a turn
-# end writes turn 1. Each case under
+# with HC_FAIL=label. Pid 4242, the fixtures' pid, stands for that group in
+# $HC_ASK and in the labels read back. With no label counting turns on the
+# terminal, a turn end writes turn 1. Each case under
 # tests/fixtures/inbox-ask is a turn's final message, <case>.md, and the label
 # it writes, <case>.json, which the inbox core's TestDnbgTurnEndLabels validates
 # against the ask-label schema.
@@ -648,13 +648,13 @@ fake_hc() {
   cat > "$TMP/hc-bin/hc" <<'HC'
 #!/usr/bin/env bash
 [ "${HC_FAIL:-}" = "$1" ] && exit 1
-parent=$(cat "$HC_PARENT")
+group=$(cat "$HC_GROUP")
 case "$1" in
   ls) printf '%s\n' ${HC_TERMS-t2 t3 m/t3} | jq -Rcn '{machines: [{name: "m"}], terminals: [inputs | {address: .}]}' ;;
   get)
     case "$4" in
-      t3) pid=${HC_PID-$parent}; ask=${HC_ASK//\"pid\":4242/\"pid\":$parent} ;;
-      m/t3) pid=$parent; ask= ;;
+      t3) pid=${HC_PID-$group}; ask=${HC_ASK//\"pid\":4242/\"pid\":$group} ;;
+      m/t3) pid=$group; ask= ;;
       *) pid=1; ask= ;;
     esac
     jq -cn --arg a "$4" --arg ask "$ask" --arg pid "$pid" \
@@ -684,13 +684,19 @@ prompt_payload() {  # <prompt> [agent-id]
      + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
 }
 
-# The adapter runs as a child of a shell that records its own pid in
-# $TMP/parent, as the harness that runs a hook. HC_TERMINAL_ID names t2, a
-# terminal the hook does not run in, which the writer does not read.
+# The adapter runs as a child of a shell, the harness that runs a hook, which
+# records its process group in $TMP/group: the test's own, which the shell does
+# not lead, as an agent a wrapper forked does not. RUNNER_OWN_GROUP=1 starts
+# that shell in a new group of its own, as Codex's daemon runs, and leaves
+# $TMP/group as the test wrote it. HC_TERMINAL_ID names t2, a terminal the hook
+# does not run in, which the writer does not read.
 run_inbox_hook() {  # <payload-file>
   fake_hc
-  run bash -c 'echo $$ > "$1"; shift; "$@"; exit $?' _ "$TMP/parent" \
-    env HC_TERMINAL_ID=t2 XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" HC_PARENT="$TMP/parent" \
+  local runner=(bash -c 'ps -o pgid= -p $$ | tr -d " " > "$1"; shift; "$@"; exit $?' _ "$TMP/group")
+  [ -n "${RUNNER_OWN_GROUP:-}" ] \
+    && runner=(perl -e 'setpgrp(0, 0); exec @ARGV' -- bash -c 'shift; "$@"; exit $?' _ "$TMP/group")
+  run "${runner[@]}" \
+    env HC_TERMINAL_ID=t2 XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" \
     PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" HC_ASK="${HC_ASK-}" \
     ${HC_PID+HC_PID="$HC_PID"} ${HC_TERMS+HC_TERMS="$HC_TERMS"} \
     "$HOOKS/adapters/claude.sh" check write-inbox-ask < "$1"
@@ -712,7 +718,7 @@ session_start() {  # <source> [agent-id]
 }
 
 written_label() {
-  cut -d= -f2- "$TMP/label" | jq -c --argjson p "$(cat "$TMP/parent")" 'if .pid == $p then .pid = 4242 else . end'
+  cut -d= -f2- "$TMP/label" | jq -c --argjson p "$(cat "$TMP/group")" 'if .pid == $p then .pid = 4242 else . end'
 }
 
 @test "turn-end: each closing line writes its label on the terminal, for the turn that ended" {
@@ -799,15 +805,15 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   done
 }
 
-@test "the label goes on the terminal whose foreground process ran the hook, with its pid, and nowhere else" {
+@test "the label goes on the terminal whose foreground group ran the hook, with its pid, and nowhere else" {
   turn_end "$INBOX_ASK/merge.md"
   [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
-  [ "$(cut -d= -f2- "$TMP/label" | jq .pid)" = "$(cat "$TMP/parent")" ]
+  [ "$(cut -d= -f2- "$TMP/label" | jq .pid)" = "$(cat "$TMP/group")" ]
   turn_start
   [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
   session_start startup
   [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
-  # No local terminal's foreground process ran it: not t2, which HC_TERMINAL_ID
+  # No local terminal's foreground group ran it: not t2, which HC_TERMINAL_ID
   # names, nor m/t3, another machine's terminal with the same pid.
   local pid
   for pid in 31337 '' 0 1.5 '"7"' 2147483648; do
@@ -817,21 +823,35 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   done
 }
 
-@test "a hook parent that is not a pid matches no terminal, even one reporting that value" {
-  fake_hc
-  echo 1 > "$TMP/parent"
-  local parent pid
-  for parent in '' 0 007 -7 7x ' 7'; do
-    pid=${parent//[!0-9]/}; pid=$((10#${pid:-0}))
+@test "a hook run from a process group of its own, as Codex's daemon runs them, writes nothing" {
+  local event
+  for event in turn_start turn_end session_start; do
+    ps -o pgid= -p "$BASHPID" | tr -d ' ' > "$TMP/group"
     rm -f "$TMP/label"
-    run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_PARENT="$parent" \
-      HC_LABEL="$TMP/label" HC_PARENT="$TMP/parent" HC_PID="$pid" PATH="$TMP/hc-bin:$PATH" \
+    case "$event" in
+      turn_end) RUNNER_OWN_GROUP=1 turn_end "$INBOX_ASK/merge.md" ;;
+      session_start) RUNNER_OWN_GROUP=1 session_start startup ;;
+      *) RUNNER_OWN_GROUP=1 turn_start ;;
+    esac
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
+  done
+}
+
+@test "a hook group that is not a pid matches no terminal, even one reporting that value" {
+  fake_hc
+  echo 1 > "$TMP/group"
+  local group pid
+  for group in '' 0 007 -7 7x ' 7'; do
+    pid=${group//[!0-9]/}; pid=$((10#${pid:-0}))
+    rm -f "$TMP/label"
+    run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_GROUP="$group" \
+      HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" HC_PID="$pid" PATH="$TMP/hc-bin:$PATH" \
       "$HOOKS/checks/write-inbox-ask.sh"
     [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
   done
   # The same run with a pid does write, so the cases above are the guard's.
-  run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_PARENT=7 \
-    HC_LABEL="$TMP/label" HC_PARENT="$TMP/parent" HC_PID=7 PATH="$TMP/hc-bin:$PATH" \
+  run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_GROUP=7 \
+    HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" HC_PID=7 PATH="$TMP/hc-bin:$PATH" \
     "$HOOKS/checks/write-inbox-ask.sh"
   [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
 }

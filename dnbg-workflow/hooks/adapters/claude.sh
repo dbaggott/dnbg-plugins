@@ -22,9 +22,9 @@
 #   DNBG_HOOK_MESSAGE     at turn-end, the turn's final message, as markdown
 #   DNBG_HOOK_SOURCE      at session-start, how the session started: startup,
 #                         resume, clear, compact or fork
-#   DNBG_HOOK_PARENT      the pid of the process that ran the hook, this
-#                         adapter's parent: the harness's own process, or a
-#                         server it shares between sessions
+#   DNBG_HOOK_GROUP       the process group of the process that ran the hook,
+#                         this adapter's parent: the harness's own, or that of
+#                         a server it shares between sessions
 # and exits 0 to allow, or DNBG_DENY (lib-harness.sh) with the reason on stdout
 # to deny.
 # Claude blocks on exit 2 with the reason on stderr. Any other exit is the
@@ -85,10 +85,10 @@ DNBG_HOOK_PROMPT=${FIELDS[6]}
 DNBG_HOOK_MESSAGE=${FIELDS[7]}
 DNBG_HOOK_SOURCE=${FIELDS[8]}
 DNBG_HOOK_DISPATCHED=$(harness_hook_dispatched "$INPUT")
-DNBG_HOOK_PARENT=$PPID
+DNBG_HOOK_GROUP=$(harness_hook_group)
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
   DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
-  DNBG_HOOK_MESSAGE DNBG_HOOK_SOURCE DNBG_HOOK_PARENT
+  DNBG_HOOK_MESSAGE DNBG_HOOK_SOURCE DNBG_HOOK_GROUP
 
 harness_record_hook "$DNBG_HOOK_SESSION" "$NAME"
 

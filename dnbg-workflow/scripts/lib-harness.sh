@@ -158,6 +158,14 @@ harness_state_dir() {  # [session]
   printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/dnbg-plugins/$HARNESS/$id"
 }
 
+# The process group of the process that ran this hook, the parent of the
+# adapter that sources this file; nothing when `ps` cannot say. Herdr reports a
+# terminal's foreground pid as the leader of its foreground group, so for a
+# hook run from that group this equals it (decision 292-D3).
+harness_hook_group() {
+  ps -o pgid= -p "$PPID" 2>/dev/null | tr -d ' '
+}
+
 # --- hook liveness records ----------------------------------------------------
 #
 # Every hook records that it ran, in its session's state directory. The shell
