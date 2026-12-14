@@ -191,7 +191,8 @@ provides it is a performer; the core reads only these parts of their output:
   the lines under `── command ──`. A merge card shows that command, composed
   when `ls` runs, in place of the ask's own `command`. A `none` form shows its
   reason as a `merge` fact, with no command and no Merge, and so does a
-  composition that fails or runs out of time, with its error.
+  composition that fails or runs out of time, with its error, or that finds
+  no performer installed.
 - `merge-pr.sh --pr=<URL>`: the `result=` line, and on `result=NOT-READY` the
   `pr=` line's `form=` and `reason=`, which say why nothing merged. Pressing
   Merge runs it, under the operator's own `gh` login. It merges only when the

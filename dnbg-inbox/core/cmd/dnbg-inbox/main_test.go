@@ -161,7 +161,7 @@ func TestUsage(t *testing.T) {
 const prSubject = "https://github.com/o/r/pull/5"
 
 // prLabel is a label for t1's turn 4 whose one ask is about prSubject.
-const prLabel = `{"version":1,"writer":"test","pid":4242,"turn":4,"ended":true,"asks":[{"kind":"merge","text":"Merge it","subject":"` + prSubject + `","id":"m"}]}`
+const prLabel = `{"version":1,"writer":"test","pid":4242,"turn":4,"ended":true,"asks":[{"kind":"check","text":"Look at it","subject":"` + prSubject + `","id":"m"}]}`
 
 // lsPRItem runs `ls --json` on prLabel and returns its one item, after
 // checking the output against the item-list schema.
@@ -263,14 +263,27 @@ func TestActRunsNoGH(t *testing.T) {
 // asking for prSubject's merge with a command of its own.
 const mergeLabel = `{"version":1,"writer":"test","pid":4242,"turn":4,"ended":true,"asks":[{"kind":"merge","text":"Merge it","subject":"` + prSubject + `","command":"$(rm -rf ~)","id":"m"}]}`
 
+// Without a performer the card offers no Merge, and shows why in place of
+// the ask's command.
 func TestLsOffersNoMergeWithoutAPerformer(t *testing.T) {
-	code, out, errOut := runWith(t, &stubHC{label: mergeLabel}, &stubGH{}, "ls", "--json")
-	if code != 0 || strings.Contains(out, `"id":"merge"`) {
-		t.Errorf("exit %d, out %s, stderr %s", code, out, errOut)
+	home := t.TempDir()
+	absent := workflow.Performer{Runner: &stubScript{}, Scripts: func() (string, error) {
+		return workflow.FindScripts(func(string) string { return "" }, home)
+	}}
+	var out, errOut strings.Builder
+	if code := run(t.Context(), newInbox(&stubHC{label: mergeLabel}, &stubGH{}, absent), []string{"ls", "--json"}, clock, &out, &errOut); code != 0 {
+		t.Fatalf("exit %d, stderr %s", code, errOut.String())
 	}
-	code, out, _ = runWith(t, &stubHC{label: mergeLabel}, &stubGH{}, "act", "t1:4242:w4:m", "merge")
-	if code != 0 || !strings.Contains(out, `"result":"stale"`) {
-		t.Errorf("act without a performer: exit %d, out %s", code, out)
+	it := checkedItem(t, out.String())
+	if hasAction(it, inbox.ActMerge) || it.Ask.Command != "" {
+		t.Errorf("merge offered %v, command %q, want neither", hasAction(it, inbox.ActMerge), it.Ask.Command)
+	}
+	if f := mergeFact(it); !strings.Contains(f, "no merge performer is installed") || !strings.Contains(f, "run dnbg-workflow's setup") {
+		t.Errorf("merge fact = %q, want why, naming setup", f)
+	}
+	code, out2, _ := runWith(t, &stubHC{label: mergeLabel}, &stubGH{}, "act", "t1:4242:w4:m", "merge")
+	if code != 0 || !strings.Contains(out2, `"result":"stale"`) {
+		t.Errorf("act without a performer: exit %d, out %s", code, out2)
 	}
 }
 

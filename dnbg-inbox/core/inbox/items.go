@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -112,8 +113,8 @@ type composed struct {
 }
 
 // readSubjects fills in the facts of every claimed subject, and composes the
-// command of every card that offers Merge, reading each distinct URL once,
-// all at the same time, within the read timeout.
+// command of every merge card, reading each distinct URL once, all at the
+// same time, within the read timeout.
 func (in *Inbox) readSubjects(ctx context.Context, items []Item) {
 	timeout := in.ReadTimeout
 	if timeout == 0 {
@@ -140,10 +141,10 @@ func (in *Inbox) readSubjects(ctx context.Context, items []Item) {
 				mu.Unlock()
 			})
 		}
-		if it.offers(ActMerge) && !commandsSeen[url] {
+		if isMergeCard(it.Source, it.Ask.Kind, it.Subject) && !commandsSeen[url] {
 			commandsSeen[url] = true
 			wg.Go(func() {
-				mc, err := in.Performer.Compose(ctx, url)
+				mc, err := in.compose(ctx, url)
 				mu.Lock()
 				commands[url] = composed{mc, err}
 				mu.Unlock()
@@ -159,15 +160,26 @@ func (in *Inbox) readSubjects(ctx context.Context, items []Item) {
 		if it.provider != nil {
 			it.Subject.Facts = facts[it.Subject.URL]
 		}
-		if c, ok := commands[it.Subject.URL]; ok && it.offers(ActMerge) {
+		if c, ok := commands[it.Subject.URL]; ok && isMergeCard(it.Source, it.Ask.Kind, it.Subject) {
 			it.showComposed(c)
 		}
 	}
 }
 
-// showComposed puts the composed merge command on a card that offers Merge,
-// in place of its ask's command. A card with no command to show gets why as
-// a fact, and no Merge.
+// errNoPerformer is why an inbox with no Performer composes nothing.
+var errNoPerformer = errors.New("no merge performer is installed")
+
+// compose asks the performer for prURL's merge command.
+func (in *Inbox) compose(ctx context.Context, prURL string) (MergeCommand, error) {
+	if in.Performer == nil {
+		return MergeCommand{}, errNoPerformer
+	}
+	return in.Performer.Compose(ctx, prURL)
+}
+
+// showComposed puts the composed merge command on a merge card, in place of
+// its ask's command. A card with no command to show gets why as a fact, and
+// no Merge.
 func (it *Item) showComposed(c composed) {
 	switch {
 	case c.err != nil:
@@ -436,7 +448,7 @@ func actions(t herdr.Terminal, c card, subject *Subject, provided []Action, perf
 	case c.source == SourceLabel:
 		reply := Action{ID: ActReply, Label: "Reply", Kind: ActionEffect, Scope: ScopeItem, Input: InputText}
 		out := append([]Action{reply, jump, dismiss, snooze, snoozeAgent}, provided...)
-		if c.ask.Kind == KindMerge && subject != nil && subject.Kind == SubjectGitHubPR && performer() {
+		if isMergeCard(c.source, c.ask.Kind, subject) && performer() {
 			out = append(out, Action{ID: ActMerge, Label: "Merge", Kind: ActionEffect, Scope: ScopeItem})
 		}
 		return out, nil
@@ -446,6 +458,13 @@ func actions(t herdr.Terminal, c card, subject *Subject, provided []Action, perf
 		return append(out, jump, snooze, snoozeAgent), keys
 	}
 	return []Action{jump, dismiss, snooze, snoozeAgent}, nil
+}
+
+// isMergeCard reports whether a card is a merge card: a `merge` ask whose
+// subject is a GitHub PR. Every merge card shows a composed command or why it
+// has none, and offers Merge when a performer is installed.
+func isMergeCard(source, kind string, subject *Subject) bool {
+	return source == SourceLabel && kind == KindMerge && subject != nil && subject.Kind == SubjectGitHubPR
 }
 
 func (in *Inbox) performerInstalled() bool {

@@ -103,7 +103,8 @@ A `merge` card about a GitHub pull request, from any agent, offers Merge when
 a merge performer is installed. When the inbox is listed, the card shows the
 merge command the performer composes from GitHub's state right then, in place
 of the one the agent wrote, or, when there is nothing to merge yet, why, with
-no Merge. Pressing Merge runs the performer's `merge-pr.sh` with the PR's URL,
+no Merge. With no performer installed, the card shows no command, and says to
+run dnbg-workflow's setup. Pressing Merge runs the performer's `merge-pr.sh` with the PR's URL,
 under your own `gh` login, and it merges only when that composed merge works
 now; otherwise it merges nothing, and the result says why. What a performer is
 is in [`ARCHITECTURE.md`](ARCHITECTURE.md), "The merge performer".
