@@ -10,6 +10,18 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.51 — 2026-12-14
+
+In a Herdr terminal, an Antigravity CLI session now writes the dnbg-inbox
+contract at each turn's start and end, so its turns get the cards their
+`**Your move:**` line asks for. A turn that ends without a reply, such as a
+`/compact`, still gets the "stopped without declaring" card.
+
+In a Herdr terminal, a Codex session now writes the dnbg-inbox contract as a
+Claude Code one does, so its turns get the cards their `**Your move:**` line
+asks for. Codex asks you to trust the new hooks before they run: run the
+setup skill again, or trust them in Codex's `/hooks`.
+
 ## dnbg-workflow 2026.12.50 — 2026-12-14
 
 In a Herdr terminal, the dnbg-inbox writer now follows the inbox contract
