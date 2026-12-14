@@ -12,7 +12,8 @@
 #   result=QUEUED       a `stack` merge: GitHub accepted the asynchronous merge,
 #                       which this does not wait for
 #   result=NOT-READY    anything not `ready=now`; nothing was merged
-#   result=ERROR reason=merge-failed   GitHub refused the merge
+#   result=ERROR reason=merge-failed   GitHub refused the merge, as it does
+#                                      when the head moved since it was read
 # A failed read prints one line alone, as merge-command.sh does:
 #   result=ERROR reason=bad-args|unsupported-forge|repo-query|pr-state|pr-verdict|stack-read
 #
@@ -43,10 +44,11 @@ if [ "$READY" != now ]; then
   echo "result=NOT-READY"
   exit 0
 fi
+# Each merge is pinned to the head assessed, so a push since then is refused.
 case "$FORM" in
-  plain) pr_merge_args;     result=MERGED ;;
-  auto)  pr_merge_args;     result="AUTO-MERGE" ;;
-  stack) merge_async_args;  result=QUEUED ;;
+  plain) pr_merge_args; MERGE_ARGS+=(--match-head-commit "$HEAD"); result=MERGED ;;
+  auto)  pr_merge_args; MERGE_ARGS+=(--match-head-commit "$HEAD"); result="AUTO-MERGE" ;;
+  stack) merge_async_args; result=QUEUED ;;
 esac
 # GitHub's answer is not this script's output; its error goes to stderr.
 gh "${MERGE_ARGS[@]}" >/dev/null || fail merge-failed

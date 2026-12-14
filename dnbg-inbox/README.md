@@ -72,7 +72,9 @@ A `merge` ask about a pull request, in a label dnbg-workflow wrote (`writer`
 with that PR's URL, under your own `gh` login, and the script merges the PR
 only when dnbg would hand you a merge command that works now: a plain merge,
 auto-merge turned on, or a stack's merge requested from GitHub. Otherwise it
-merges nothing, and the result says why. The script is the newest dnbg-workflow
+merges nothing, and the result says why. It merges with the first method the
+repository allows, of squash, merge and rebase, so a repository with a merge
+convention enforces it in GitHub's allowed merge methods. The script is the newest dnbg-workflow
 version installed under `~/.claude/plugins/cache/dnbg/dnbg-workflow/`, or the
 one in the scripts folder `DNBG_INBOX_WORKFLOW_SCRIPTS` names.
 

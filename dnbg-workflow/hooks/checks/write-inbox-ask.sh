@@ -11,8 +11,10 @@
 # paragraph and the fenced block beneath it. Its first fenced block is its
 # command. Its kind is `merge` when that command, or
 # a code span in its text, is `gh pr merge`; `question` when its text asks a
-# question or opens on a verb that asks for an answer; otherwise `check`. The
-# first PR URL in its text is its subject.
+# question or opens on a verb that asks for an answer; otherwise `check`. A
+# merge ask's subject is the PR its `gh pr merge <n> --repo <owner/repo>` names,
+# in its command, then its text; any other ask's, or a merge ask with no such
+# command, is the first PR URL in its text.
 #
 # Input is the hook adapters' (adapters/claude.sh), DNBG_HOOK_MESSAGE carrying
 # the turn's final message. It exits 0 whatever happens: a turn-end hook that
@@ -71,14 +73,18 @@ LABEL=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc --argjson turn "$TURN" '
        | gsub("\n{3,}"; "\n\n") | strip) as $prose
     | ($lines | command) as $command
     | (if $prose == "" then ($command // "") else $prose end) as $text
-    | ([$text | match("https?://[^\\s/]+/[^\\s/]+/[^\\s/]+/pull/[0-9]+"; "g").string] | first) as $subject
-    | {kind: (if (($command // "") | test("(^|\\s)gh pr merge(\\s|$)"))
-                  or ($text | test("`gh pr merge[\\s`]")) then "merge"
-              elif ($text | test("\\?($|[\\s)*_`\"])"))
-                  or ($text | test("^[*_]*(answer|approve|confirm|choose|decide|pick|reply|say|sign off|tell me)\\b"; "i"))
-              then "question"
-              else "check" end),
-       text: $text}
+    | (if (($command // "") | test("(^|\\s)gh pr merge(\\s|$)"))
+          or ($text | test("`gh pr merge[\\s`]")) then "merge"
+       elif ($text | test("\\?($|[\\s)*_`\"])"))
+          or ($text | test("^[*_]*(answer|approve|confirm|choose|decide|pick|reply|say|sign off|tell me)\\b"; "i"))
+       then "question"
+       else "check" end) as $kind
+    | ([(if $kind == "merge" then ($command // ""), $text else empty end)
+        | capture("(^|[\\s`])gh pr merge (?<n>[1-9][0-9]*) --repo (?<r>[A-Za-z0-9_-]+/[A-Za-z0-9._-]+)([\\s`]|$)")
+        | "https://github.com/\(.r)/pull/\(.n)"]
+       + [$text | match("https?://[^\\s/]+/[^\\s/]+/[^\\s/]+/pull/[0-9]+"; "g").string]
+       | first) as $subject
+    | {kind: $kind, text: $text}
       + (if $subject then {subject: $subject} else {} end)
       + (if $command then {command: $command} else {} end);
   (split("\n") | classify) as $lines

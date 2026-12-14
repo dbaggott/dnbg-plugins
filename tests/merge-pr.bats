@@ -79,14 +79,14 @@ merges() { [ "$(cat "$D/merges" 2>/dev/null)" = "$1" ] || { echo "merges: $(cat 
   [ "$status" -eq 0 ]
   [ "$output" = "pr=$P form=plain reason=none head=sha5 decided_by=$P ready=now
 result=MERGED" ]
-  merges "pr merge 5 --repo o/r --squash --delete-branch"
+  merges "pr merge 5 --repo o/r --squash --delete-branch --match-head-commit sha5"
 }
 
 @test "plain in a repo deleting branches on merge, with its only method: no --delete-branch" {
   repo r '.delete_branch_on_merge = true | .allow_squash_merge = false | .allow_merge_commit = false'
   run "$CMD" --pr=$P
   [ "${lines[1]}" = result=MERGED ]
-  merges "pr merge 5 --repo o/r --rebase"
+  merges "pr merge 5 --repo o/r --rebase --match-head-commit sha5"
 }
 
 @test "auto: the merge with --auto, then AUTO-MERGE" {
@@ -95,7 +95,7 @@ result=MERGED" ]
   run "$CMD" --pr=$P
   [ "$output" = "pr=$P form=auto reason=none head=sha5 decided_by=$P ready=now
 result=AUTO-MERGE" ]
-  merges "pr merge 5 --repo o/r --squash --delete-branch --auto"
+  merges "pr merge 5 --repo o/r --squash --delete-branch --auto --match-head-commit sha5"
 }
 
 @test "stack: one merge-async PUT pinned to the head, no polling, then QUEUED" {
@@ -127,7 +127,7 @@ result=NOT-READY" ]
   [ ! -f "$D/merges" ]
 }
 
-@test "a merge GitHub refuses is an ERROR after the pr= line" {
+@test "a merge GitHub refuses, as on a moved head, is an ERROR after the pr= line" {
   touch "$D/merge-fails"
   run "$CMD" --pr=$P
   [ "$status" -eq 0 ]
