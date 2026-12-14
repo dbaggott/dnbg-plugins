@@ -10,6 +10,14 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.50 — 2026-12-14
+
+In a Herdr terminal, the dnbg-inbox writer now follows the inbox contract
+(`dnbg-inbox/protocol/contract.md`). A new or `/clear`ed Claude Code session
+no longer shows the previous session's asks as cards. `**Your move:** nothing`
+or `none` no longer becomes a card. Each turn now gets its own number from its
+start, so a dismissal no longer carries over to a turn that never ended.
+
 ## dnbg-workflow 2026.12.49 — 2026-12-14
 
 Under Herdr, the inbox now shows the card a turn asks for even when the session
