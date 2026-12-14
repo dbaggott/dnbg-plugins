@@ -296,16 +296,16 @@ record() {  # <command>
 # --- the inbox contract on agy --------------------------------------------------------
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `get` prints the terminal
-# with $HC_ASK as its `inbox.ask` label when set, and `label` records the value
-# it was given in $TMP/label. The label's fields are asserted one by one, since
-# the writer owns its whole shape.
+# with $HC_ASK as its `inbox.ask` label when set and a foreground pid, and
+# `label` records the value it was given in $TMP/label. The label's fields are
+# asserted one by one, since the writer owns its whole shape.
 
 inbox_hook() {  # <input-file>
   mkdir -p "$TMP/hc-bin"
   cat > "$TMP/hc-bin/hc" <<'HC'
 #!/usr/bin/env bash
 case "$1" in
-  get) jq -cn --arg ask "${HC_ASK-}" '{labels: (if $ask == "" then {} else {"inbox.ask": $ask} end)}' ;;
+  get) jq -cn --arg ask "${HC_ASK-}" '{labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: 4242}}' ;;
   label) printf '%s' "$5" > "$HC_LABEL" ;;
 esac
 HC
@@ -349,7 +349,7 @@ response() {  # <content>
 
 @test "Stop writes the asks of the final response in the transcript, ended, for the turn that started" {
   stop_input "$(response $'Done.\n\n**Your move:** check https://github.com/acme-corp/repo/pull/2')" > "$TMP/in"
-  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ "$(label_field '[.turn, .ended, (.asks | map([.kind, .subject]))]')" = \
     '[4,true,[["check","https://github.com/acme-corp/repo/pull/2"]]]' ]

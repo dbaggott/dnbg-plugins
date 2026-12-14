@@ -629,7 +629,8 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
 # --- write-inbox-ask: the turn-start, turn-end and session-start hook ----------
 #
 # A fake `hc` stands in for Herdr: `get` prints the terminal, with $HC_ASK as
-# its `inbox.ask` label when set, or fails with HC_FAIL=get, and `label`
+# its `inbox.ask` label when set and $HC_PID as its foreground pid, none when
+# set empty, or fails with HC_FAIL=get, and `label`
 # records its value in $TMP/label, or fails with HC_FAIL=label. With no label
 # counting turns on the terminal, a turn end writes turn 1. Each case under
 # tests/fixtures/inbox-ask is a turn's final message, <case>.md, and the label
@@ -645,7 +646,9 @@ fake_hc() {
 [ "${HC_FAIL:-}" = "$1" ] && exit 1
 case "$1" in
   get) jq -cn --arg a "$4" --arg ask "${HC_ASK-}" \
-         '{address: $a, turn: 6, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end)}' ;;
+         --arg pid "${HC_PID-4242}" \
+         '{address: $a, turn: 6, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end),
+           foreground: (if $pid == "" then null else {pid: ($pid | tonumber), name: "claude"} end)}' ;;
   label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
 HC
@@ -676,7 +679,7 @@ run_inbox_hook() {  # <payload-file>
   local terminal=(HC_TERMINAL_ID=t3)
   [ "${TERMINAL:-}" = none ] && terminal=(-u HC_TERMINAL_ID)
   run env "${terminal[@]}" XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" \
-    PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" HC_ASK="${HC_ASK-}" \
+    PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" HC_ASK="${HC_ASK-}" HC_PID="${HC_PID-4242}" \
     "$HOOKS/adapters/claude.sh" check write-inbox-ask < "$1"
 }
 
@@ -755,12 +758,15 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
 }
 
 @test "turn-end: ends the turn the label started, or the next one when it saw no start" {
-  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[4,true,1]' ]
-  HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[6,true,1]' ]
   HC_ASK= turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[1,true,1]' ]
+  # Another agent's started turn is not this one's: its end is the next turn.
+  HC_ASK='{"version":1,"writer":"dnbg","pid":99,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  [ "$(written_label | jq -c '[.turn, .ended, .pid]')" = '[5,true,4242]' ]
   # A label in Herdr's count, or one that is not a label at all, starts the count again.
   local ask
   for ask in '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
@@ -779,17 +785,32 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   done
 }
 
+@test "every write carries the terminal's foreground pid, and with none the hook writes nothing" {
+  HC_PID=31337 turn_end "$INBOX_ASK/merge.md"
+  [ "$status" -eq 0 ] && [ "$(written_label | jq .pid)" = 31337 ]
+  HC_PID=31337 turn_start
+  [ "$(written_label | jq .pid)" = 31337 ]
+  HC_PID=31337 session_start startup
+  [ "$(written_label | jq .pid)" = 31337 ]
+  local pid
+  for pid in '' 0 1.5 '"7"' 2147483648; do
+    rm -f "$TMP/label"
+    HC_PID=$pid turn_end "$INBOX_ASK/merge.md"
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
+  done
+}
+
 @test "turn-start: starts the next turn, with no asks" {
   HC_ASK="$(jq -c . "$INBOX_ASK/merge.json" | jq -c '.turn = 5')" turn_start
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' ]
   # A turn the label says started, but never ended, is passed over too.
-  HC_ASK='{"version":1,"writer":"dnbg","turn":6,"ended":false,"asks":[]}' turn_start
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":7,"ended":false,"asks":[]}' ]
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' turn_start
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":7,"ended":false,"asks":[]}' ]
   # With no valid label, its count starts at 0.
   HC_ASK= turn_start
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":1,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":1,"ended":false,"asks":[]}' ]
 }
 
 @test "session-start: a new or cleared session ends a turn of its own, with no asks" {
@@ -797,9 +818,9 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   for source in startup clear; do
     HC_ASK="$(jq -c '.turn = 5' "$INBOX_ASK/merge.json")" session_start "$source"
     [ "$status" -eq 0 ] && [ -z "$output" ]
-    [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":true,"asks":[]}' ]
     HC_ASK= session_start "$source"
-    [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":1,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
   done
 }
 
@@ -859,7 +880,7 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   : > "$TMP/empty.md"
   turn_end "$TMP/empty.md"
   [ "$status" -eq 0 ]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":1,"ended":true,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
 }
 
 @test "the adapter runs a check on Stop as turn-end, with the final message, on UserPromptSubmit as turn-start, and on SessionStart as session-start, with its source" {
