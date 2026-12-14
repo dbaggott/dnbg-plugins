@@ -27,31 +27,48 @@
 # in its command, then its text; any other ask's, or a merge ask with no such
 # command, is the first PR URL in its text.
 #
+# The label goes on the live Herdr terminal whose foreground process ran this
+# hook, DNBG_HOOK_PARENT, and nowhere when none did. The terminal is not read
+# from HC_TERMINAL_ID: a harness that runs every session's hooks in one shared
+# server, as Codex's background daemon does, passes on the environment of the
+# terminal that started the server, whatever session the hook belongs to. That
+# server is no terminal's foreground process, so its hooks write nothing
+# (decision 292-D2).
+#
 # Input is the hook adapters' (adapters/claude.sh): DNBG_HOOK_EVENT, turn-start,
-# turn-end or session-start; at turn-end DNBG_HOOK_MESSAGE, the turn's final
-# message; at session-start DNBG_HOOK_SOURCE, how the session started. It exits
-# 0 whatever happens: a turn-end hook that denies keeps the turn going, and a
-# turn-start one refuses the prompt.
+# turn-end or session-start; DNBG_HOOK_PARENT; at turn-end DNBG_HOOK_MESSAGE,
+# the turn's final message; at session-start DNBG_HOOK_SOURCE, how the session
+# started. It exits 0 whatever happens: a turn-end hook that denies keeps the
+# turn going, and a turn-start one refuses the prompt.
 
-[ -n "${HC_TERMINAL_ID:-}" ] && [ "${DNBG_HOOK_DISPATCHED:-}" = 0 ] || exit 0
+[ "${DNBG_HOOK_DISPATCHED:-}" = 0 ] || exit 0
+case "${DNBG_HOOK_PARENT:-}" in ''|0*|*[!0-9]*) exit 0 ;; esac
 command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
 
-# The label's turn and whether it has ended, turn 0, ended, when it is not
-# valid; and the terminal's foreground pid, the agent's process, which every
-# write carries. A label with another pid is another agent's, whose turn this
-# agent cannot end. With no foreground pid there is no label to write.
-STATE=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -er '
-  (.foreground.pid | select(type == "number" and . >= 1 and . <= 2147483647 and . == floor)) as $pid
-  | (.labels["inbox.ask"] // "" | fromjson? // {})
-  | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
-       and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
-       and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
-    then "\(.turn | floor) \(.turn | floor + 1) \(.ended or .pid != $pid)" else "0 1 true" end
-  | "\(.) \($pid)"') || exit 0
-read -r TURN NEXT ENDED PID <<<"$STATE"
+# The terminal, its label's turn and whether that turn has ended, turn 0,
+# ended, when the label is not valid. A label with a pid other than the
+# terminal's foreground pid is another agent's, whose turn this agent cannot
+# end. The write carries the foreground pid, which is the hook's parent. A
+# terminal on another machine, `<machine>/<terminal>`, has pids of that
+# machine's, so it is never this hook's.
+TERMINAL=
+for address in $(hc ls --json 2>/dev/null \
+    | jq -r '.terminals[]?.address | select(type == "string" and (contains("/") | not))'); do
+  STATE=$(hc get --json -- "$address" 2>/dev/null | jq -er --argjson parent "$DNBG_HOOK_PARENT" '
+    select(.foreground.pid == $parent)
+    | (.labels["inbox.ask"] // "" | fromjson? // {})
+    | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
+         and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
+         and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
+      then "\(.turn | floor) \(.turn | floor + 1) \(.ended or .pid != $parent)" else "0 1 true" end') \
+    && { TERMINAL=$address; break; }
+done
+[ -n "$TERMINAL" ] || exit 0
+PID=$DNBG_HOOK_PARENT
+read -r TURN NEXT ENDED <<<"$STATE"
 
 label() {  # <turn> <ended> <asks>
-  hc label --json -- "$HC_TERMINAL_ID" \
+  hc label --json -- "$TERMINAL" \
     "inbox.ask=$(jq -cn --argjson pid "$PID" --argjson turn "$1" --argjson ended "$2" --argjson asks "$3" \
       '{version: 1, writer: "dnbg", pid: $pid, turn: $turn, ended: $ended, asks: $asks}')" \
     >/dev/null 2>&1
