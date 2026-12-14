@@ -289,3 +289,19 @@ export function subjectLine(subject) {
   });
   return `${ref} · closes ${issues.join(", ")}`;
 }
+
+// Herdr's `where` for an agent, `space / tab`, without the space when it only
+// repeats the agent's title: then the tab alone, as `tab <n>` when Herdr names
+// it by its place.
+export function whereLine(where, title) {
+  const cut = (where ?? "").lastIndexOf(" / ");
+  if (cut < 0 || where.slice(0, cut) !== title) return where;
+  const tab = where.slice(cut + 3);
+  return /^\d+$/.test(tab) ? `tab ${tab}` : tab;
+}
+
+// A card's Open, which the card draws as its subject's reference rather than
+// as a button, or undefined.
+export function openAction(actions) {
+  return actions.find((a) => a.id === "open" && a.kind === "navigate");
+}

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
-  notifierFailure, notifierValue, orderActions, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef,
+  notifierFailure, notifierValue, openAction, orderActions, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, whereLine,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -289,4 +289,17 @@ test("a subject's line names the issues it closes, by number in its own reposito
   assert.equal(subjectLine(closes("https://github.com/acme/api/issues/569")), "acme/api #572 · closes #569");
   assert.equal(subjectLine(closes("https://github.com/acme/api/issues/1, https://github.com/acme/web/issues/2")),
     "acme/api #572 · closes #1, acme/web #2");
+});
+
+test("an agent's place drops the space when it repeats the title", () => {
+  assert.equal(whereLine("dnbg-plugins / 1", "dnbg-plugins"), "tab 1");
+  assert.equal(whereLine("dnbg-plugins / fix login", "dnbg-plugins"), "fix login");
+  assert.equal(whereLine("dnbg-plugins / 1", "Herdr inbox"), "dnbg-plugins / 1");
+  assert.equal(whereLine("a / b / 2", "a / b"), "tab 2");
+  assert.equal(whereLine("", "x"), "");
+});
+
+test("Open is found among a card's actions only as a navigate action", () => {
+  assert.equal(openAction([{ id: "reply", kind: "effect" }]), undefined);
+  assert.deepEqual(openAction([{ id: "open", kind: "navigate" }]), { id: "open", kind: "navigate" });
 });

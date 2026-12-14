@@ -7,7 +7,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
-import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions } from "./inbox.js";
+import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -318,12 +318,20 @@ export default class Inbox extends View {
     const title = facts.find((f) => f.name === "title");
     const shown = facts.filter((f) => f !== title && f.name !== "closes");
     const ask = v_flex().children(lines(item.ask.text));
+    // The subject's reference is its Open: a click opens it in the browser.
+    const open = openAction(card.actions);
+    const ref = h_flex().id(`${card.key}-open`).gap(4).items_center().min_w_0().text_size(11).text_color(t.dim)
+      .child(div().min_w_0().truncate().child(item.subject ? subjectLine(item.subject) : ""))
+      .when(Boolean(open), (el) => el.flex_none().max_w_full().cursor_pointer().tooltip("Open in the browser")
+        .hover((s) => s.text_color(t.accent))
+        .on_click((_e, cx) => { cx.stop_propagation(); this.press(cx, card.key, item.id, group.machine, open); })
+        .child(svg("mods/dnbg-inbox/open.svg").size(11).flex_none()));
     const pending = this.pendingRow(card.key, item.id, group.machine);
     const body = v_flex().flex_1().min_w_0().gap(8).py(10).pl(10).pr(12)
       .when(Boolean(title), (el) => el.child(v_flex().gap(2)
         .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(title.value))
-        .child(div().truncate().text_size(11).text_color(t.dim).child(subjectLine(item.subject)))))
-      .when(!title && Boolean(item.subject), (el) => el.child(div().truncate().text_size(11).text_color(t.dim).child(subjectLine(item.subject))))
+        .child(ref)))
+      .when(!title && Boolean(item.subject), (el) => el.child(ref))
       .child(ask.text_size(title ? 12.5 : 13).text_color(title ? t.muted : t.foreground))
       .when(Boolean(item.ask.options?.length), (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
         .children(item.ask.options.map((o, i) => h_flex().gap(6)
@@ -334,7 +342,7 @@ export default class Inbox extends View {
         .children(shown.map((f) => h_flex().gap(8).items_start()
           .child(div().w(64).flex_none().text_color(t.dim).child(f.name))
           .child(div().flex_1().min_w_0().text_color(t.muted).child(subjectRef(f.value)))))))
-      .child(this.buttons(card.key, item.id, group.machine, card.actions))
+      .child(this.buttons(card.key, item.id, group.machine, card.actions.filter((a) => a !== open)))
       .when(pending !== null, (el) => el.child(pending));
     return h_flex().id(card.key).items_stretch().rounded(8).border_1().border_color(t.input).bg(t.popover).shadow_sm().overflow_hidden()
       .child(div().w(3).flex_none().bg(color))
@@ -352,7 +360,7 @@ export default class Inbox extends View {
           .child(div().w(8).h(8).flex_none().rounded(4).bg(statusColor(t, group.agent.status)))
           .child(v_flex().flex_1().min_w_0()
             .child(div().truncate().text_size(13).font_semibold().text_color(t.foreground).child(group.agent.title || group.agent.address))
-            .child(div().truncate().text_size(11).text_color(t.dim).child(group.agent.where)))
+            .child(div().truncate().text_size(11).text_color(t.dim).child(whereLine(group.agent.where, group.agent.title))))
           .child(div().flex_none().child(this.buttons(group.key, group.actionItem, group.machine, group.actions))))
         .when(pending !== null, (el) => el.child(pending)), group.key))
       .children(group.cards.map((c) => this.card(group, c)));
