@@ -22,8 +22,9 @@ turn.
   asks. This includes a turn that something other than the operator started,
   such as a background task's notification.
 - **At each turn end**, write `ended: true` and the turn's asks. When the label
-  says turn `N` started, the end is turn `N`. When it says a turn has already
-  ended, or there is no valid label, no start was seen: write the next number.
+  says turn `N` started, and has the writer's own `pid`, the end is turn `N`.
+  When it says a turn has already ended, has another `pid`, or there is no
+  valid label, no start was seen: write the next number.
 - **At a new or cleared session's start**, write the next turn number,
   `ended: true`, and no asks, so the terminal stops showing the previous
   session's asks. A resumed or compacted session writes nothing then, since its
@@ -47,6 +48,7 @@ turn.
   URL the ask is about, and `command` is shown to the operator, never run.
 - **`id`** is optional: the writer's own key for the ask, so that its card
   stays the same card when the writer rewrites the ask's text within a turn.
-  It is 1 to 64 letters, digits, `.`, `_` and `-`.
+  It is 1 to 64 letters, digits, `.`, `_` and `-`, and no two asks of a label
+  share one.
 - **Asks identical in kind, subject, text and command are one ask**, with one
   card.

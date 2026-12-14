@@ -190,14 +190,14 @@ written_label() {
 }
 
 @test "Codex's turn start writes turn N+1, not ended, with no asks" {
-  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
     inbox_hook "$FIXTURES/codex/hook-prompt.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
   [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
 }
 
 @test "Codex's turn end writes its final message's asks, ended, for the turn that started" {
-  HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' \
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' \
     inbox_hook "$FIXTURES/codex/hook-stop.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
   [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
@@ -207,7 +207,7 @@ written_label() {
   local stop
   for stop in 'del(.last_assistant_message)' '.last_assistant_message = null' '.last_assistant_message = ""'; do
     jq -c "$stop" "$FIXTURES/codex/hook-stop.json" > "$TMP/in"
-    HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
   done
 }
@@ -216,7 +216,7 @@ written_label() {
   local source
   for source in startup clear; do
     jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
-    HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ -z "$output" ]
     [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
   done

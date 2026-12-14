@@ -211,6 +211,15 @@ func TestAskLabelEndedAndID(t *testing.T) {
 	}
 }
 
+// Two asks of a label never share an id, which the schema's description says
+// and ParseAskLabel enforces.
+func TestAskLabelRefusesDuplicateIDs(t *testing.T) {
+	l := `{"version":1,"writer":"w","pid":7,"turn":3,"ended":true,"asks":[{"kind":"check","text":"a","id":"x"},{"kind":"merge","text":"b","id":"x"}]}`
+	if _, err := ParseAskLabel(l); err == nil || !strings.Contains(err.Error(), "another ask's") {
+		t.Errorf("err = %v, want one naming the shared id", err)
+	}
+}
+
 // The labels dnbg-workflow's turn-end hook is tested to write, one per closing
 // line, in tests/hooks.bats: each validates and parses.
 func TestDnbgTurnEndLabels(t *testing.T) {

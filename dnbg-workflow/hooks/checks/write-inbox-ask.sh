@@ -38,14 +38,15 @@ command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
 
 # The label's turn and whether it has ended, turn 0, ended, when it is not
 # valid; and the terminal's foreground pid, the agent's process, which every
-# write carries. With no foreground pid there is no label to write.
+# write carries. A label with another pid is another agent's, whose turn this
+# agent cannot end. With no foreground pid there is no label to write.
 STATE=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -er '
-  (.foreground.pid | select(type == "number" and . >= 1 and . == floor)) as $pid
+  (.foreground.pid | select(type == "number" and . >= 1 and . <= 2147483647 and . == floor)) as $pid
   | (.labels["inbox.ask"] // "" | fromjson? // {})
   | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
        and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
        and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
-    then "\(.turn | floor) \(.turn | floor + 1) \(.ended)" else "0 1 true" end
+    then "\(.turn | floor) \(.turn | floor + 1) \(.ended or .pid != $pid)" else "0 1 true" end
   | "\(.) \($pid)"') || exit 0
 read -r TURN NEXT ENDED PID <<<"$STATE"
 

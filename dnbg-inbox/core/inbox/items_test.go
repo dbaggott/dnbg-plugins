@@ -3,6 +3,7 @@ package inbox
 import (
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -400,7 +401,7 @@ func TestHiding(t *testing.T) {
 	t.Run("a write drops dismissals from other turns and ended snoozes", func(t *testing.T) {
 		f := newFakeHC(agent("t1", StateDone, 8, atTurn(8)))
 		f.terms["t1"].Labels[HiddenKey] = `{"pid":100,"dismissed":{"old":"w7","m":"w8"},"snoozed":{"gone":` +
-			jsonInt(now-1) + `,"kept":` + jsonInt(hour) + `},"agent":` + jsonInt(now-1) + `}`
+			strconv.FormatInt(now-1, 10) + `,"kept":` + strconv.FormatInt(hour, 10) + `},"agent":` + strconv.FormatInt(now-1, 10) + `}`
 		press(t, f, id("t1", "w8", "q"), ActDismiss, 0, start)
 		want := Hidden{Pid: agentPid, Dismissed: map[string]string{"m": "w8", "q": "w8"}, Snoozed: map[string]int64{"kept": hour}}
 		if h := hiddenLabel(t, f); !reflect.DeepEqual(h, want) {
@@ -410,7 +411,7 @@ func TestHiding(t *testing.T) {
 
 	t.Run("hiding written for another pid hides nothing and is dropped on write", func(t *testing.T) {
 		f := newFakeHC(agent("t1", StateDone, 7, atTurn(7)))
-		f.terms["t1"].Labels[HiddenKey] = `{"pid":99,"dismissed":{"m":"w7"},"agent":` + jsonInt(hour) + `}`
+		f.terms["t1"].Labels[HiddenKey] = `{"pid":99,"dismissed":{"m":"w7"},"agent":` + strconv.FormatInt(hour, 10) + `}`
 		if got := items(t, f, now); len(got) != 2 {
 			t.Errorf("ids = %v, want both", ids(got))
 		}
@@ -445,11 +446,6 @@ func TestHiding(t *testing.T) {
 			t.Errorf("dismiss on blocked = %+v, writes %v", res, f.writes())
 		}
 	})
-}
-
-func jsonInt(n int64) string {
-	b, _ := json.Marshal(n)
-	return string(b)
 }
 
 func TestItemID(t *testing.T) {

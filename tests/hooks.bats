@@ -758,12 +758,15 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
 }
 
 @test "turn-end: ends the turn the label started, or the next one when it saw no start" {
-  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[4,true,1]' ]
-  HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[6,true,1]' ]
   HC_ASK= turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[1,true,1]' ]
+  # Another agent's started turn is not this one's: its end is the next turn.
+  HC_ASK='{"version":1,"writer":"dnbg","pid":99,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  [ "$(written_label | jq -c '[.turn, .ended, .pid]')" = '[5,true,4242]' ]
   # A label in Herdr's count, or one that is not a label at all, starts the count again.
   local ask
   for ask in '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
@@ -790,7 +793,7 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   HC_PID=31337 session_start startup
   [ "$(written_label | jq .pid)" = 31337 ]
   local pid
-  for pid in '' 0 1.5 '"7"'; do
+  for pid in '' 0 1.5 '"7"' 2147483648; do
     rm -f "$TMP/label"
     HC_PID=$pid turn_end "$INBOX_ASK/merge.md"
     [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
@@ -803,7 +806,7 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
   [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' ]
   # A turn the label says started, but never ended, is passed over too.
-  HC_ASK='{"version":1,"writer":"dnbg","turn":6,"ended":false,"asks":[]}' turn_start
+  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' turn_start
   [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":7,"ended":false,"asks":[]}' ]
   # With no valid label, its count starts at 0.
   HC_ASK= turn_start
