@@ -628,11 +628,15 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
 
 # --- write-inbox-ask: the turn-start, turn-end and session-start hook ----------
 #
-# A fake `hc` stands in for Herdr: `get` prints the terminal, with $HC_ASK as
-# its `inbox.ask` label when set and $HC_PID as its foreground pid, none when
-# set empty, or fails with HC_FAIL=get, and `label`
-# records its value in $TMP/label, or fails with HC_FAIL=label. With no label
-# counting turns on the terminal, a turn end writes turn 1. Each case under
+# A fake `hc` stands in for Herdr. `ls` lists $HC_TERMS, by default t2, t3
+# and m/t3, a terminal on another machine. `get` prints one: t3 with $HC_ASK
+# as its `inbox.ask` label when set, and as its foreground pid the process
+# group in $TMP/group, or $HC_PID when set, none when set empty; m/t3 with
+# that same pid, and t2 with pid 1, each with no label. It fails with
+# HC_FAIL=get. `label` records its terminal and value in $TMP/label, or fails
+# with HC_FAIL=label. Pid 4242, the fixtures' pid, stands for that group in
+# $HC_ASK and in the labels read back. With no label counting turns on the
+# terminal, a turn end writes turn 1. Each case under
 # tests/fixtures/inbox-ask is a turn's final message, <case>.md, and the label
 # it writes, <case>.json, which the inbox core's TestDnbgTurnEndLabels validates
 # against the ask-label schema.
@@ -644,11 +648,18 @@ fake_hc() {
   cat > "$TMP/hc-bin/hc" <<'HC'
 #!/usr/bin/env bash
 [ "${HC_FAIL:-}" = "$1" ] && exit 1
+group=$(cat "$HC_GROUP")
 case "$1" in
-  get) jq -cn --arg a "$4" --arg ask "${HC_ASK-}" \
-         --arg pid "${HC_PID-4242}" \
-         '{address: $a, turn: 6, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end),
-           foreground: (if $pid == "" then null else {pid: ($pid | tonumber), name: "claude"} end)}' ;;
+  ls) printf '%s\n' ${HC_TERMS-t2 t3 m/t3} | jq -Rcn '{machines: [{name: "m"}], terminals: [inputs | {address: .}]}' ;;
+  get)
+    case "$4" in
+      t3) pid=${HC_PID-$group}; ask=${HC_ASK//\"pid\":4242/\"pid\":$group} ;;
+      m/t3) pid=$group; ask= ;;
+      *) pid=1; ask= ;;
+    esac
+    jq -cn --arg a "$4" --arg ask "$ask" --arg pid "$pid" \
+      '{address: $a, turn: 6, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end),
+        foreground: (if $pid == "" then null else {pid: ($pid | tonumber), name: "claude"} end)}' ;;
   label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
 HC
@@ -673,13 +684,21 @@ prompt_payload() {  # <prompt> [agent-id]
      + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
 }
 
-# TERMINAL=none runs it with HC_TERMINAL_ID unset, as outside Herdr.
+# The adapter runs as a child of a shell, the harness that runs a hook, which
+# records its process group in $TMP/group: the test's own, which the shell does
+# not lead, as an agent a wrapper forked does not. RUNNER_OWN_GROUP=1 starts
+# that shell in a new group of its own, as Codex's daemon runs, and leaves
+# $TMP/group as the test wrote it. HC_TERMINAL_ID names t2, a terminal the hook
+# does not run in, which the writer does not read.
 run_inbox_hook() {  # <payload-file>
   fake_hc
-  local terminal=(HC_TERMINAL_ID=t3)
-  [ "${TERMINAL:-}" = none ] && terminal=(-u HC_TERMINAL_ID)
-  run env "${terminal[@]}" XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" \
-    PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" HC_ASK="${HC_ASK-}" HC_PID="${HC_PID-4242}" \
+  local runner=(bash -c 'ps -o pgid= -p $$ | tr -d " " > "$1"; shift; "$@"; exit $?' _ "$TMP/group")
+  [ -n "${RUNNER_OWN_GROUP:-}" ] \
+    && runner=(perl -e 'setpgrp(0, 0); exec @ARGV' -- bash -c 'shift; "$@"; exit $?' _ "$TMP/group")
+  run "${runner[@]}" \
+    env HC_TERMINAL_ID=t2 XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" \
+    PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" HC_ASK="${HC_ASK-}" \
+    ${HC_PID+HC_PID="$HC_PID"} ${HC_TERMS+HC_TERMS="$HC_TERMS"} \
     "$HOOKS/adapters/claude.sh" check write-inbox-ask < "$1"
 }
 
@@ -698,7 +717,9 @@ session_start() {  # <source> [agent-id]
   run_inbox_hook "$TMP/payload.json"
 }
 
-written_label() { cut -d= -f2- "$TMP/label"; }
+written_label() {
+  cut -d= -f2- "$TMP/label" | jq -c --argjson p "$(cat "$TMP/group")" 'if .pid == $p then .pid = 4242 else . end'
+}
 
 @test "turn-end: each closing line writes its label on the terminal, for the turn that ended" {
   local md n=0
@@ -707,9 +728,8 @@ written_label() { cut -d= -f2- "$TMP/label"; }
     turn_end "$md"
     [ "$status" -eq 0 ] && [ -z "$output" ]
     [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
-    jq -e --slurpfile want "${md%.md}.json" '. == $want[0]' \
-      <<<"$(cut -d= -f2- "$TMP/label")" >/dev/null || {
-      echo "${md##*/} wrote: $(cut -d= -f2- "$TMP/label")"
+    jq -e --slurpfile want "${md%.md}.json" '. == $want[0]' <<<"$(written_label)" >/dev/null || {
+      echo "${md##*/} wrote: $(written_label)"
       return 1
     }
     n=$((n + 1))
@@ -785,19 +805,55 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   done
 }
 
-@test "every write carries the terminal's foreground pid, and with none the hook writes nothing" {
-  HC_PID=31337 turn_end "$INBOX_ASK/merge.md"
-  [ "$status" -eq 0 ] && [ "$(written_label | jq .pid)" = 31337 ]
-  HC_PID=31337 turn_start
-  [ "$(written_label | jq .pid)" = 31337 ]
-  HC_PID=31337 session_start startup
-  [ "$(written_label | jq .pid)" = 31337 ]
+@test "the label goes on the terminal whose foreground group ran the hook, with its pid, and nowhere else" {
+  turn_end "$INBOX_ASK/merge.md"
+  [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
+  [ "$(cut -d= -f2- "$TMP/label" | jq .pid)" = "$(cat "$TMP/group")" ]
+  turn_start
+  [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
+  session_start startup
+  [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
+  # No local terminal's foreground group ran it: not t2, which HC_TERMINAL_ID
+  # names, nor m/t3, another machine's terminal with the same pid.
   local pid
-  for pid in '' 0 1.5 '"7"' 2147483648; do
+  for pid in 31337 '' 0 1.5 '"7"' 2147483648; do
     rm -f "$TMP/label"
     HC_PID=$pid turn_end "$INBOX_ASK/merge.md"
     [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
   done
+}
+
+@test "a hook run from a process group of its own, as Codex's daemon runs them, writes nothing" {
+  local event
+  for event in turn_start turn_end session_start; do
+    ps -o pgid= -p "$BASHPID" | tr -d ' ' > "$TMP/group"
+    rm -f "$TMP/label"
+    case "$event" in
+      turn_end) RUNNER_OWN_GROUP=1 turn_end "$INBOX_ASK/merge.md" ;;
+      session_start) RUNNER_OWN_GROUP=1 session_start startup ;;
+      *) RUNNER_OWN_GROUP=1 turn_start ;;
+    esac
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
+  done
+}
+
+@test "a hook group that is not a pid matches no terminal, even one reporting that value" {
+  fake_hc
+  echo 1 > "$TMP/group"
+  local group pid
+  for group in '' 0 007 -7 7x ' 7'; do
+    pid=${group//[!0-9]/}; pid=$((10#${pid:-0}))
+    rm -f "$TMP/label"
+    run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_GROUP="$group" \
+      HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" HC_PID="$pid" PATH="$TMP/hc-bin:$PATH" \
+      "$HOOKS/checks/write-inbox-ask.sh"
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
+  done
+  # The same run with a pid does write, so the cases above are the guard's.
+  run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_GROUP=7 \
+    HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" HC_PID=7 PATH="$TMP/hc-bin:$PATH" \
+    "$HOOKS/checks/write-inbox-ask.sh"
+  [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
 }
 
 @test "turn-start: starts the next turn, with no asks" {
@@ -843,10 +899,10 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
 }
 
 @test "turn-end and turn-start: outside Herdr the hook writes nothing" {
-  TERMINAL=none turn_end "$INBOX_ASK/merge.md"
+  HC_TERMS= turn_end "$INBOX_ASK/merge.md"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
-  TERMINAL=none turn_start
+  HC_TERMS= turn_start
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
 }

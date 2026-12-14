@@ -164,29 +164,36 @@ adapter() {  # <adapter> <args…> < input
 
 # --- the inbox contract --------------------------------------------------------------
 #
-# A fake `hc` stands in for Herdr, as in hooks.bats: `get` prints the terminal
-# with $HC_ASK as its `inbox.ask` label when set and a foreground pid, and
-# `label` records its value in $TMP/label. A label is compared on the fields
-# these cases check, so one the writer adds does not break them.
+# A fake `hc` stands in for Herdr, as in hooks.bats: `ls` lists t2 and t3,
+# HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_ASK as its
+# `inbox.ask` label when set and the process group of this test's shell, which
+# runs the adapter, as its foreground pid, or $HC_PID when set; t2 has pid 1.
+# Pid 4242 in $HC_ASK stands for that pid. `label` records its terminal and
+# value in $TMP/label. A label is compared on the fields these cases check, so
+# one the writer adds does not break them.
 
 inbox_hook() {  # <hook-input-file>
   mkdir -p "$TMP/hc-bin"
   cat > "$TMP/hc-bin/hc" <<'HC'
 #!/usr/bin/env bash
 case "$1" in
-  get) jq -cn --arg a "$4" --arg ask "${HC_ASK-}" \
-         '{address: $a, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: 4242}}' ;;
-  label) printf '%s' "$5" > "$HC_LABEL" ;;
+  ls) jq -cn '{terminals: [{address: "t2"}, {address: "t3"}]}' ;;
+  get)
+    if [ "$4" = t3 ]; then pid=${HC_PID-$HC_GROUP}; ask=${HC_ASK//\"pid\":4242/\"pid\":$HC_GROUP}
+    else pid=1; ask=; fi
+    jq -cn --arg a "$4" --arg ask "$ask" --argjson pid "$pid" \
+      '{address: $a, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: $pid}}' ;;
+  label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
 HC
   chmod +x "$TMP/hc-bin/hc"
   rm -f "$TMP/label"
-  HC_TERMINAL_ID=t3 HC_LABEL="$TMP/label" PATH="$TMP/hc-bin:$PATH" \
+  HC_TERMINAL_ID=t2 HC_GROUP="$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" HC_LABEL="$TMP/label" HC_ASK="${HC_ASK-}" PATH="$TMP/hc-bin:$PATH" \
     adapter "$HOOKS/adapters/codex.sh" check write-inbox-ask < "$1"
 }
 
 written_label() {
-  [ -e "$TMP/label" ] && cut -d= -f2- "$TMP/label" | jq -c '{version, writer, turn, ended, asks}'
+  [ -e "$TMP/label" ] && cut -d' ' -f2- "$TMP/label" | cut -d= -f2- | jq -c '{version, writer, turn, ended, asks}'
 }
 
 @test "Codex's turn start writes turn N+1, not ended, with no asks" {
@@ -201,6 +208,20 @@ written_label() {
     inbox_hook "$FIXTURES/codex/hook-stop.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
   [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
+}
+
+@test "Codex's turn end labels the terminal whose foreground group ran the hook, with its pid" {
+  inbox_hook "$FIXTURES/codex/hook-stop.json"
+  [ "$status" -eq 0 ] && [ "$(cut -d' ' -f1 "$TMP/label")" = t3 ]
+  [ "$(cut -d= -f2- "$TMP/label" | jq .pid)" = "$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" ]
+}
+
+@test "a hook run by Codex's shared daemon, in no terminal's foreground group, writes nothing" {
+  local in
+  for in in hook-prompt hook-stop hook-session-start; do
+    HC_PID=31337 inbox_hook "$FIXTURES/codex/$in.json"
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
+  done
 }
 
 @test "a turn that ends on Codex's question tool, with no final message, leaves the turn started" {
