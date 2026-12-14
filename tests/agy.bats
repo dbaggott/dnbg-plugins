@@ -293,10 +293,109 @@ record() {  # <command>
   [ "$status" -eq 1 ] && [ "${lines[0]}" = unreadable-command ]
 }
 
+# --- the inbox contract on agy --------------------------------------------------------
+#
+# A fake `hc` stands in for Herdr, as in hooks.bats: `get` prints the terminal
+# with $HC_ASK as its `inbox.ask` label when set, and `label` records the value
+# it was given in $TMP/label. The label's fields are asserted one by one, since
+# the writer owns its whole shape.
+
+inbox_hook() {  # <input-file>
+  mkdir -p "$TMP/hc-bin"
+  cat > "$TMP/hc-bin/hc" <<'HC'
+#!/usr/bin/env bash
+case "$1" in
+  get) jq -cn --arg ask "${HC_ASK-}" '{labels: (if $ask == "" then {} else {"inbox.ask": $ask} end)}' ;;
+  label) printf '%s' "$5" > "$HC_LABEL" ;;
+esac
+HC
+  chmod +x "$TMP/hc-bin/hc"
+  rm -f "$TMP/label"
+  HC_TERMINAL_ID=t3 HC_LABEL="$TMP/label" HC_ASK="${HC_ASK-}" PATH="$TMP/hc-bin:$PATH" \
+    adapter "$HOOKS/adapters/agy.sh" check write-inbox-ask < "$1"
+}
+
+label_field() { cut -d= -f2- "$TMP/label" | jq -c "$1"; }
+
+# A PreInvocation input as agy sends it, before model call <n> of the turn.
+invocation_input() {  # <n> [conversation] [root]
+  jq -cn --argjson n "$1" --arg c "${2:-$CID}" --arg r "${3:-${2:-$CID}}" \
+    '{hookEventName: "PreInvocation", conversationId: $c, rootConversationId: $r,
+      invocationNum: $n, initialNumSteps: 4}'
+}
+
+# A Stop input as agy sends it, its transcript ending on <last-step-json>.
+stop_input() {  # <last-step-json> [conversation] [root]
+  { cat "$FIXTURES/agy/transcript_full.jsonl"; printf '%s\n' "$1"; } > "$TMP/transcript.jsonl"
+  jq -cn --arg t "$TMP/transcript.jsonl" --arg c "${2:-$CID}" --arg r "${3:-${2:-$CID}}" \
+    '{hookEventName: "Stop", conversationId: $c, rootConversationId: $r, transcriptPath: $t,
+      terminationReason: "NO_TOOL_CALL", executionNum: 0, continuationActive: false, fullyIdle: true}'
+}
+
+response() {  # <content>
+  jq -cn --arg m "$1" '{step_index: 6, source: "MODEL", type: "PLANNER_RESPONSE", status: "DONE", content: $m}'
+}
+
+@test "a turn's first model call writes its start, and no later call writes anything" {
+  invocation_input 0 > "$TMP/in"
+  inbox_hook "$TMP/in"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ "$(label_field '[.turn, .ended, .asks]')" = '[1,false,[]]' ]
+  invocation_input 1 > "$TMP/in"
+  inbox_hook "$TMP/in"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+}
+
+@test "Stop writes the asks of the final response in the transcript, ended, for the turn that started" {
+  stop_input "$(response $'Done.\n\n**Your move:** check https://github.com/acme-corp/repo/pull/2')" > "$TMP/in"
+  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ "$(label_field '[.turn, .ended, (.asks | map([.kind, .subject]))]')" = \
+    '[4,true,[["check","https://github.com/acme-corp/repo/pull/2"]]]' ]
+}
+
+@test "Stop writes nothing when the transcript does not end on a final response" {
+  local last
+  for last in '{"step_index":4,"source":"SYSTEM","type":"CHECKPOINT","content":"# Resuming from a compaction"}' \
+              "$(response '')" \
+              "$(response 'Let me run the tests.' | jq -c '.tool_calls = [{name: "run_command"}]')" \
+              "$(response 'Half a rep' | jq -c '.status = "RUNNING"')" \
+              '{"step_index":6,"source":"MODEL","type":"PLANNER_RES'; do
+    stop_input "$last" > "$TMP/in"
+    inbox_hook "$TMP/in"
+    [ "$status" -eq 0 ] && [ -z "$output" ]
+    [ ! -e "$TMP/label" ]
+  done
+  jq -cn '{hookEventName: "Stop", conversationId: "c", transcriptPath: "/nonexistent"}' > "$TMP/in"
+  inbox_hook "$TMP/in"
+  [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
+}
+
+@test "a dispatched agent's turns write nothing" {
+  invocation_input 0 "$CHILD" "$CID" > "$TMP/in"
+  inbox_hook "$TMP/in"
+  [ ! -e "$TMP/label" ]
+  stop_input "$(response '**Your move:** answer me?')" "$CHILD" "$CID" > "$TMP/in"
+  inbox_hook "$TMP/in"
+  [ ! -e "$TMP/label" ]
+}
+
+@test "a check that fails at a turn's start or end prints nothing, since agy reads no decision there" {
+  with_check broken 'echo "half a reason"; exit 3'
+  invocation_input 0 > "$TMP/in"
+  adapter "$TMP/plugin/hooks/adapters/agy.sh" check broken < "$TMP/in"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  stop_input "$(response 'Done.')" > "$TMP/in"
+  adapter "$TMP/plugin/hooks/adapters/agy.sh" check broken < "$TMP/in"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
 # --- the hook config and the manifests --------------------------------------------------
 
 @test "agy's hooks.json runs every hook through agy's adapter, without check-picker-notify" {
-  run jq -r '.["dnbg-workflow"] | (.SessionStart[].command), (.PreToolUse[].hooks[].command)' "$WORKFLOW/hooks.json"
+  run jq -r '.["dnbg-workflow"] | (.SessionStart[].command), (.PreToolUse[].hooks[].command),
+    (.PreInvocation[].command), (.Stop[].command)' "$WORKFLOW/hooks.json"
   [ "$status" -eq 0 ]
   while IFS= read -r c; do [[ "$c" == './hooks/adapters/agy.sh '* ]]; done <<<"$output"
   [[ "$output" != *check-picker-notify* ]]

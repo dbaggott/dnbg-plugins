@@ -11,6 +11,9 @@
 # no source either, so an entry's `source` is dropped, and a session-start entry
 # that names a check, which needs the source, is left out.
 #
+# A turn's start is agy's PreInvocation, which runs before every model call and
+# which the adapter passes over after a turn's first, and its end is Stop.
+#
 # A check ships whole or not at all: when one of its entries names a capability
 # agy has no tool for, every entry of that check is left out.
 #
@@ -46,6 +49,9 @@ jq --argjson tools "$tools" '
         | if .event == "session-start" then handler("run \(.run) main")
           elif .event == "subagent-start" then handler("run \(.run) dispatched")
           else empty end]}
+      + ({"turn-start": "PreInvocation", "turn-end": "Stop"} as $turn
+         | reduce (.[] | select($turn[.event])) as $e ({};
+             .[$turn[$e.event]] += [$e | handler("check \(.check)")]))
       + (reduce (.[] | select(.event == "pre-tool" or .event == "post-tool")) as $e ({};
           ({"pre-tool": "PreToolUse", "post-tool": "PostToolUse"}[$e.event]) as $ev
           | ([$e.capabilities[] | $tools[.]] | join("|")) as $m
