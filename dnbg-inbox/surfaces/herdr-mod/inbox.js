@@ -82,6 +82,13 @@ export function navigation(machine, action) {
   return { url: action.target.url };
 }
 
+// The Herdr command that shows a terminal: agent.focus when a pane shows it,
+// and otherwise terminal.peek. On a terminal with no pane, agent.focus
+// succeeds and shows nothing, a sub-agent's included (Herdr 0.1.21).
+export function showCommand(terminal, panes) {
+  return panes.some((p) => p.terminal === terminal) ? "agent.focus" : "terminal.peek";
+}
+
 // The argv for `dnbg-inbox act`: the operator's text as --text, a duration as
 // --for.
 export function actArgs(itemId, action, input) {
