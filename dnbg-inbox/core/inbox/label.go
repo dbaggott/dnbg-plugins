@@ -30,7 +30,6 @@ var askID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 // ParseAskLabel decodes and validates an `inbox.ask` value against
 // protocol/ask-label.schema.json; the tests hold the two to the same cases.
-// It also refuses two asks with one id, which the schema can only describe.
 func ParseAskLabel(value string) (AskLabel, error) {
 	// number reads the raw fields; nil tells a missing one.
 	var wire struct {
@@ -86,7 +85,6 @@ func ParseAskLabel(value string) (AskLabel, error) {
 		return l, errors.New("asks is missing")
 	}
 	l.Asks = make([]LabelAsk, len(wire.Asks))
-	ids := map[string]bool{}
 	for i, w := range wire.Asks {
 		a := w.LabelAsk
 		if w.ID != nil {
@@ -96,10 +94,6 @@ func ParseAskLabel(value string) (AskLabel, error) {
 			if !askID.MatchString(a.ID) {
 				return l, fmt.Errorf("asks[%d]: id %q does not match %s", i, a.ID, askID)
 			}
-			if ids[a.ID] {
-				return l, fmt.Errorf("asks[%d]: id %q is another ask's", i, a.ID)
-			}
-			ids[a.ID] = true
 		}
 		l.Asks[i] = a
 		switch a.Kind {

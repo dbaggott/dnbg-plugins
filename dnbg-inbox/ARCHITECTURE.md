@@ -116,7 +116,8 @@ A card's id is `<address>:<pid>:<turn>:<key>`.
   and Herdr's turn otherwise. The label's turn carries a `w` prefix, so the two never
   match.
 - An ask's key is the `id` its writer gave it, or otherwise a short hash of its
-  kind, subject, text and command. Identical asks are one card.
+  kind, subject, text and command. An ask that repeats an earlier ask's `id`
+  keys on the hash, so every ask gets a card. Identical asks are one card.
 - A status card's key is its kind and a short hash of what it shows: its text,
   and for a blocked card with a picker, the picker's digest.
 

@@ -48,7 +48,9 @@ turn.
   URL the ask is about, and `command` is shown to the operator, never run.
 - **`id`** is optional: the writer's own key for the ask, so that its card
   stays the same card when the writer rewrites the ask's text within a turn.
-  It is 1 to 64 letters, digits, `.`, `_` and `-`, and no two asks of a label
-  share one.
+  It is 1 to 64 letters, digits, `.`, `_` and `-`, and should be shared with
+  no other ask of the label: the inbox keys a later ask that repeats an `id` on
+  its content instead, so that card does not keep its identity through a
+  rewrite.
 - **Asks identical in kind, subject, text and command are one ask**, with one
   card.

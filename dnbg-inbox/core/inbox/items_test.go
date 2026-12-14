@@ -263,6 +263,15 @@ func TestCardKeys(t *testing.T) {
 		}
 	})
 
+	t.Run("an ask reusing an earlier ask's id gets a card of its own", func(t *testing.T) {
+		first, second := a, b
+		first.ID, second.ID = "x", "x"
+		got := cardsOf(t, first, second)
+		if len(got) != 2 || got[0].ID != id("t1", "w7", "x") || got[1].ID == got[0].ID || got[1].Ask.Text != "Which?" {
+			t.Errorf("items = %+v, want both asks, the second keyed on its content", got)
+		}
+	})
+
 	t.Run("identical asks are one card", func(t *testing.T) {
 		if got := cardsOf(t, a, b, a); len(got) != 2 {
 			t.Errorf("ids = %v, want two", ids(got))
