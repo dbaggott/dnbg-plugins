@@ -139,7 +139,9 @@ export function kindColor(theme, kind) {
   return kind === "stopped" ? theme.done : theme.accent;
 }
 
+// Past nine the exact count tells the operator nothing more.
 export function badgeText(count) {
+  if (count > 9) return "9+";
   return count > 0 ? String(count) : null;
 }
 

@@ -328,7 +328,7 @@ export default class Inbox extends View {
   renderButton() {
     const t = theme();
     const { present, open } = panelState(layout());
-    const count = shared(COUNT_KEY) ?? 0;
+    const count = badgeText(shared(COUNT_KEY) ?? 0);
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       if (open) { run("layout.hide", { id: "panel" }); return; }
@@ -342,8 +342,8 @@ export default class Inbox extends View {
           .when(open, (el) => el.bg(t.selected)).text_color(open ? t.foreground : t.muted)
           .hover((s) => s.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(toggle)
           .child(svg("mods/dnbg-inbox/inbox.svg").size(14)).child("Inbox")
-          .when(count > 0, (el) => el.child(div().px(6).rounded(8).bg(t.accent).text_size(11).font_medium()
-            .text_color(t.background).child(String(count)))))));
+          .when(count !== null, (el) => el.child(div().px(6).rounded(8).bg(t.accent).text_size(11).font_medium()
+            .text_color(t.background).child(count))))));
   }
 
   render(cx) {

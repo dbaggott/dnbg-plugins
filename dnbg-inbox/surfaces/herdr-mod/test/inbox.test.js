@@ -139,10 +139,12 @@ test("a press's message is in the done color for ok and the blocked color otherw
   assert.equal(messageColor(theme, undefined), "red");
 });
 
-test("the badge is the item count, and null at zero", () => {
+test("the badge is the item count up to nine, 9+ past it, and null at zero", () => {
   assert.equal(badgeText(0), null);
   assert.equal(badgeText(1), "1");
-  assert.equal(badgeText(12), "12");
+  assert.equal(badgeText(9), "9");
+  assert.equal(badgeText(10), "9+");
+  assert.equal(badgeText(120), "9+");
   const items = parseItemList(read("item-list.json"));
   assert.equal(badgeText(groupByAgent([{ machine: null, items }]).flatMap((g) => g.cards).length), String(items.length));
 });

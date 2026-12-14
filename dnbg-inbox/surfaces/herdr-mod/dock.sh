@@ -38,7 +38,9 @@ tmp=$(mktemp "$file.XXXXXX")
 jq '
   def docked: (.id? == "dnbg-inbox" and .content.mod? == "dnbg-inbox");
   def panel: {id: "inbox", type: "block", content: {mod: "dnbg-inbox", props: {bare: true}}};
-  def button: {id: "inbox-button", type: "block", size: {px: 104}, window_drag: true,
+  # Fits the button with a count of 9+ and the 12 px margin of the tab row.
+  def width: {px: 116};
+  def button: {id: "inbox-button", type: "block", size: width, window_drag: true,
                content: {mod: "dnbg-inbox", props: {part: "button"}}};
   walk(if type == "object" and has("children") then .children |= map(select(docked | not)) else . end)
   | walk(if type == "object" and .id? == "panel-body" and ([.children[]? | select(.id == "inbox")] | length == 0)
@@ -48,6 +50,7 @@ jq '
          then {id: "tabs-row", type: "row", size: .size, resizable: false,
                children: [(. | del(.size)), button]}
          else . end)
+  | walk(if type == "object" and .id? == "inbox-button" then .size = width else . end)
 ' "$file" >"$tmp"
 if cmp -s "$tmp" <(jq . "$file"); then
   rm -f "$tmp"
