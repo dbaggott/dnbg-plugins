@@ -195,21 +195,24 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) []Item {
 }
 
 // askCards returns one card per distinct ask of a label, in the label's
-// order. An ask's key is its id, or a digest of what it asks, so identical
-// asks are one card. An id an earlier ask took gives way to the digest, so
-// a writer that repeats an id loses no ask.
+// order. Asks identical in what they ask are one card, whatever their ids.
+// An ask's key is its id, or a digest of what it asks. An id an earlier ask
+// took gives way to the digest, so a writer that repeats an id loses no ask.
 func askCards(l AskLabel) []card {
 	cards := []card{}
-	seen := map[string]bool{}
+	sameAsk := map[string]bool{}
+	taken := map[string]bool{}
 	for _, a := range l.Asks {
-		key := a.ID
-		if key == "" || seen[key] {
-			key = digest(a.Kind, a.Subject, a.Text, a.Command)
-		}
-		if seen[key] {
+		content := digest(a.Kind, a.Subject, a.Text, a.Command)
+		if sameAsk[content] {
 			continue
 		}
-		seen[key] = true
+		sameAsk[content] = true
+		key := a.ID
+		if key == "" || taken[key] {
+			key = content
+		}
+		taken[key] = true
 		cards = append(cards, card{
 			source:     SourceLabel,
 			ask:        Ask{Kind: a.Kind, Text: a.Text, Options: a.Options, Command: a.Command},

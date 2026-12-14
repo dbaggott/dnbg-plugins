@@ -276,6 +276,13 @@ func TestCardKeys(t *testing.T) {
 		if got := cardsOf(t, a, b, a); len(got) != 2 {
 			t.Errorf("ids = %v, want two", ids(got))
 		}
+		x, y := b, b
+		x.ID, y.ID = "x", "y"
+		for _, pair := range [][2]LabelAsk{{x, x}, {x, y}} {
+			if got := cardsOf(t, pair[0], pair[1]); len(got) != 1 || got[0].ID != id("t1", "w7", "x") {
+				t.Errorf("ids %q, %q: ids = %v, want one keyed on x", pair[0].ID, pair[1].ID, ids(got))
+			}
+		}
 	})
 
 	t.Run("card ids carry the foreground pid", func(t *testing.T) {
