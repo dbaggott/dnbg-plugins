@@ -107,10 +107,13 @@ A card's id is `<address>:<turn>:<key>`.
 - A status card's key is its kind and a short hash of what it shows: the status
   message, and for a blocked card with a picker, the picker's digest.
 
-A key comes from what the card says, so a writer that rewrites its label within
-a turn moves no dismissal onto a card the operator has not seen (D6). The turn
-stays in the id because the writer re-raises an outstanding ask at every turn
-end, and a re-raise means it is still needed (D7).
+A key names what the card is, never where it sits in the label, so a writer
+that rewrites or reorders its label within a turn moves no dismissal onto a card
+the operator has not seen (D6). A writer's `id` takes the hash's place, so a
+card keeps its dismissal through an edit of its text for as long as its writer
+keeps the `id` on that ask. The turn stays in the id because the writer
+re-raises an outstanding ask at every turn end, and a re-raise means it is still
+needed (D7).
 
 Hiding lives in one label per agent, `inbox.hidden`. It holds:
 
@@ -121,8 +124,9 @@ Hiding lives in one label per agent, `inbox.hidden`. It holds:
   deadline, across turns, since an agent waiting on its subagents ends a turn
   at every notification (D12).
 
-Each write drops dismissals from other turns and snoozes past their deadline,
-so the label stays bounded although keys are not (D8).
+Each write drops dismissals from turns other than the agent's current one, and
+snoozes past their deadline, so the label stays bounded although keys are not
+(D8).
 
 ## The press model
 
@@ -142,12 +146,13 @@ dnbg-inbox act <item-id> <action-id> [--text <text>] [--for <duration>]
 - **`act`** recomputes the pressed card first (`core/inbox/act.go`), and prints
   `"result":"stale"` without acting when the card or the action is gone. A
   picker option's id carries its picker's digest, so a press on a picker the
-  agent has since replaced is stale. `act` reads no facts, so a press never
-  waits on GitHub.
+  agent has since replaced is stale. `act` reads no facts, so only a Merge
+  press waits on GitHub, in the performer.
 - **No command runs agent-written text.** Text an agent wrote reaches a command
-  only as Reply's text and as Merge's PR URL, which is checked against the PR
-  URL pattern. A picker option sends the keys its harness's reader built from
-  the option's number.
+  only as a merge ask's PR URL, which is checked against the PR URL pattern
+  before either performer script runs. Reply sends the operator's own text. A
+  picker option sends the keys its harness's reader built from the option's
+  number.
 
 What `ls` prints and `act` returns are `protocol/item-list.schema.json` and
 `protocol/act-result.schema.json`.
@@ -241,6 +246,10 @@ removes it:
   in `items.go`; `AgentOutput`, `claudeCodeOutput` and `codexOutput` in
   `core/inbox/screen.go`). The error card shows the screen, not Herdr's status
   message. Removed by https://github.com/dbaggott/dnbg-plugins/issues/269.
+- **P2.** An agent in `error` whose label has no `ended` and matches Herdr's
+  turn gets the label's asks, not the error card, since `LabelResolver` claims
+  it before `GenericResolver` (`items.go`). Removed by
+  https://github.com/dbaggott/dnbg-plugins/issues/269.
 - **P7.** Card keys are positions: a label's asks by their index, and every
   status card at `g` (`GenericPosition`, `items.go`). Identical asks are two
   cards. Removed by https://github.com/dbaggott/dnbg-plugins/issues/269.
@@ -249,13 +258,15 @@ removes it:
   turn (`core/inbox/hide.go`). Removed by
   https://github.com/dbaggott/dnbg-plugins/issues/269.
 - **P11.** `README.md`'s "Use" restates the card decision, card ids, hiding
-  and Merge's mechanics. Removed by
-  https://github.com/dbaggott/dnbg-plugins/issues/269.
+  and Merge's mechanics, and the README does not link to this document.
+  Removed by https://github.com/dbaggott/dnbg-plugins/issues/269.
 - **P4.** Merge is offered only on a label whose `writer` is `dnbg`
   (`offersMerge`, `items.go`). The performer is found only in Claude Code's
   plugin cache for dnbg-workflow, or `$DNBG_INBOX_WORKFLOW_SCRIPTS`
   (`FindScripts`, `core/workflow/merge.go`). Removed by
   https://github.com/dbaggott/dnbg-plugins/issues/270.
 - **P10.** The merge card shows the ask's own `command`, and `ls` runs no
-  `merge-command.sh` (`TerminalItems`, `items.go`). Removed by
+  `merge-command.sh` (`TerminalItems`, `items.go`). Merge is offered whether
+  or not a performer is installed, and the press fails when none is found
+  (`offersMerge`, `items.go`). Removed by
   https://github.com/dbaggott/dnbg-plugins/issues/270.
