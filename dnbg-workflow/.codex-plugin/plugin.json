@@ -1,6 +1,6 @@
 {
   "name": "dnbg-workflow",
-  "version": "2026.12.51",
+  "version": "2026.12.52",
   "description": "Opinionated GitHub workflow: worktree + draft PR flow, self-documenting issues, and an independent PR reviewer bot.",
   "hooks": "./hooks/codex-hooks.json"
 }
