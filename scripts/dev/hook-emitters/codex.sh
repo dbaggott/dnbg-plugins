@@ -11,8 +11,6 @@
 # A check ships whole or not at all: when one of its entries names a capability
 # Codex has no tool for, every entry of that check is left out. Consecutive
 # entries with the same event and matcher share one matcher group, in list order.
-# Its adapter maps no turn or session-start event for a check, so the turn
-# entries and a session-start entry that names a check are left out.
 #
 #   codex.sh <hook-list>    print codex-hooks.json
 #   codex.sh --path         print where it goes
@@ -37,7 +35,8 @@ done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .
 jq --argjson tools "$tools" '
   def runnable: (.capabilities // []) | all(($tools[.] // "") != "");
   def event: {"session-start": "SessionStart", "subagent-start": "SubagentStart",
-               "pre-tool": "PreToolUse", "post-tool": "PostToolUse"}[.event]
+               "pre-tool": "PreToolUse", "post-tool": "PostToolUse",
+               "turn-start": "UserPromptSubmit", "turn-end": "Stop"}[.event]
              // error("unknown event \(.event)");
   def matcher:
     if .capabilities then [.capabilities[] | $tools[.]] | join("|")
@@ -51,7 +50,6 @@ jq --argjson tools "$tools" '
        then {additionalContextLimit: 24000} else {} end);
   ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or (.check | IN($unshipped[]) | not)))
-  | map(select((.event | IN("turn-start", "turn-end")) or (.event == "session-start" and .check) | not))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];
       if length > 0 and .[-1].event == $e.event and .[-1].matcher == $e.matcher

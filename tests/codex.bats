@@ -3,8 +3,8 @@
 # Codex's port: its hook adapter, which parses an apply_patch edit's files, its
 # lib-harness.sh entries, the hook-trust and sandbox checks, its hook config and
 # its manifests. The hook inputs, the call fixture, the rollouts and the
-# hooks/list answer are what Codex 0.177.3 produced in live runs, with their
-# paths shortened.
+# hooks/list answer are what Codex 0.177.3 produced in live runs, and the turn
+# and session-start inputs what 0.177.4 did, with their paths shortened.
 
 bats_require_minimum_version 1.5.0
 
@@ -151,6 +151,88 @@ adapter() {  # <adapter> <args…> < input
   [[ "$output" == "## dnbg-workflow: enforcement is INACTIVE (this copy is not Codex's install)"* ]]
   adapter "$HOOKS/adapters/codex.sh" run inject-rules-subagent.sh < /dev/null
   [[ "$output" == "## dnbg-workflow: enforcement is INACTIVE (this copy is not Codex's install)"* ]]
+}
+
+@test "a copy that does not read as Codex's lets every turn and session-start check through" {
+  unset DNBG_HARNESS
+  local f
+  for f in hook-prompt hook-stop hook-session-start; do
+    adapter "$HOOKS/adapters/codex.sh" check write-inbox-ask < "$FIXTURES/codex/$f.json"
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
+  done
+}
+
+# --- the inbox contract --------------------------------------------------------------
+#
+# A fake `hc` stands in for Herdr, as in hooks.bats: `get` prints the terminal
+# with $HC_ASK as its `inbox.ask` label when set, and `label` records its value
+# in $TMP/label. A label is compared on the fields these cases check, so one the
+# writer adds does not break them.
+
+inbox_hook() {  # <hook-input-file>
+  mkdir -p "$TMP/hc-bin"
+  cat > "$TMP/hc-bin/hc" <<'HC'
+#!/usr/bin/env bash
+case "$1" in
+  get) jq -cn --arg a "$4" --arg ask "${HC_ASK-}" \
+         '{address: $a, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end)}' ;;
+  label) printf '%s' "$5" > "$HC_LABEL" ;;
+esac
+HC
+  chmod +x "$TMP/hc-bin/hc"
+  rm -f "$TMP/label"
+  HC_TERMINAL_ID=t3 HC_LABEL="$TMP/label" PATH="$TMP/hc-bin:$PATH" \
+    adapter "$HOOKS/adapters/codex.sh" check write-inbox-ask < "$1"
+}
+
+written_label() {
+  [ -e "$TMP/label" ] && cut -d= -f2- "$TMP/label" | jq -c '{version, writer, turn, ended, asks}'
+}
+
+@test "Codex's turn start writes turn N+1, not ended, with no asks" {
+  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
+    inbox_hook "$FIXTURES/codex/hook-prompt.json"
+  [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
+}
+
+@test "Codex's turn end writes its final message's asks, ended, for the turn that started" {
+  HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' \
+    inbox_hook "$FIXTURES/codex/hook-stop.json"
+  [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
+}
+
+@test "a turn that ends on Codex's question tool, with no final message, leaves the turn started" {
+  local stop
+  for stop in 'del(.last_assistant_message)' '.last_assistant_message = null' '.last_assistant_message = ""'; do
+    jq -c "$stop" "$FIXTURES/codex/hook-stop.json" > "$TMP/in"
+    HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
+  done
+}
+
+@test "Codex's session start writes an ended turn for a new or cleared session and for no other source" {
+  local source
+  for source in startup clear; do
+    jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
+    HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    [ "$status" -eq 0 ] && [ -z "$output" ]
+    [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
+  done
+  for source in resume compact fork; do
+    jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
+    inbox_hook "$TMP/in"
+    [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
+  done
+}
+
+@test "Codex's hook config runs the inbox writer at turn start, turn end, and a startup or clear session start" {
+  local writer='"${PLUGIN_ROOT}"/hooks/adapters/codex.sh check write-inbox-ask'
+  [ "$(jq -c --arg w "$writer" '[.hooks.SessionStart[] | select(any(.hooks[]; .command == $w)) | .matcher]' \
+    "$HOOKS/codex-hooks.json")" = '["startup","clear"]' ]
+  [ "$(jq -c --arg w "$writer" '[.hooks.UserPromptSubmit[], .hooks.Stop[] | {matcher, commands: [.hooks[].command]}
+       | select(.commands == [$w] and .matcher == null)] | length' "$HOOKS/codex-hooks.json")" = 2 ]
 }
 
 # --- the rules ---------------------------------------------------------------------
