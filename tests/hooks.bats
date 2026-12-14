@@ -764,9 +764,18 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   # A label in Herdr's count, or one that is not a label at all, starts the count again.
   local ask
   for ask in '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
-    '{"version":1,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}'; do
+    '{"version":1,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}' \
+    '{"version":2,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
+    '{"version":1,"writer":"","turn":4,"ended":true,"asks":[]}' \
+    '{"version":1,"writer":"dnbg","turn":4,"ended":true}'; do
     HC_ASK=$ask turn_end "$INBOX_ASK/none.md"
     [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[1,true]' ]
+  done
+  # A turn written as 3.0 or 3e0 is the integer 3, as the schema reads it.
+  for ask in '{"version":1,"writer":"x","turn":3.0,"ended":true,"asks":[]}' \
+    '{"version":1,"writer":"x","turn":3e0,"ended":false,"asks":[]}'; do
+    HC_ASK=$ask turn_start
+    [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[4,false]' ]
   done
 }
 

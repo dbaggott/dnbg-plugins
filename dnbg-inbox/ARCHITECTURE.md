@@ -237,7 +237,7 @@ removes it:
   https://github.com/dbaggott/dnbg-plugins/issues/269.
 - **P7.** Card keys are positions: a label's asks by their index, and every
   status card at `g` (`GenericPosition`, `items.go`). Identical asks are two
-  cards. Removed by https://github.com/dbaggott/dnbg-plugins/issues/269.
+  cards, and an ask's `id` is not read. Removed by https://github.com/dbaggott/dnbg-plugins/issues/269.
 - **P8, P9.** Hiding is one label per position, `inbox.dismissed.<position>`,
   `inbox.snoozed.<position>` and `inbox.snoozed`, and a snooze ends with its
   turn (`core/inbox/hide.go`). Removed by

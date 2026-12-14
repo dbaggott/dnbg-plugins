@@ -39,11 +39,11 @@ command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
 # The label's turn and whether it has ended: turn 0, ended, when it is not valid.
 STATE=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -er '
   (.labels["inbox.ask"] // "" | fromjson? // {})
-  | if type == "object" and (.ended | type) == "boolean" and (.turn | type) == "number"
+  | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
+       and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
        and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
-    then "\(.turn) \(.ended)" else "0 true" end') || exit 0
-read -r TURN ENDED <<<"$STATE"
-NEXT=$((TURN + 1))
+    then "\(.turn | floor) \(.turn | floor + 1) \(.ended)" else "0 1 true" end') || exit 0
+read -r TURN NEXT ENDED <<<"$STATE"
 
 label() {  # <turn> <ended> <asks>
   hc label --json -- "$HC_TERMINAL_ID" \

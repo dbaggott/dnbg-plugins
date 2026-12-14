@@ -9,8 +9,7 @@ hc label <terminal> inbox.ask=<json>
 
 The value is the JSON that [`ask-label.schema.json`](ask-label.schema.json)
 describes. This file says when to write it and what to put in it. Any agent can
-be a writer: the inbox reads only the label, never who wrote it. dnbg-workflow's
-Claude Code hooks are the reference writer.
+be a writer. dnbg-workflow's Claude Code hooks are the reference writer.
 
 ## When to write
 

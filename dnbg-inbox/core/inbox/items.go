@@ -162,10 +162,10 @@ func (in *Inbox) addFacts(ctx context.Context, items []Item) {
 // TerminalItems returns every item of one terminal, hidden ones included,
 // with their subjects claimed but without their facts.
 //
-// An agent whose `inbox.ask` label says its turn has ended gets that label's asks unless Herdr reports it blocked or in error,
-// since a harness may go on reporting `working` after the turn ends, while
-// background work it started runs. Any other agent gets items by Herdr's
-// status and turn.
+// An agent whose `inbox.ask` label says its turn has ended gets that label's
+// asks unless Herdr reports it blocked or in error, since a harness may go on
+// reporting `working` after the turn ends, while background work it started
+// runs. Any other agent gets items by Herdr's status and turn.
 func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) ([]Item, error) {
 	if t.Status == nil || t.Status.App == "" {
 		return nil, nil
