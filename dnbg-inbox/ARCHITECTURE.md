@@ -246,4 +246,5 @@ removes it:
 - **P4.** When neither `$DNBG_INBOX_WORKFLOW_SCRIPTS` nor setup's record names
   a performer, the core looks for dnbg-workflow's scripts in Claude Code's
   plugin cache (`newestCached`, `core/workflow/merge.go`), which the parent's
-  C5 keeps as the last route. No issue removes it yet.
+  C5 keeps as the last route. Removed by
+  https://github.com/dbaggott/dnbg-plugins/issues/289.
