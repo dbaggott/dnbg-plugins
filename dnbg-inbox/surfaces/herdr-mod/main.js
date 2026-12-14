@@ -1,13 +1,16 @@
 // The dnbg-inbox queue: one group per agent, its cards beneath, from
 // `dnbg-inbox ls --json` on every machine with agents. Navigate actions run
 // here; effect actions run `dnbg-inbox act` on the agent's machine.
-// Docked by dock.sh as a panel beside Files and Changes; a second copy, with
-// props {part: "button"}, is the tab-row button that opens and closes it.
+// Docked by dock.sh as a panel beside Files and Changes (props {part:
+// "panel"}), with a second copy (props {part: "button"}) as the tab-row
+// button that opens and closes it. The button copy fetches, posts the
+// banners and sets the badge, and publishes what it fetched for the panel to
+// draw; a copy with no part does both, as a block of its own.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
-import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
+import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, liveKeys, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -20,32 +23,46 @@ const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
 const NOT_STARTED_HINT = "If dnbg-inbox is not installed there, install it into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
 const NOTIFIER_MISSING = "No banners: the notifier is not installed. Run dnbg-inbox/surfaces/herdr-mod/notifier.sh, as dnbg-inbox/README.md says.";
 const HERDR_APP_MISSING = "Banners can't show their agent: herdr-app is not on the login-shell PATH.";
-// The panel copy's card count, for the button copy to show.
-const COUNT_KEY = "dnbg-inbox.count";
+// The running copy's last fetch, for the drawing copies: { groups, failures,
+// notices, asked }, where asked is the refresh request the fetch started after.
+const STATE_KEY = "dnbg-inbox.state";
+// A drawing copy's request for a fetch, a number it counts up.
+const REFRESH_KEY = "dnbg-inbox.refresh";
 
 export default class Inbox extends View {
   init(_props, cx) {
-    this.part = props()?.part === "button" ? "button" : "panel";
+    this.part = part(props());
+    this.runs = this.part !== "panel";
+    this.draws = this.part !== "button";
     if (this.part === "button") {
       const panels = panelsWithInbox(shared("workspace.panels"));
       if (panels && !checking()) setShared("workspace.panels", panels);
-      return;
     }
-    // Shared values persist; a count left by an earlier run is stale.
-    if (!checking()) setShared(COUNT_KEY, null);
-    this.groups = [];
-    this.failures = [];
-    // What a card or group header shows beyond its item, by key:
-    // { message?, pressing?, settling? }. pressing is a press whose act has
-    // not returned; settling is the fetch count at a press that succeeded,
-    // whose buttons stay disabled until a fetch started after it has drawn
-    // the list. refresh drops an entry once its key is gone and it is idle.
-    this.marks = new Map();
-    this.fetches = 0;
+    if (this.draws) {
+      // What a card or group header shows beyond its item, by key:
+      // { message?, pressing?, settling? }. pressing is a press whose act has
+      // not returned; settling is the refresh request a press that succeeded
+      // made, whose buttons stay disabled until a fetch started after it is
+      // published. pruneMarks drops an entry once its key is gone and it is idle.
+      this.marks = new Map();
+      // The press waiting on the operator: { key, itemId, machine, action, input? }.
+      this.pending = null;
+      // The published state the marks were last brought in line with.
+      this.synced = undefined;
+    }
+    if (this.runs) this.startRunning(cx);
+  }
+
+  startRunning(cx) {
+    // Shared values persist; a state left by an earlier run is stale.
+    if (!checking()) setShared(STATE_KEY, null);
+    this.published = null;
+    this.requested = shared(REFRESH_KEY) ?? 0;
     // Each machine's last good answer, kept while a fetch of it fails.
     this.answered = new Map();
-    // The press waiting on the operator: { key, itemId, machine, action, input? }.
-    this.pending = null;
+    this.groups = [];
+    this.failures = [];
+    this.asked = 0;
     this.badge = undefined;
     this.seen = null;
     this.fetching = false;
@@ -62,19 +79,24 @@ export default class Inbox extends View {
     this.herdrApp = undefined;
     if (checking()) return;
     cx.timer.every(SLOW_REFRESH_MS, (cx) => this.refresh(cx));
-    cx.timer.every(AGENTS_CHECK_MS, (cx) => this.checkAgents(cx));
+    cx.timer.every(AGENTS_CHECK_MS, (cx) => this.check(cx));
   }
 
-  checkAgents(cx) {
+  // Fetches again when the agents changed or a drawing copy asked.
+  check(cx) {
     const key = agentsKey(terminals());
-    if (key !== this.seen) { this.seen = key; this.refresh(cx); }
+    const requested = shared(REFRESH_KEY) ?? 0;
+    if (key === this.seen && requested === this.requested) return;
+    this.seen = key;
+    this.requested = requested;
+    this.refresh(cx);
   }
 
   refresh(cx) {
     if (checking()) return;
     if (this.fetching) { this.again = true; return; }
     this.fetching = true;
-    const fetch = ++this.fetches;
+    const asked = shared(REFRESH_KEY) ?? 0;
     const machines = agentMachines(terminals());
     cx.spawn(async (cx) => {
       try {
@@ -96,17 +118,11 @@ export default class Inbox extends View {
         }));
         for (const m of this.answered.keys()) if (!machines.includes(m)) this.answered.delete(m);
         this.groups = groupByAgent(answers);
-        this.failures = answers.filter((a) => a.error);
-        const cards = this.groups.flatMap((g) => g.cards.map((c) => c.key));
-        const live = new Set([...cards, ...this.groups.map((g) => g.key)]);
-        for (const [key, m] of this.marks) {
-          if (m.settling !== undefined && m.settling < fetch) delete m.settling;
-          if (!m.pressing && (!live.has(key) || (m.message === undefined && m.settling === undefined))) this.marks.delete(key);
-        }
-        if (this.pending && !live.has(this.pending.key)) this.cancel();
-        const badge = badgeText(cards.length);
+        this.failures = answers.filter((a) => a.error).map(({ machine, error }) => ({ machine, error }));
+        this.asked = asked;
+        const badge = badgeText(this.groups.reduce((n, g) => n + g.cards.length, 0));
         if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
-        if (shared(COUNT_KEY) !== cards.length) setShared(COUNT_KEY, cards.length);
+        this.publish();
         const seeding = new Set(answers.filter((a) => a.first).map((a) => a.machine));
         this.banners(cx, this.groups, seeding, window()?.active ?? false);
       } finally {
@@ -142,7 +158,18 @@ export default class Inbox extends View {
       }
     });
     const queued = this.notifierQueue;
-    cx.spawn(async (cx) => { await queued; cx.notify(); });
+    cx.spawn(async (cx) => { await queued; this.publish(); cx.notify(); });
+  }
+
+  // Shares the last fetch and why banners fail, when either changed; setting
+  // it re-renders every copy.
+  publish() {
+    const notices = [this.notifierError, this.herdrApp === null ? HERDR_APP_MISSING : null].filter(Boolean);
+    const state = { groups: this.groups, failures: this.failures, notices, asked: this.asked };
+    const json = JSON.stringify(state);
+    if (json === this.published) return;
+    this.published = json;
+    setShared(STATE_KEY, state);
   }
 
   // Runs the notifier, keeping the inbox's line about why banners fail
@@ -239,8 +266,8 @@ export default class Inbox extends View {
         m.result = outcome.result;
       }
       if (outcome.refetch) {
-        m.settling = this.fetches;
-        this.refresh(cx);
+        m.settling = (shared(REFRESH_KEY) ?? 0) + 1;
+        setShared(REFRESH_KEY, m.settling);
       }
       cx.notify();
     });
@@ -374,7 +401,7 @@ export default class Inbox extends View {
   renderButton() {
     const t = theme();
     const { present, open } = panelState(layout());
-    const count = badgeText(shared(COUNT_KEY) ?? 0);
+    const count = badgeText(this.groups.reduce((n, g) => n + g.cards.length, 0));
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       if (open) { run("layout.hide", { id: "panel" }); return; }
@@ -392,12 +419,27 @@ export default class Inbox extends View {
             .text_color(t.background).child(count))))));
   }
 
+  // The published state, with the marks and any pending press brought in
+  // line with it when it changed.
+  sync() {
+    const state = shared(STATE_KEY) ?? { groups: [], failures: [], notices: [], asked: 0 };
+    const json = JSON.stringify(state);
+    if (json !== this.synced) {
+      this.synced = json;
+      const live = liveKeys(state.groups);
+      pruneMarks(this.marks, live, state.asked);
+      if (this.pending && !live.has(this.pending.key)) this.cancel();
+    }
+    return state;
+  }
+
   render(cx) {
+    if (this.runs) this.check(cx);
     if (this.part === "button") return this.renderButton();
-    this.checkAgents(cx);
+    const { groups, failures, notices } = this.sync();
     const t = theme();
     const where = (m) => m ?? "this computer";
-    const count = this.groups.reduce((n, g) => n + g.cards.length, 0);
+    const count = groups.reduce((n, g) => n + g.cards.length, 0);
     // Bare, as Herdr's panels are in its main layout: no fill of its own and a
     // 32 pt header, the count where Files shows its folder.
     const bare = props()?.bare === true;
@@ -410,23 +452,24 @@ export default class Inbox extends View {
           .child(div().text_size(13).font_semibold().text_color(t.foreground).child("Inbox"))
           .when(count > 0, (el) => el.child(div().text_size(12).text_color(t.muted).child(String(count)))))
       .child(v_flex().id("dnbg-inbox-list").flex_1().min_h(0).px(bare ? 14 : 10).pb(10).gap(20).overflow_y_scrollbar()
-        .children(this.failures.map((f) => div().text_size(11.5).text_color(t.blocked).child(`${where(f.machine)}: ${f.error}`)))
-        .children([this.notifierError, this.herdrApp === null ? HERDR_APP_MISSING : null].filter(Boolean)
-          .map((line) => div().text_size(11.5).text_color(t.blocked).child(line)))
-        .when(!this.groups.length && !this.failures.length, (el) => el.child(div().text_size(12).text_color(t.dim).child("Nothing waiting")))
-        .children(this.groups.map((g) => this.group(g))));
+        .children(failures.map((f) => div().text_size(11.5).text_color(t.blocked).child(`${where(f.machine)}: ${f.error}`)))
+        .children(notices.map((line) => div().text_size(11.5).text_color(t.blocked).child(line)))
+        .when(!groups.length && !failures.length, (el) => el.child(div().text_size(12).text_color(t.dim).child("Nothing waiting")))
+        .children(groups.map((g) => this.group(g))));
   }
 
   // The button copy takes the inbox out of the shared panels it added it to,
-  // so a layout without the inbox never has Herdr's tab row restore it.
+  // so a layout without the inbox never has Herdr's tab row restore it. The
+  // running copy clears the badge and what it published.
   async close() {
     if (this.part === "button") {
       const panels = shared("workspace.panels");
       if (Array.isArray(panels)) setShared("workspace.panels", panels.filter((p) => p !== PANEL_ID));
-      return;
     }
-    this.cancel();
-    setBadge(null);
-    setShared(COUNT_KEY, null);
+    if (this.draws) this.cancel();
+    if (this.runs) {
+      setBadge(null);
+      setShared(STATE_KEY, null);
+    }
   }
 }

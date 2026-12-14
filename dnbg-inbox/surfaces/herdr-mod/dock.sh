@@ -40,14 +40,17 @@ trap 'rm -f "$tmp"' EXIT
 cp -p "$file" "$tmp"
 jq '
   def docked: (.id? == "dnbg-inbox" and .content.mod? == "dnbg-inbox");
-  def panel: {id: "inbox", type: "block", content: {mod: "dnbg-inbox", props: {bare: true}}};
+  def panel: {id: "inbox", type: "block", content: {mod: "dnbg-inbox", props: {bare: true, part: "panel"}}};
   # Fits the button with a count of 9+ and the 12 px margin of the tab row.
   def width: {px: 116};
   def button: {id: "inbox-button", type: "block", size: width, window_drag: true,
                content: {mod: "dnbg-inbox", props: {part: "button"}}};
   walk(if type == "object" and has("children") then .children |= map(select(docked | not)) else . end)
-  | walk(if type == "object" and .id? == "panel-body" and ([.children[]? | select(.id == "inbox")] | length == 0)
-         then .children += [panel] else . end)
+  | walk(if type == "object" and .id? == "panel-body"
+         then if any(.children[]?; .id == "inbox")
+              then .children |= map(if .id == "inbox" then .content = panel.content else . end)
+              else .children += [panel] end
+         else . end)
   | ([.. | objects | select(.id? == "inbox-button")] | length > 0) as $buttoned
   | walk(if type == "object" and .id? == "tabs" and .type == "block" and ($buttoned | not)
          then {id: "tabs-row", type: "row", resizable: false, children: [del(.size), button]}

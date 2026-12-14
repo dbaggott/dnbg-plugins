@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
-  notifierFailure, notifierValue, openAction, orderActions, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, whereLine,
+  liveKeys, notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, whereLine,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -261,6 +261,34 @@ test("the inbox joins the shared panels once, after Herdr's defaults when unset"
   assert.deepEqual(panelsWithInbox(undefined), ["files", "changes", "inbox"]);
   assert.deepEqual(panelsWithInbox([]), ["inbox"]);
   assert.equal(panelsWithInbox(["files", "inbox"]), null);
+});
+
+test("a copy's part is its props' button or panel, and whole otherwise", () => {
+  assert.equal(part({ part: "button" }), "button");
+  assert.equal(part({ part: "panel", bare: true }), "panel");
+  assert.equal(part({ bare: true }), "whole");
+  assert.equal(part(undefined), "whole");
+});
+
+test("a published inbox's live keys are its groups' and their cards'", () => {
+  const groups = [{ key: "g1", cards: [{ key: "c1" }, { key: "c2" }] }, { key: "g2", cards: [] }];
+  assert.deepEqual([...liveKeys(groups)].sort(), ["c1", "c2", "g1", "g2"]);
+});
+
+test("a press settles once a fetch after its refresh request is published", () => {
+  const marks = new Map([
+    ["waiting", { settling: 3 }],
+    ["settled", { settling: 2 }],
+    ["said", { message: "done", settling: 2 }],
+    ["gone", { message: "done" }],
+    ["running", { pressing: true }],
+  ]);
+  pruneMarks(marks, new Set(["waiting", "settled", "said"]), 2);
+  assert.deepEqual(Object.fromEntries(marks), {
+    waiting: { settling: 3 },
+    said: { message: "done" },
+    running: { pressing: true },
+  });
 });
 
 test("a GitHub subject reads as owner/repo #n, any other URL as itself", () => {

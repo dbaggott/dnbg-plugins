@@ -103,9 +103,9 @@ pressed are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 A card whose subject is a GitHub pull request shows the PR's title, state,
 review decision, checks, mergeable state, diff size and the issues it closes,
-read with your own `gh` login, and has an Open button. A second press of a
-picker option before the agent redraws its screen types the option's number
-into the agent's input.
+read with your own `gh` login, and its reference opens it in the browser. A
+second press of a picker option before the agent redraws its screen types the
+option's number into the agent's input.
 
 A `merge` card about a GitHub pull request, from any agent, offers Merge when
 a merge performer is installed. When the inbox is listed, the card shows the
@@ -175,9 +175,10 @@ panel was open. Herdr's own layouts are read-only, so it works on a personal
 layout: it clones Herdr's `main` layout as `herdr-inbox` unless that exists
 (`dock.sh <name>` names another), adds the panel and the button once each,
 removes the separate inbox column an earlier `dock.sh` added, and switches to
-the layout. It needs a running Herdr window and `jq`. The inbox keeps fetching,
-posting banners and setting the Dock badge while its panel is closed; the badge
-is cleared when the inbox leaves the layout.
+the layout. It needs a running Herdr window and `jq`. The button fetches the
+cards, posts the banners and sets the Dock badge, so they work from the moment
+the layout shows, whether or not the panel was ever opened; the badge is
+cleared when the inbox leaves the layout.
 
 Herdr does not see changes behind the symlink. After updating the checkout,
 `touch -h "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/dnbg-inbox"`

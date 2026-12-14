@@ -246,6 +246,32 @@ export function panelState(layout) {
   return { present, open: present && Boolean(panel) && !panel.hidden && body.active === PANEL_ID };
 }
 
+// A copy's part, from its props: "button", the tab-row button; "panel", the
+// panel beside Files and Changes; or "whole", a block of its own with the
+// list and no button. The button and a whole copy run the inbox (fetching,
+// banners, the badge), since Herdr starts a copy only once it is shown and
+// a closed panel is not; the panel and a whole copy draw the list.
+export function part(props) {
+  return props?.part === "button" || props?.part === "panel" ? props.part : "whole";
+}
+
+// The keys of a published inbox's agent groups and cards.
+export function liveKeys(groups) {
+  return new Set(groups.flatMap((g) => [g.key, ...g.cards.map((c) => c.key)]));
+}
+
+// Brings a drawing copy's marks in line with a newly published inbox: a
+// mark's settling, the refresh request its press made, ends once a fetch
+// that started after that request is published (asked), and a mark goes once
+// its key is gone or it has nothing left to show, unless its press is still
+// running.
+export function pruneMarks(marks, live, asked) {
+  for (const [key, m] of marks) {
+    if (m.settling !== undefined && m.settling <= asked) delete m.settling;
+    if (!m.pressing && (!live.has(key) || (m.message === undefined && m.settling === undefined))) marks.delete(key);
+  }
+}
+
 // Herdr's tab row restores each space's panel only when the panel is among
 // the shared `workspace.panels`, which defaults to Files and Changes when
 // unset. The list with the inbox in it, or null when it already is.
