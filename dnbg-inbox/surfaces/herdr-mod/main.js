@@ -14,6 +14,12 @@ const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
 // an interactive shell's.
 const NOT_STARTED_HINT = "If dnbg-inbox is not installed there, install it into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
 
+// An agent's status in its theme color. The theme has none for `error`, which
+// wants attention as `blocked` does.
+function statusColor(t, status) {
+  return t[status === "error" ? "blocked" : status] ?? t.unknown;
+}
+
 export default class Inbox extends View {
   init(_props, cx) {
     this.groups = [];
@@ -214,7 +220,7 @@ export default class Inbox extends View {
     return v_flex().rounded(10).border_1().border_color(t.border).bg(t.surface)
       .child(this.message(v_flex().gap(4).px(10).py(8).border_b_1().border_color(t.border)
         .child(h_flex().gap(6).items_center()
-          .child(div().w(8).h(8).rounded(4).bg(t[group.agent.status] ?? t.unknown))
+          .child(div().w(8).h(8).rounded(4).bg(statusColor(t, group.agent.status)))
           .child(div().flex_1().truncate().text_size(12.5).font_semibold().text_color(t.foreground).child(group.agent.title || group.agent.address)))
         .child(div().truncate().text_size(11).text_color(t.muted).child(group.agent.where)), group.key)
         .child(div().pt(2).child(this.actions(group.key, group.actionItem, group.machine, group.actions))))

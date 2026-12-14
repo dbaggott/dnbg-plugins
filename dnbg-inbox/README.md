@@ -45,7 +45,7 @@ dnbg-inbox act <item-id> <action-id> [--text <text>] [--for <duration>]
 
 `ls` computes the items from Herdr's terminals each time it runs; the inbox
 keeps no state of its own. A `blocked` agent gets an item that jumps to it; a
-`done` or `idle` agent gets one item per ask in its `inbox.ask` label for its
+`done`, `idle` or `error` agent gets one item per ask in its `inbox.ask` label for its
 current turn, or, with no such label, an item showing the last lines of its
 screen. For a harness it knows (Claude Code), those lines leave out the
 harness's own interface below the agent's output: the input box, its footer,
