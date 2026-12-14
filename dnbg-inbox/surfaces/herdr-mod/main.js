@@ -152,12 +152,13 @@ export default class Inbox extends View {
 
   button(id, label, onClick, disabled) {
     const t = theme();
-    // A label wider than its card, such as a long picker option, is cut short
-    // with an ellipsis: the card lists each option in full above its buttons.
-    return h_flex().id(id).h(22).px(8).max_w_full().min_w_0().items_center().rounded(6).border_1().border_color(t.input)
-      .bg(t.raised).text_size(11.5).text_color(disabled ? t.dim : t.foreground)
-      .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(onClick))
-      .child(div().min_w_0().truncate().child(label));
+    // A label wider than the row, such as a long picker option, wraps within
+    // it. The fill is a tint, so a button stands out from whichever surface
+    // holds it, a card or a group header.
+    return h_flex().id(id).min_h(22).py(3).px(8).max_w_full().min_w_0().items_center().rounded(6).border_1().border_color(t.input)
+      .bg(t.hover).text_size(11.5).text_color(disabled ? t.dim : t.foreground)
+      .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.selected)).on_click(onClick))
+      .child(div().min_w_0().child(label));
   }
 
   // The buttons of one card or group header, with what a pending press of
