@@ -626,14 +626,15 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
   [ ! -e "$TMP/state/dnbg-plugins/claude/s1/picker-notify" ]
 }
 
-# --- write-inbox-ask: the turn-end hook ---------------------------------------
+# --- write-inbox-ask: the turn-end and turn-start hook -----------------------
 #
-# A fake `hc` stands in for Herdr: `get` prints the terminal's turn, 6, or fails
-# with HC_FAIL=get, and `label` records its value in $TMP/label, or fails with
-# HC_FAIL=label. The label is for turn 7, the turn Herdr advances to once the
-# agent goes done. Each case under tests/fixtures/inbox-ask is a turn's final
-# message, <case>.md, and the label it writes, <case>.json, which the inbox
-# core's TestDnbgTurnEndLabels validates against the ask-label schema.
+# A fake `hc` stands in for Herdr: `get` prints the terminal, with $HC_ASK as
+# its `inbox.ask` label when set, or fails with HC_FAIL=get, and `label`
+# records its value in $TMP/label, or fails with HC_FAIL=label. With no label
+# counting turns on the terminal, a turn end writes turn 1. Each case under
+# tests/fixtures/inbox-ask is a turn's final message, <case>.md, and the label
+# it writes, <case>.json, which the inbox core's TestDnbgTurnEndLabels validates
+# against the ask-label schema.
 
 INBOX_ASK="$BATS_TEST_DIRNAME/fixtures/inbox-ask"
 
@@ -643,7 +644,8 @@ fake_hc() {
 #!/usr/bin/env bash
 [ "${HC_FAIL:-}" = "$1" ] && exit 1
 case "$1" in
-  get) printf '{"address":"%s","turn":6}\n' "$4" ;;
+  get) jq -cn --arg a "$4" --arg ask "${HC_ASK-}" \
+         '{address: $a, turn: 6, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end)}' ;;
   label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
 HC
@@ -656,18 +658,35 @@ stop_payload() {  # <message-file> [agent-id]
      + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
 }
 
+prompt_payload() {  # <prompt> [agent-id]
+  jq -cn --arg p "$1" --arg a "${2-}" \
+    '{hook_event_name:"UserPromptSubmit", session_id:"s1", prompt:$p}
+     + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
+}
+
 # TERMINAL=none runs it with HC_TERMINAL_ID unset, as outside Herdr.
-turn_end() {  # <message-file> [agent-id]
+run_inbox_hook() {  # <payload-file>
   fake_hc
   local terminal=(HC_TERMINAL_ID=t3)
   [ "${TERMINAL:-}" = none ] && terminal=(-u HC_TERMINAL_ID)
-  stop_payload "$@" > "$TMP/payload.json"
   run env "${terminal[@]}" XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" \
-    PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" \
-    "$HOOKS/adapters/claude.sh" check write-inbox-ask < "$TMP/payload.json"
+    PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" HC_ASK="${HC_ASK-}" \
+    "$HOOKS/adapters/claude.sh" check write-inbox-ask < "$1"
 }
 
-@test "turn-end: each closing line writes its label on the terminal, for its turn" {
+turn_end() {  # <message-file> [agent-id]
+  stop_payload "$@" > "$TMP/payload.json"
+  run_inbox_hook "$TMP/payload.json"
+}
+
+turn_start() {  # [agent-id]
+  prompt_payload "<task-notification>done</task-notification>" "${1-}" > "$TMP/payload.json"
+  run_inbox_hook "$TMP/payload.json"
+}
+
+written_label() { cut -d= -f2- "$TMP/label"; }
+
+@test "turn-end: each closing line writes its label on the terminal, for the turn that ended" {
   local md n=0
   for md in "$INBOX_ASK"/*.md; do
     rm -f "$TMP/label"
@@ -724,23 +743,58 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
     '["check","https://github.com/o/r/pull/4"]' ]
 }
 
-@test "turn-end: outside Herdr the hook writes nothing" {
+@test "turn-end: the turn is one past the label's own count, which Herdr's turn does not touch" {
+  HC_ASK='{"version":1,"writer":"dnbg","turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/none.md"
+  [ "$(written_label | jq -c '[.turn, .ended]')" = '[5,true]' ]
+  HC_ASK='{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/none.md"
+  [ "$(written_label | jq -c '[.turn, .ended]')" = '[6,true]' ]
+  # A label in Herdr's count, or none that parses, starts the count again.
+  local ask
+  for ask in '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' '{' \
+    '{"version":1,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}'; do
+    HC_ASK=$ask turn_end "$INBOX_ASK/none.md"
+    [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[1,true]' ]
+  done
+}
+
+@test "turn-start: marks the label's turn as over, with no asks" {
+  HC_ASK="$(jq -c . "$INBOX_ASK/merge.json" | jq -c '.turn = 5')" turn_start
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
+  # With no label counting turns, its count starts at 0.
+  HC_ASK= turn_start
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":0,"ended":false,"asks":[]}' ]
+}
+
+@test "turn-end and turn-start: outside Herdr the hook writes nothing" {
   TERMINAL=none turn_end "$INBOX_ASK/merge.md"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
-}
-
-@test "turn-end: in a dispatched agent the hook writes nothing" {
-  turn_end "$INBOX_ASK/merge.md" a1
+  TERMINAL=none turn_start
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
 }
 
-@test "turn-end: a failing hc lets the turn end" {
+@test "turn-end and turn-start: in a dispatched agent the hook writes nothing" {
+  turn_end "$INBOX_ASK/merge.md" a1
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+  turn_start a1
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+}
+
+@test "turn-end and turn-start: a failing hc lets the turn end and the prompt in" {
   HC_FAIL=get turn_end "$INBOX_ASK/merge.md"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
   HC_FAIL=label turn_end "$INBOX_ASK/merge.md"
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  HC_FAIL=get turn_start
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$TMP/label" ]
+  HC_FAIL=label turn_start
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
@@ -748,10 +802,10 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   : > "$TMP/empty.md"
   turn_end "$TMP/empty.md"
   [ "$status" -eq 0 ]
-  [ "$(cut -d= -f2- "$TMP/label")" = '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":1,"ended":true,"asks":[]}' ]
 }
 
-@test "the adapter runs a check on Stop as turn-end, with the final message" {
+@test "the adapter runs a check on Stop as turn-end, with the final message, and on UserPromptSubmit as turn-start" {
   mkdir -p "$TMP/hooks/checks" "$TMP/hooks/adapters"
   cp "$HOOKS/adapters/claude.sh" "$TMP/hooks/adapters/"
   ln -s "$HOOKS/../scripts" "$TMP/scripts"
@@ -762,6 +816,9 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   XDG_STATE_HOME="$TMP/state" run "$TMP/hooks/adapters/claude.sh" check spy <<<"$(stop_payload "$TMP/msg.md")"
   [ "$status" -eq 0 ]
   [ "$(cat "$TMP/seen")" = "turn-end|0|$(cat "$TMP/msg.md")" ]
+  XDG_STATE_HOME="$TMP/state" run "$TMP/hooks/adapters/claude.sh" check spy <<<"$(prompt_payload "next")"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TMP/seen")" = "turn-start|0|" ]
 }
 
 # --- missing dependencies: the gates must fail open --------------------------
@@ -828,6 +885,11 @@ run_hook_without_jq() {  # <hook-script> <payload>
 @test "with jq missing, the turn-end hook does not keep the turn going" {
   printf '**Your move:** merge.\n' > "$TMP/msg.md"
   run_hook_without_jq write-inbox-ask.sh "$(stop_payload "$TMP/msg.md")"
+  [ "$status" -ne 2 ]
+}
+
+@test "with jq missing, the turn-start hook does not refuse the prompt" {
+  run_hook_without_jq write-inbox-ask.sh "$(prompt_payload next)"
   [ "$status" -ne 2 ]
 }
 

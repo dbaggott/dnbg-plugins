@@ -1,7 +1,8 @@
 {
   "version": 1,
   "writer": "dnbg",
-  "turn": 7,
+  "turn": 1,
+  "ended": true,
   "asks": [
     {
       "kind": "merge",
