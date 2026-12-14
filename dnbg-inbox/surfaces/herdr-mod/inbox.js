@@ -179,10 +179,10 @@ export function bannerPlan({ delivered, seen, keys, active }) {
 }
 
 // terminal-notifier reads each value as a property list, so a value whose
-// first character starts one is misread unless escaped with a backslash.
-// Only the first character needs it.
+// first character starts one is misread unless escaped with a backslash, and
+// a leading backslash is dropped. Only the first character needs it.
 export function notifierValue(text) {
-  return /^[[({<"]/.test(text) ? `\\${text}` : text;
+  return /^[[({<"\\]/.test(text) ? `\\${text}` : text;
 }
 
 function shellQuote(s) {

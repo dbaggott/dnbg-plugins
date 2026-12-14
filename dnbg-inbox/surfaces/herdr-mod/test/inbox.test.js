@@ -207,7 +207,7 @@ test("the inbox's banners are the groups of the list with its prefix", () => {
 });
 
 test("a value starting with a property-list character is escaped, and nothing else changes", () => {
-  for (const c of ["[", "(", "{", "<", '"']) assert.equal(notifierValue(`${c}WIP] x`), `\\${c}WIP] x`);
+  for (const c of ["[", "(", "{", "<", '"', "\\"]) assert.equal(notifierValue(`${c}WIP] x`), `\\${c}WIP] x`);
   assert.equal(notifierValue("'quoted' x"), "'quoted' x");
   assert.equal(notifierValue("plain [x]"), "plain [x]");
 });
