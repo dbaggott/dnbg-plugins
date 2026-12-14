@@ -31,10 +31,9 @@ dnbg-workflow writes the inbox contract
 - **Antigravity CLI**: writes the contract at turn start and turn end. Its
   turn-end hook carries no message, so the contract is written from the
   transcript's final reply; a turn that ended without one keeps its started
-  label.
-  Session start writes nothing: Antigravity CLI runs that hook only just
-  before a new conversation's first turn starts. It runs no hook when it shows
-  a question or a permission prompt. `PreToolUse` on its question tool,
+  label. Session start writes nothing: Antigravity CLI runs that hook only
+  just before a new conversation's first turn starts. It runs no hook when it
+  shows a question or a permission prompt. `PreToolUse` on its question tool,
   `ask_question`, carries the questions and their options before the question
   shows.
 

@@ -115,14 +115,15 @@ case "${FIELDS[0]}" in
   *) DNBG_HOOK_EVENT= ;;
 esac
 # Stop carries no message, but the transcript's last step is the turn's final
-# response when the turn ended on one. When it did not, as at a /compact or a
-# turn cancelled mid-tool, or when agy writes its undocumented transcript in
-# another shape, the check does not run: a turn-end with no message would say
-# the turn asks nothing.
+# response, a finished one that calls no tool, when the turn ended on one.
+# When it did not, as at a /compact or a turn cancelled mid-tool, or when agy
+# writes its undocumented transcript in another shape, the check does not run:
+# a turn-end with no message would say the turn asks nothing.
 DNBG_HOOK_MESSAGE=
 if [ "$DNBG_HOOK_EVENT" = turn-end ]; then
   DNBG_HOOK_MESSAGE=$(tail -n 1 "${FIELDS[6]}" 2>/dev/null | jq -er '
-    select(.source == "MODEL" and .type == "PLANNER_RESPONSE")
+    select(.source == "MODEL" and .type == "PLANNER_RESPONSE" and .status == "DONE"
+           and ((.tool_calls // []) | length) == 0)
     | .content | select(type == "string" and . != "")' 2>/dev/null) || exit 0
 fi
 DNBG_HOOK_CAPABILITY=

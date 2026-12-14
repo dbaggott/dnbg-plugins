@@ -359,6 +359,8 @@ response() {  # <content>
   local last
   for last in '{"step_index":4,"source":"SYSTEM","type":"CHECKPOINT","content":"# Resuming from a compaction"}' \
               "$(response '')" \
+              "$(response 'Let me run the tests.' | jq -c '.tool_calls = [{name: "run_command"}]')" \
+              "$(response 'Half a rep' | jq -c '.status = "RUNNING"')" \
               '{"step_index":6,"source":"MODEL","type":"PLANNER_RES'; do
     stop_input "$last" > "$TMP/in"
     inbox_hook "$TMP/in"
