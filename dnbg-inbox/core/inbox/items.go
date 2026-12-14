@@ -163,7 +163,7 @@ func (in *Inbox) addFacts(ctx context.Context, items []Item) {
 // with their subjects claimed but without their facts.
 //
 // An agent whose `inbox.ask` label counts turns itself and says its turn has
-// ended gets that label's asks whatever Herdr's status says short of blocked,
+// ended gets that label's asks unless Herdr reports it blocked or in error,
 // since a harness may go on reporting `working` after the turn ends, while
 // background work it started runs. Any other agent gets items by Herdr's
 // status and turn.
@@ -177,7 +177,7 @@ func (in *Inbox) TerminalItems(ctx context.Context, t herdr.Terminal) ([]Item, e
 	switch {
 	case t.Status.State == StateBlocked:
 		asks, source = []ResolvedAsk{in.blockedAsk(ctx, t)}, GenericResolver{}.Name()
-	case ended:
+	case ended && t.Status.State != StateError:
 		asks, source, turn = labelAsks(l), LabelResolver{}.Name(), WriterTurn(l.Turn)
 	case t.Status.State == StateDone, t.Status.State == StateIdle, t.Status.State == StateError:
 		snap := Snapshot{Terminal: t, Screen: in.screen(ctx, t.Address)}

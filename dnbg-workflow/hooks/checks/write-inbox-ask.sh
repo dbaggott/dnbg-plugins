@@ -34,7 +34,7 @@ command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
 # The label's last turn, 0 when no label counting turns is there.
 TURN=$(hc get --json -- "$HC_TERMINAL_ID" 2>/dev/null | jq -e '
   (.labels["inbox.ask"] // "" | fromjson? // {})
-  | if (.ended | type) == "boolean" and (.turn | type) == "number" and .turn >= 0 and .turn == (.turn | floor)
+  | if type == "object" and (.ended | type) == "boolean" and (.turn | type) == "number" and .turn >= 0 and .turn == (.turn | floor)
     then .turn else 0 end') || exit 0
 
 case "${DNBG_HOOK_EVENT:-}" in

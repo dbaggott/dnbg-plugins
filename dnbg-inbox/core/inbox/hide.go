@@ -8,8 +8,8 @@ import (
 )
 
 // Dismiss and snooze live in labels on the agent's terminal, each keyed to
-// the turn key (TerminalItems) it was pressed in, so a new turn brings the
-// cards back.
+// the turn key (HerdrTurn or WriterTurn) it was pressed in, so a new turn
+// brings the cards back. A dismiss label's value is that turn key.
 const (
 	dismissedPrefix = "inbox.dismissed."
 	snoozedPrefix   = "inbox.snoozed."
@@ -22,9 +22,6 @@ func DismissedKey(position string) string { return dismissedPrefix + position }
 
 // SnoozedKey is the label that snoozes the ask at position.
 func SnoozedKey(position string) string { return snoozedPrefix + position }
-
-// DismissedValue is a dismiss label's value: the turn key it was pressed in.
-func DismissedValue(turn string) string { return turn }
 
 // SnoozedValue is a snooze label's value: the turn key it was pressed in and
 // the time, in Unix milliseconds, it lasts until.
@@ -41,7 +38,7 @@ func Visible(items []Item, t herdr.Terminal, nowMs int64) []Item {
 		if snoozed(t.Labels[SnoozedAgentKey], it.turn, nowMs) || snoozed(t.Labels[SnoozedKey(pos)], it.turn, nowMs) {
 			continue
 		}
-		if dismissed, ok := t.Labels[DismissedKey(pos)]; ok && dismissed == DismissedValue(it.turn) {
+		if dismissed, ok := t.Labels[DismissedKey(pos)]; ok && dismissed == it.turn {
 			continue
 		}
 		out = append(out, it)

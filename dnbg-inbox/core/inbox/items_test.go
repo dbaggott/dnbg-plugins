@@ -392,6 +392,15 @@ func TestLabelThatCountsTurns(t *testing.T) {
 		}
 	})
 
+	t.Run("an agent in error gets its error card", func(t *testing.T) {
+		f := newFakeHC(agent("t1", StateError, 3, map[string]string{AskLabelKey: writerLabel(t, 5, true)}))
+		f.screens["t1"] = "API Error\n"
+		got := items(t, f, now)
+		if len(got) != 1 || got[0].ID != "t1:3:g" || got[0].Ask.Text != "API Error" {
+			t.Fatalf("items = %+v, want the one generic card showing the error", got)
+		}
+	})
+
 	t.Run("two turn ends with no Herdr turn between them are two turns", func(t *testing.T) {
 		f := newFakeHC(agent("t1", StateWorking, 3, map[string]string{AskLabelKey: writerLabel(t, 5, true)}))
 		res := f.inbox().Act(t.Context(), Press{ItemID: "t1:w5:0", ActionID: ActDismiss}, start)

@@ -17,7 +17,7 @@ type ItemList struct {
 // Item is one ask of one agent's current turn.
 type Item struct {
 	// ID is "<address>:<turn>:<position>", where turn is the item's turn key
-	// (TurnKey) and position is the ask's index in its label, or "g" for an
+	// (HerdrTurn or WriterTurn) and position is the ask's index in its label, or "g" for an
 	// item no label wrote.
 	ID      string   `json:"id"`
 	Agent   Agent    `json:"agent"`
