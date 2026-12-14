@@ -177,41 +177,41 @@ is a performer; the core reads only these parts of their output:
 Each principle keeps its number for good: departures and PRs cite them, so a
 retired one leaves a gap.
 
-1. **A card is a next step an agent declared, through the contract, for a turn
-   its writer says has ended.** Only the agent knows whether its turn needs the
-   operator, and Herdr's status cannot tell an agent that stopped from one
-   waiting on its own background work (D1).
-2. **Herdr's status makes a card only where the agent cannot declare: blocked
-   at a prompt, failed, or stopped after a turn without the contract.** A
-   blocked or failed agent needs the operator whatever its label says, so
-   blocked and error override the label (D1, D4).
-3. **An ended turn with no asks gets no card, whatever Herdr's status.** A main
-   session ends turns to wait on its subagents, and only its writer can say it
-   owes nothing then (D3).
-4. **The contract is the interface, and the core knows nothing of any writer or
-   workflow.** Any agent that writes the contract works with the inbox, and
-   what a press does depends on the subject, not on who asked (D2, D10).
-5. **Card text never comes from parsing the screen. The screen is read only for
-   picker buttons.** A per-harness screen grammar breaks whenever its harness
-   changes its look, and the agent's own declaration is exact (D5).
-6. **One function decides an agent's cards, and one builds every card's
-   buttons.** "Does this agent get a card" decided in several places is how
-   the card logic grew by patches (D13); one table can be tested row by row.
-7. **A card's key comes from its content, not its position.** A dismissal must
-   never land on a card the operator has not seen (D6).
-8. **A dismissal lasts its turn, and a snooze lasts until its deadline, across
-   turns.** A re-raised ask is still needed, and a snooze is the operator
-   choosing a time (D7, D12).
-9. **Hiding lives in one label per agent, pruned on each write.** Content keys
-   are unbounded, so a label per key would pile up on the terminal (D8).
-10. **Merge runs no agent-written text: the core runs the installed performer
-    with the PR URL, and the card shows the command composed when it is
-    listed.** An agent's command can be hours stale or carry injected content,
-    and what the operator reads should be what runs (D9).
-11. **Each fact has one home, and every other document links to it.** The
-    contract's rules live in `protocol/`; the decision table, card identity and
-    hiding, the press model and the performer's interface live here. A copy
-    that drifts is a document agents are told to follow (D13).
+- **P1. A card is a next step an agent declared, through the contract, for a
+  turn its writer says has ended.** Only the agent knows whether its turn needs
+  the operator, and Herdr's status cannot tell an agent that stopped from one
+  waiting on its own background work (D1).
+- **P2. Herdr's status makes a card only where the agent cannot declare: blocked
+  at a prompt, failed, or stopped after a turn without the contract.** A blocked
+  or failed agent needs the operator whatever its label says, so blocked and
+  error override the label (D1, D4).
+- **P3. An ended turn with no asks gets no card, whatever Herdr's status.** A
+  main session ends turns to wait on its subagents, and only its writer can say
+  it owes nothing then (D3).
+- **P4. The contract is the interface, and the core knows nothing of any writer
+  or workflow.** Any agent that writes the contract works with the inbox, and
+  what a press does depends on the subject, not on who asked (D2, D10).
+- **P5. Card text never comes from parsing the screen. The screen is read only
+  for picker buttons.** A per-harness screen grammar breaks whenever its harness
+  changes its look, and the agent's own declaration is exact (D5).
+- **P6. One function decides an agent's cards, and one builds every card's
+  buttons.** "Does this agent get a card" decided in several places is how the
+  card logic grew by patches (D13); one table can be tested row by row.
+- **P7. A card's key comes from its content, not its position.** A dismissal
+  must never land on a card the operator has not seen (D6).
+- **P8. A dismissal lasts its turn, and a snooze lasts until its deadline,
+  across turns.** A re-raised ask is still needed, and a snooze is the operator
+  choosing a time (D7, D12).
+- **P9. Hiding lives in one label per agent, pruned on each write.** Content
+  keys are unbounded, so a label per key would pile up on the terminal (D8).
+- **P10. Merge runs no agent-written text: the core runs the installed performer
+  with the PR URL, and the card shows the command composed when it is listed.**
+  An agent's command can be hours stale or carry injected content, and what the
+  operator reads should be what runs (D9).
+- **P11. Each fact has one home, and every other document links to it.** The
+  contract's rules live in `protocol/`; the decision table, card identity and
+  hiding, the press model and the performer's interface live here. A copy that
+  drifts is a document agents are told to follow (D13).
 
 ## Departures
 
@@ -224,15 +224,16 @@ removes it:
   https://github.com/dbaggott/dnbg-plugins/issues/268.
 - **P11.** The contract's writer rules are not written down; parts of them are
   in the schema's descriptions and in the comments of dnbg's writer
-  (`dnbg-workflow/hooks/checks/write-inbox-ask.sh`). Removed by
+  (`dnbg-workflow/hooks/checks/write-inbox-ask.sh`). Its session-start write is
+  in neither, and dnbg's writer does not make it, so a new session shows the
+  previous session's asks. Removed by
   https://github.com/dbaggott/dnbg-plugins/issues/268.
 - **P3.** dnbg's writer makes an ask of `**Your move:** nothing`
   (`write-inbox-ask.sh`). Removed by
   https://github.com/dbaggott/dnbg-plugins/issues/268.
 - **P8.** dnbg's writer raises the turn at turn end, not turn start, so a turn
   that never ends shares the previous turn's number and a dismissal outlives
-  its turn. It writes nothing at a new session's start, so a new session shows
-  the previous session's asks (`write-inbox-ask.sh`). Removed by
+  its turn (`write-inbox-ask.sh`). Removed by
   https://github.com/dbaggott/dnbg-plugins/issues/268.
 - **P6.** The card decision is split across three paths in `TerminalItems`
   (`core/inbox/items.go`): a blocked agent, an ended label, and the resolvers
