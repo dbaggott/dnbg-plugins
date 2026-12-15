@@ -87,8 +87,11 @@ data class Machine(
 ) {
     val items: List<Item> get() = list?.items.orEmpty()
 
-    /** What was not sent on cards that have left the list. Each stays until the operator dismisses it. */
-    val left: List<Unsent> get() = unsent.filter { it.on == null }
+    /** What the cards and buttons of the last list are on: each card and each agent, as [shownOn] names them. */
+    private val places: Set<String> get() = items.flatMap { listOf(it.id, it.agent.address) }.toSet()
+
+    /** What was not sent on cards that are not in the list. Each stays until the operator dismisses it. */
+    val left: List<Unsent> get() = unsent.filter { it.on == null || it.on !in places }
 
     /** The texts not sent on the card or agent [on]. */
     fun drafts(on: String): List<Unsent> = unsent.filter { it.on == on && it.text != null }
@@ -105,9 +108,9 @@ data class Machine(
      * What was not sent on a card that left stays behind.
      */
     fun read(list: ItemList, at: Long, ended: Set<Long>): Machine {
-        val shown = list.items.flatMap { listOf(it.id, it.agent.address) }.toSet()
-        return copy(
-            list = list,
+        val read = copy(list = list)
+        val shown = read.places
+        return read.copy(
             readAt = at,
             link = Link.Reachable,
             presses = presses
@@ -141,13 +144,13 @@ data class Machine(
 
     /**
      * The machine with a press made on a notification kept: it did nothing for
-     * [reason], or may have, with [mayHaveArrived]. Its card may have left since the last list, which was
-     * read while the app was open.
+     * [reason], or may have reached the agent, with [mayHaveArrived]. The last
+     * list was read while the app was open, so it can lack the press's card,
+     * and the next says whether that is still there.
      */
     fun keep(press: NotificationPress, text: String?, reason: String, mayHaveArrived: Boolean): Machine {
-        val on = press.card.takeIf { id -> items.any { it.id == id } }
-        val number = unsent.find { on != null && it.on == on && it.action == press.button.id }?.number ?: nextNumber()
-        val kept = Unsent(number, press.agent, press.button.id, press.button.label, text, reason, mayHaveArrived, on)
+        val number = unsent.find { it.on == press.card && it.action == press.button.id }?.number ?: nextNumber()
+        val kept = Unsent(number, press.agent, press.button.id, press.button.label, text, reason, mayHaveArrived, press.card)
         return copy(unsent = unsent.filterNot { it.number == number } + kept)
     }
 

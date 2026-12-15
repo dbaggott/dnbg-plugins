@@ -392,6 +392,19 @@ class InboxTest {
     }
 
     @Test
+    fun `a notification's reply is on its card once a list has that, and in the queue's line until then`() {
+        val item = Examples.list("item-list.json").item("old-flag")
+        val press = NotificationPress("enoki", item.id, "agent", CardButton("reply", "Reply", "text"), "Drop it")
+        val closed = Machine("enoki").keep(press, "Drop it", "no answer", mayHaveArrived = true)
+        assertEquals(listOf("Drop it"), closed.left.map { it.text })
+        val opened = closed.read(ItemList(items = listOf(item)), 1, emptySet())
+        assertEquals(listOf("Drop it"), opened.drafts(item.id).map { it.text })
+        assertTrue(opened.left.isEmpty())
+        val gone = opened.read(ItemList(items = emptyList()), 2, emptySet())
+        assertEquals(listOf("Drop it"), gone.left.map { it.text })
+    }
+
+    @Test
     fun `a removed machine's cards go`() = following("enoki", "cremini") { inbox ->
         inbox.read()
         inbox.remove("cremini")
