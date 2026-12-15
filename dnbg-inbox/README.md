@@ -104,7 +104,8 @@ Mac's tailnet name, in the `server` key of `~/.config/dnbg-inbox/config.json`.
 It installs the launchd agent `dev.dnbg.inbox-server`, which runs
 `dnbg-inbox serve` from login on and starts it again if it fails, and publishes
 it at `https://<this Mac's tailnet name>:8738`, leaving your other
-`tailscale serve` entries as they are. Every later run, with or without
+`tailscale serve` entries as they are. The first request can take half a minute,
+while Tailscale gets the certificate. Every later run, with or without
 `--serve`, restarts an installed server with the new core, waiting for a
 running press to finish. Run it with `--serve` again after the Mac's tailnet
 name or login changes. The server logs to
