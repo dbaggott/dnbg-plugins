@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -159,13 +160,13 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
     LazyColumn(
         Modifier.fillMaxSize().nestedScroll(moves.scrolling),
         list,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
     ) {
         items(away, key = ::itemKey) { machine ->
             val failed = machine.link is Link.Failed
             Text(
                 "${machineName(machine.host)}: ${linkText(machine)}",
+                Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -178,10 +179,10 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
         for (group in groups) {
             val machine = machines.first { it.host == group.key.host }
             item(key = itemKey(group)) {
-                Box(Modifier.pressedOnlyStill(moves, itemKey(group))) { GroupHeader(group, machine, onPress) }
+                AgentBox(Modifier.pressedOnlyStill(moves, itemKey(group)), top = true) { GroupHeader(group, machine, onPress) }
             }
             items(group.cards, key = ::itemKey) {
-                Box(Modifier.pressedOnlyStill(moves, itemKey(it))) { ItemCard(it, onPress) }
+                AgentBox(Modifier.pressedOnlyStill(moves, itemKey(it)), bottom = it == group.cards.last()) { ItemCard(it, onPress) }
             }
         }
     }
@@ -191,20 +192,47 @@ private fun itemKey(machine: Machine) = "machine ${machine.host}"
 private fun itemKey(group: Group) = "agent ${group.key}"
 private fun itemKey(card: Card) = "card ${card.key}"
 
-/** An agent: its status, title and place, with its own buttons. */
+/**
+ * A part of the box that holds an agent's header and its cards. The header and
+ * each card are items of the list of their own, so each draws its part: the
+ * first the box's [top], the last its [bottom] and the space to the next agent.
+ */
+@Composable
+private fun AgentBox(modifier: Modifier, top: Boolean = false, bottom: Boolean = false, content: @Composable () -> Unit) {
+    val round = 20.dp
+    val shape = RoundedCornerShape(
+        topStart = if (top) round else 0.dp,
+        topEnd = if (top) round else 0.dp,
+        bottomStart = if (bottom) round else 0.dp,
+        bottomEnd = if (bottom) round else 0.dp,
+    )
+    Box(
+        modifier
+            .padding(bottom = if (bottom) 20.dp else 0.dp)
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+    ) { content() }
+}
+
+/** An agent: its status, title and place, with its own buttons beside them, lighter than its cards'. */
 @Composable
 private fun GroupHeader(group: Group, machine: Machine, onPress: OnPress) {
     val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, onPress)
-    Column(Modifier.padding(top = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(start = 8.dp, top = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(statusColor(group.agent.status), CircleShape))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(agentTitle(group.agent), style = MaterialTheme.typography.titleMedium)
                 Muted(placeLine(group.key.host, group.agent))
                 if (machine.link != Link.Reachable && machine.readAt != null) Muted("As of ${timeText(machine.readAt)}")
             }
+            for (action in buttons.actions) {
+                TextButton({ buttons.run(action) }, enabled = buttons.enabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text(action.label)
+                }
+            }
         }
-        ButtonRow(buttons)
         Pending(buttons)
     }
 }
