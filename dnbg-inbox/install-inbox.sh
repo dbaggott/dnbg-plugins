@@ -34,8 +34,16 @@ while [ $# -gt 0 ]; do
 done
 
 src=$here
-if $from_main && common=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
-  src="$(dirname "$common")/dnbg-inbox"
+if $from_main; then
+  # The first entry of git worktree list is the main checkout, or the bare
+  # repository when there is none.
+  main=$(git -C "$here" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+  if [ -n "$main" ] && [ -d "$main/dnbg-inbox/core" ]; then
+    src="$main/dnbg-inbox"
+  else
+    echo "install-inbox.sh: found no main checkout with dnbg-inbox/core; pull it, or run with --here to install from $here" >&2
+    exit 1
+  fi
 fi
 
 left=0
@@ -49,8 +57,10 @@ command -v go >/dev/null || { echo "install-inbox.sh: go is not on PATH" >&2; ex
 mkdir -p "$bin"
 (cd "$src/core" && GOBIN="$bin" go install ./cmd/dnbg-inbox)
 say "installed $bin/dnbg-inbox from $src"
+# Between markers, so that what the login shell's startup files print is not
+# taken for part of the PATH.
 # shellcheck disable=SC2016 # expanded by the login shell
-login_path=$("${SHELL:-/bin/zsh}" -lc 'printf %s "$PATH"')
+login_path=$("${SHELL:-/bin/zsh}" -lc 'printf "\n<path>%s</path>\n" "$PATH"' | sed -n 's|^<path>\(.*\)</path>$|\1|p')
 case ":$login_path:" in
   *":$bin:"*) ;;
   *) todo "$bin is not on your login shell's PATH; add it, or rerun with DNBG_INBOX_BIN set to a folder that is" ;;
@@ -58,17 +68,12 @@ esac
 PATH=$login_path command -v hc >/dev/null || todo "Herdr's hc is not on your login shell's PATH"
 PATH=$login_path command -v gh >/dev/null || todo "gh is not on your login shell's PATH; cards about pull requests need it"
 
-# The merge performer is dnbg-workflow's to record, from the harness that
-# installed it.
-record="${XDG_CONFIG_HOME:-$HOME/.config}/dnbg-inbox/config.json"
-if ! jq -e '.performer? | strings' "$record" >/dev/null 2>&1; then
-  todo "no merge performer recorded in $record; run dnbg-workflow's setup (/dnbg-workflow:setup) so merge cards offer Merge"
-fi
-
-if ! command -v herdr-app >/dev/null; then
+if [ ! -d /Applications/Herdr.app ]; then
   say "Herdr is not installed here, so the core is all this machine needs"
   exit "$left"
 fi
+# The mod runs herdr-app to show an agent from a banner's click.
+PATH=$login_path command -v herdr-app >/dev/null || { todo "herdr-app is not on your login shell's PATH"; exit "$left"; }
 
 # The mod.
 mods="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"
