@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
-  liveKeys, notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, whereLine,
+  listedOptions, liveKeys, notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, whereLine,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -332,4 +332,11 @@ test("an agent's place drops the space when it repeats the title", () => {
 test("Open is found among a card's actions only as a navigate action", () => {
   assert.equal(openAction([{ id: "reply", kind: "effect" }]), undefined);
   assert.deepEqual(openAction([{ id: "open", kind: "navigate" }]), { id: "open", kind: "navigate" });
+});
+
+test("a card lists only the options no button carries", () => {
+  const options = ["Apple", "Banana"];
+  assert.deepEqual(listedOptions(options, [{ label: "Apple" }, { label: "Banana" }, { label: "Jump" }]), []);
+  assert.deepEqual(listedOptions(options, [{ label: "Reply" }, { label: "Jump" }]), options);
+  assert.deepEqual(listedOptions(undefined, [{ label: "Jump" }]), []);
 });

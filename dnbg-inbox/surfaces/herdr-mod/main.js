@@ -10,7 +10,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
-import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, liveKeys, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
+import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, liveKeys, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, listedOptions, whereLine } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -357,14 +357,15 @@ export default class Inbox extends View {
         .on_click((_e, cx) => { cx.stop_propagation(); this.press(cx, card.key, item.id, group.machine, open); })
         .child(svg("mods/dnbg-inbox/open.svg").size(11).flex_none()));
     const pending = this.pendingRow(card.key, item.id, group.machine);
+    const options = listedOptions(item.ask.options, card.actions);
     const body = v_flex().flex_1().min_w_0().gap(8).py(10).pl(10).pr(12)
       .when(Boolean(title), (el) => el.child(v_flex().gap(2)
         .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(title.value))
         .child(ref)))
       .when(!title && Boolean(item.subject), (el) => el.child(ref))
       .child(ask.text_size(title ? 12.5 : 13).text_color(title ? t.muted : t.foreground))
-      .when(Boolean(item.ask.options?.length), (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
-        .children(item.ask.options.map((o, i) => h_flex().gap(6)
+      .when(options.length > 0, (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
+        .children(options.map((o, i) => h_flex().gap(6)
           .child(div().flex_none().text_color(t.dim).child(`${i + 1}.`)).child(div().min_w_0().child(o))))))
       .when(Boolean(item.ask.command), (el) => el.child(div().px(8).py(6).rounded(5).bg(t.canvas)
         .font_family(settings().font_family ?? "JetBrains Mono").text_size(11.5).text_color(t.muted).child(item.ask.command)))
