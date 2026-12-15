@@ -27,8 +27,10 @@ func (prProvider) Facts(context.Context, string) []Fact { return nil }
 type fakePerformer struct {
 	absent  bool
 	compose MergeCommand
-	res     ActResult
-	urls    []string
+	// composeErr fails the composing.
+	composeErr error
+	res        ActResult
+	urls       []string
 }
 
 func (p *fakePerformer) Installed() bool { return !p.absent }
@@ -37,7 +39,7 @@ func (p *fakePerformer) Compose(context.Context, string) (MergeCommand, error) {
 	if p.absent {
 		return MergeCommand{}, errors.New("no merge performer is installed; run setup")
 	}
-	return p.compose, nil
+	return p.compose, p.composeErr
 }
 
 func (p *fakePerformer) Merge(_ context.Context, url string) ActResult {
@@ -116,8 +118,8 @@ func TestMergeWithoutPerformer(t *testing.T) {
 				t.Fatalf("items = %+v, %v", its, err)
 			}
 			it := its[0]
-			if it.offers(ActMerge) || it.Ask.Command != "" {
-				t.Errorf("merge offered %v, command %q, want neither", it.offers(ActMerge), it.Ask.Command)
+			if it.Offers(ActMerge) || it.Ask.Command != "" {
+				t.Errorf("merge offered %v, command %q, want neither", it.Offers(ActMerge), it.Ask.Command)
 			}
 			if f := it.Subject.Facts; len(f) == 0 || f[len(f)-1].Name != FactMerge || !strings.Contains(f[len(f)-1].Value, "no merge performer is installed") {
 				t.Errorf("facts = %+v, want a merge fact saying no performer is installed", f)
@@ -151,5 +153,26 @@ func TestMergeStaleRunsNothing(t *testing.T) {
 	res := mergeInbox(f, m).Act(t.Context(), Press{ItemID: id("t1", "w6", "m"), ActionID: ActMerge}, time.UnixMilli(now))
 	if res.Result != ResultStale || len(m.urls) != 0 {
 		t.Errorf("result = %+v, merged %q", res, m.urls)
+	}
+}
+
+// A card is marked as having lost Merge to a failed read only when one did it.
+func TestMergeUnread(t *testing.T) {
+	for name, c := range map[string]struct {
+		p    *fakePerformer
+		want bool
+	}{
+		"composed":         {&fakePerformer{compose: MergeCommand{Form: "plain", Command: "gh pr merge"}}, false},
+		"nothing to merge": {&fakePerformer{compose: MergeCommand{Form: FormNone, Reason: "not approved"}}, false},
+		"GitHub unread":    {&fakePerformer{composeErr: context.DeadlineExceeded}, true},
+		"no performer":     {&fakePerformer{absent: true}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: mergeLabel(t, writer, KindMerge, mergePR)}))
+			its, _, err := mergeInbox(f, c.p).Items(t.Context(), now)
+			if err != nil || its[0].MergeUnread != c.want {
+				t.Errorf("MergeUnread = %v (%v), want %v", its[0].MergeUnread, err, c.want)
+			}
+		})
 	}
 }

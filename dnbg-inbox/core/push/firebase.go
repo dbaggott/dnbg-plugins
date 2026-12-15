@@ -120,7 +120,11 @@ func (f *Firebase) Send(ctx context.Context, m Message) error {
 func sendError(err error) error {
 	var refused *oauth2.RetrieveError
 	if errors.As(err, &refused) {
-		return fmt.Errorf("Google refused this machine's Firebase key: HTTP %d %s", refused.Response.StatusCode, refused.ErrorCode)
+		var answer struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(refused.Body, &answer)
+		return fmt.Errorf("Google refused this machine's Firebase key: HTTP %d %s", refused.Response.StatusCode, answer.Error)
 	}
 	return fmt.Errorf("could not send to Firebase: %w", err)
 }

@@ -317,15 +317,15 @@ func TestOneTerminalDoesNotHideTheRest(t *testing.T) {
 	f := newFakeHC(agent("t1", StateBlocked, 1, nil), agent("t2", StateIdle, 1, nil), agent("t3", StateBlocked, 1, nil))
 	f.listed = []string{"t0"}
 	f.fail["t2"] = true
-	its, errs, err := f.inbox().Items(t.Context(), now)
+	its, unread, err := f.inbox().Items(t.Context(), now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := len(its); got != 2 || its[0].Agent.Address != "t1" || its[1].Agent.Address != "t3" {
 		t.Errorf("ids = %v", ids(its))
 	}
-	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "fake failure") {
-		t.Errorf("errs = %v, want t2's failure alone", errs)
+	if len(unread) != 1 || unread[0].Address != "t2" || !strings.Contains(unread[0].Error(), "fake failure") {
+		t.Errorf("unread = %v, want t2 alone, with its failure", unread)
 	}
 }
 

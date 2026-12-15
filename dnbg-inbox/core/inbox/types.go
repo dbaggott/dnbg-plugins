@@ -32,6 +32,10 @@ type Item struct {
 	Actions []Action `json:"actions"`
 	// Source is SourceLabel or SourceStatus.
 	Source string `json:"source"`
+	// MergeUnread reports that the card would offer Merge, had its command
+	// been composed: reading GitHub failed. It says nothing about whether the
+	// pull request can be merged.
+	MergeUnread bool `json:"-"`
 
 	// turn is the item's turn key, HerdrTurn or WriterTurn, a part of ID.
 	turn string
@@ -41,6 +45,8 @@ type Item struct {
 	provider SubjectProvider
 	// picker is the picker whose options are among Actions, if any.
 	picker *Picker
+	// screenErr is why the agent's screen could not be read, if it could not.
+	screenErr error
 }
 
 // Agent is the terminal an item belongs to.
@@ -184,6 +190,58 @@ type ActResult struct {
 	Version int    `json:"version"`
 	Result  string `json:"result"`
 	Message string `json:"message,omitempty"`
+}
+
+// RegisterRequest is a phone asking the server for this machine's cards.
+type RegisterRequest struct {
+	// Phone is the id the app made for itself.
+	Phone string `json:"phone"`
+	// Token is the phone's push token with Firebase.
+	Token string `json:"token"`
+	// PublicKey is what its pushes are sealed for, a Tink public keyset.
+	PublicKey []byte `json:"public_key"`
+}
+
+// UnregisterRequest is a phone that no longer wants this machine's cards.
+type UnregisterRequest struct {
+	Phone string `json:"phone"`
+}
+
+// Snapshot is what a push holds: a machine's cards, in the order in which
+// they first appeared.
+type Snapshot struct {
+	Version int `json:"version"`
+	// Machine is the machine's tailnet name.
+	Machine string `json:"machine"`
+	// At is when the snapshot was made, in Unix milliseconds.
+	At    int64          `json:"at"`
+	Cards []SnapshotCard `json:"cards"`
+}
+
+// SnapshotCard is one card of a snapshot.
+type SnapshotCard struct {
+	ID string `json:"id"`
+	// Content is nil when the card is still there but the push does not say
+	// what it shows: there was no room, or it could not be read.
+	Content *CardContent `json:"content,omitempty"`
+}
+
+// CardContent is what a card's notification shows, its texts cut short.
+type CardContent struct {
+	// Title and Where name the agent and its place, as Agent does.
+	Title string `json:"title"`
+	Where string `json:"where"`
+	// Text is the first line of the ask.
+	Text    string   `json:"text"`
+	Command string   `json:"command,omitempty"`
+	Buttons []Button `json:"buttons"`
+}
+
+// Button is one of a card's own effect actions.
+type Button struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Input string `json:"input,omitempty"`
 }
 
 // WriteJSON writes v as one line of JSON, as `ls --json` and `act` print it.

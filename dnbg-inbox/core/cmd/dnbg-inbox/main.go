@@ -23,6 +23,7 @@ import (
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/github"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/herdr"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
+	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/push"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/serve"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/workflow"
 )
@@ -76,13 +77,13 @@ func ls(ctx context.Context, in *inbox.Inbox, args []string, now func() time.Tim
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return 2
 	}
-	items, errs, err := in.Items(ctx, now().UnixMilli())
+	items, unread, err := in.Items(ctx, now().UnixMilli())
 	if err != nil {
 		fmt.Fprintf(stderr, "dnbg-inbox ls: %v\n", err)
 		return 1
 	}
-	for _, e := range errs {
-		fmt.Fprintf(stderr, "dnbg-inbox ls: skipped a terminal: %v\n", e)
+	for _, e := range unread {
+		fmt.Fprintf(stderr, "dnbg-inbox ls: could not read a terminal: %v\n", e)
 	}
 	if *asJSON {
 		return writeJSON(stdout, stderr, inbox.ItemList{Version: inbox.ProtocolVersion, Items: items})
@@ -144,7 +145,9 @@ func serveCards(ctx context.Context, in *inbox.Inbox, args []string, now func() 
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return failed(err)
 	}
-	srv, err := serve.New(in, herdr.ExecRunner{}, c.Server, now, slog.New(slog.NewTextHandler(stderr, nil)))
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	pusher := newPusher(config.PhonesPath(os.Getenv, home), config.KeyPath(os.Getenv, home), c.Server.Host, now, log)
+	srv, err := serve.New(in, herdr.ExecRunner{}, c.Server, pusher, now, log)
 	if err != nil {
 		return failed(err)
 	}
@@ -158,6 +161,25 @@ func serveCards(ctx context.Context, in *inbox.Inbox, args []string, now func() 
 		return failed(err)
 	}
 	return 0
+}
+
+// newPusher returns the pusher of the machine host, which sends nothing
+// without a usable key: the app is useful without notifications.
+func newPusher(phonesPath, keyPath, host string, now func() time.Time, log *slog.Logger) *push.Pusher {
+	phones, err := push.OpenPhones(phonesPath)
+	if err != nil {
+		log.Warn("could not read the registered phones; each registers again when the app is opened", "error", err)
+	}
+	key, err := push.ReadKey(keyPath)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		log.Info("no Firebase key, so phones get no notifications", "key", keyPath)
+	case err != nil:
+		log.Warn("phones get no notifications", "error", err)
+	default:
+		return push.NewPusher(phones, push.NewFirebase(key), host, now, log)
+	}
+	return push.NewPusher(phones, nil, host, now, log)
 }
 
 func writeJSON(stdout, stderr io.Writer, v any) int {

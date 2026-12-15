@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/github"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/herdr"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
+	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/push"
 )
 
 // fakeHC is agent t1, whose label has two asks, a and b, and agent t2, whose
@@ -147,13 +149,27 @@ const (
 
 func newServer(t *testing.T, hc *fakeHC, providers ...inbox.SubjectProvider) *Server {
 	t.Helper()
-	in := inbox.New(herdr.Client{Runner: hc})
-	in.Providers = providers
-	s, err := New(in, hc, config.Server{Login: login, Host: host}, time.Now, slog.New(slog.DiscardHandler))
+	s, _ := newPushingServer(t, hc, nil, providers...)
+	return s
+}
+
+// newPushingServer returns a server that sends its pushes through sender, and
+// the file it keeps the phones in.
+func newPushingServer(t *testing.T, hc *fakeHC, sender push.Sender, providers ...inbox.SubjectProvider) (s *Server, phonesFile string) {
+	t.Helper()
+	phonesFile = filepath.Join(t.TempDir(), "phones.json")
+	phones, err := push.OpenPhones(phonesFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+	pusher := push.NewPusher(phones, sender, host, time.Now, slog.New(slog.DiscardHandler))
+	in := inbox.New(herdr.Client{Runner: hc})
+	in.Providers = providers
+	s, err = New(in, hc, config.Server{Login: login, Host: host}, pusher, time.Now, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, phonesFile
 }
 
 // start runs s's list and event stream, without a listener, until the test's
@@ -164,6 +180,7 @@ func start(t *testing.T, s *Server) {
 	var wg sync.WaitGroup
 	wg.Go(func() { s.keepList(ctx) })
 	wg.Go(func() { s.follow(ctx) })
+	wg.Go(func() { s.pusher.Run(ctx) })
 	t.Cleanup(func() { cancel(); wg.Wait() })
 	synctest.Wait()
 }
@@ -543,13 +560,22 @@ func TestRefusals(t *testing.T) {
 		{"localhost", func(r *http.Request) { r.Host = "127.0.0.1:8737" }, "name"},
 		{"no app header", func(r *http.Request) { r.Header.Del(ClientHeader) }, ClientHeader},
 	}
-	for _, req := range [][2]string{{"GET", "/v1/cards"}, {"POST", "/v1/act"}} {
+	for _, req := range [][3]string{
+		{"GET", "/v1/cards", ""},
+		{"POST", "/v1/act", pressBody(cardA, "dismiss")},
+		{"POST", "/v1/register", registration(t)},
+		{"POST", "/v1/unregister", `{"phone":"p"}`},
+	} {
 		for _, c := range cases {
 			t.Run(req[1]+" "+c.name, func(t *testing.T) {
 				hc := newHC()
-				r := request(req[0], req[1], pressBody(cardA, "dismiss"))
+				r := request(req[0], req[1], req[2])
 				c.change(r)
-				wantFailure(t, do(newServer(t, hc), r), http.StatusForbidden, c.has)
+				s, phones := newPushingServer(t, hc, nil)
+				wantFailure(t, do(s, r), http.StatusForbidden, c.has)
+				if _, err := os.Stat(phones); !os.IsNotExist(err) {
+					t.Errorf("a refused request changed the phones: %v", err)
+				}
 				if got := hc.effects(); got != "" {
 					t.Errorf("a refused request ran %s", got)
 				}
@@ -559,7 +585,7 @@ func TestRefusals(t *testing.T) {
 }
 
 func TestPreflightIsGrantedNothing(t *testing.T) {
-	for _, path := range []string{"/v1/cards", "/v1/act"} {
+	for _, path := range []string{"/v1/cards", "/v1/act", "/v1/register", "/v1/unregister"} {
 		r := request("OPTIONS", path, "")
 		r.Header.Del(ClientHeader)
 		r.Header.Set("Origin", "https://evil.example.com")
@@ -589,6 +615,10 @@ func TestBadRequestsFailInTheActResultForm(t *testing.T) {
 		{"POST", "/v1/act", `{"item":"` + cardA + `","action":"snooze","for":"soon"}`, 400, "duration"},
 		{"POST", "/v1/act", `{"item":"` + cardA + `","action":"reply","text":"` + strings.Repeat("x", maxBody) + `"}`, 400, "too large"},
 		{"POST", "/v1/act", pressBody(cardA, "jump"), 500, "navigate"},
+		{"POST", "/v1/register", `{"phone":"p","token":"t","public_key":"AAAA"}`, 400, "public key"},
+		{"POST", "/v1/register", `{"phone":"p"}`, 400, "token"},
+		{"POST", "/v1/register", `{"phone":"p","more":1}`, 400, "more"},
+		{"POST", "/v1/unregister", `{`, 400, "not valid"},
 		{"DELETE", "/v1/cards", "", 404, "no request"},
 		{"GET", "/v2/cards", "", 404, "no request"},
 	} {
@@ -596,9 +626,65 @@ func TestBadRequestsFailInTheActResultForm(t *testing.T) {
 	}
 }
 
+// registration is the body of a phone's registration.
+func registration(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("../../protocol/examples/register-request.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// sender reports each message it is handed.
+type sender chan push.Message
+
+func (s sender) Send(_ context.Context, m push.Message) error {
+	s <- m
+	return nil
+}
+
+func TestAPhoneIsSentTheCardsWhileItIsRegistered(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sent := make(sender, 10)
+		s, _ := newPushingServer(t, newHC(), sent)
+		start(t, s)
+		if len(sent) != 0 {
+			t.Fatal("a push with no phone registered")
+		}
+		for range 2 {
+			if w := do(s, request("POST", "/v1/register", registration(t))); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"result":"ok"`) {
+				t.Fatalf("register: %d %s", w.Code, w.Body)
+			}
+			synctest.Wait()
+		}
+		if len(sent) != 1 {
+			t.Fatalf("%d pushes after registering twice, want 1", len(sent))
+		}
+		if m := <-sent; m.Token != "example-push-token" || !m.High {
+			t.Errorf("sent %+v", m)
+		}
+
+		do(s, request("POST", "/v1/act", pressBody(cardA, "dismiss")))
+		synctest.Wait()
+		if len(sent) != 1 || (<-sent).High {
+			t.Error("a settled card is not one normal push")
+		}
+
+		if w := do(s, request("POST", "/v1/unregister", `{"phone":"5b0f2c1e-8d0a-4a39-9a51-7f5a3c3d1e42"}`)); w.Code != http.StatusOK {
+			t.Fatalf("unregister: %d %s", w.Code, w.Body)
+		}
+		do(s, request("POST", "/v1/act", pressBody(cardB, "dismiss")))
+		synctest.Wait()
+		if len(sent) != 0 {
+			t.Error("a phone that unregistered was sent a push")
+		}
+	})
+}
+
 func TestNeedsALoginAndAHost(t *testing.T) {
 	for _, access := range []config.Server{{}, {Login: login}, {Host: host}} {
-		if _, err := New(nil, nil, access, nil, nil); err == nil || !strings.Contains(err.Error(), "install-inbox.sh") {
+		if _, err := New(nil, nil, access, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "install-inbox.sh") {
 			t.Errorf("%+v: err = %v, want one naming the installer", access, err)
 		}
 	}

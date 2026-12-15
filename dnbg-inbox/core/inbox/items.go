@@ -91,11 +91,22 @@ func New(client herdr.Client) *Inbox {
 	return &Inbox{Herdr: client}
 }
 
+// UnreadTerminal is a terminal that could not be read in full, and why.
+type UnreadTerminal struct {
+	Address string
+	Err     error
+}
+
+func (u UnreadTerminal) Error() string { return u.Address + ": " + u.Err.Error() }
+
+func (u UnreadTerminal) Unwrap() error { return u.Err }
+
 // Items returns the items of every live terminal on this machine, leaving
 // out hidden ones, with their subjects' facts. A terminal that fails is left
-// out too, with its error in errs, so it hides no other agent's items; a
-// terminal that ended since the list was read is left out silently.
-func (in *Inbox) Items(ctx context.Context, nowMs int64) (items []Item, errs []error, err error) {
+// out too, and is in unread, so it hides no other agent's items. One whose
+// screen alone fails is in unread and keeps its card, without the picker's
+// buttons. A terminal that ended since the list was read is left out silently.
+func (in *Inbox) Items(ctx context.Context, nowMs int64) (items []Item, unread []UnreadTerminal, err error) {
 	addrs, err := in.Herdr.List(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -106,13 +117,19 @@ func (in *Inbox) Items(ctx context.Context, nowMs int64) (items []Item, errs []e
 		switch {
 		case herdr.IsNotFound(err):
 		case err != nil:
-			errs = append(errs, err)
+			unread = append(unread, UnreadTerminal{a, err})
 		default:
-			items = append(items, Visible(in.TerminalItems(ctx, t), t, nowMs)...)
+			its := in.TerminalItems(ctx, t)
+			for _, it := range its {
+				if it.screenErr != nil {
+					unread = append(unread, UnreadTerminal{a, it.screenErr})
+				}
+			}
+			items = append(items, Visible(its, t, nowMs)...)
 		}
 	}
 	in.readSubjects(ctx, items)
-	return items, errs, nil
+	return items, unread, nil
 }
 
 // composed is a merge command the performer composed, or why it could not.
@@ -192,6 +209,7 @@ func (in *Inbox) compose(ctx context.Context, prURL string) (MergeCommand, error
 func (it *Item) showComposed(c composed) {
 	switch {
 	case c.err != nil:
+		it.MergeUnread = it.Offers(ActMerge)
 		it.noMerge("could not compose the merge command: " + c.err.Error())
 	case c.mc.Form == FormNone:
 		it.noMerge("nothing to merge yet: " + c.mc.Reason)
@@ -214,8 +232,8 @@ func (it *Item) noMerge(why string) {
 	it.Actions = out
 }
 
-// offers reports whether the item has the action id.
-func (it *Item) offers(id string) bool {
+// Offers reports whether the item has the action id.
+func (it *Item) Offers(id string) bool {
 	for _, a := range it.Actions {
 		if a.ID == id {
 			return true
@@ -265,6 +283,9 @@ type card struct {
 	// picker is the picker a blocked agent's screen shows, if its harness's
 	// reader recognised one.
 	picker *Picker
+	// screenErr is why a blocked agent's screen could not be read, if it
+	// could not.
+	screenErr error
 }
 
 // TerminalItems is the card decision in ARCHITECTURE.md, "The card decision",
@@ -381,7 +402,9 @@ func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 	}
 	screen, err := in.Herdr.Read(ctx, t.Address)
 	if err != nil {
-		return statusCard(KindBlocked, text, nil)
+		c := statusCard(KindBlocked, text, nil)
+		c.screenErr = err
+		return c
 	}
 	p, ok := ReadPicker(s.App, screen)
 	if !ok {
@@ -410,6 +433,8 @@ func (in *Inbox) item(t herdr.Terminal, turn string, c card, installed func() bo
 		turn:   turn,
 		key:    c.key,
 		picker: c.picker,
+
+		screenErr: c.screenErr,
 	}
 	var provided []Action
 	if c.subjectURL != "" {

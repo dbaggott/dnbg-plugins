@@ -21,6 +21,7 @@ import (
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/config"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/herdr"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
+	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/push"
 )
 
 // Port is the localhost port the server listens on. install-inbox.sh
@@ -54,7 +55,7 @@ const (
 	pressTimeout = 4 * time.Minute
 	// readTimeout bounds how long a client may take to send a request.
 	readTimeout = 10 * time.Second
-	// maxBody bounds a press's JSON body.
+	// maxBody bounds a request's JSON body.
 	maxBody = 256 << 10
 )
 
@@ -65,6 +66,8 @@ type Server struct {
 	access config.Server
 	now    func() time.Time
 	log    *slog.Logger
+	// pusher is told of every list, and of each phone that registers.
+	pusher *push.Pusher
 
 	// wake holds at most one pending recompute.
 	wake chan struct{}
@@ -84,13 +87,14 @@ type press struct {
 }
 
 // New returns the server for in, which follows events and answers only the
-// requests access allows. It refuses an access with a part missing.
-func New(in *inbox.Inbox, events herdr.Streamer, access config.Server, now func() time.Time, log *slog.Logger) (*Server, error) {
+// requests access allows. It refuses an access with a part missing. Run runs
+// pusher too.
+func New(in *inbox.Inbox, events herdr.Streamer, access config.Server, pusher *push.Pusher, now func() time.Time, log *slog.Logger) (*Server, error) {
 	if access.Login == "" || access.Host == "" {
 		return nil, errors.New("no operator's Tailscale login and machine name are recorded; run dnbg-inbox/install-inbox.sh --serve")
 	}
 	return &Server{
-		inbox: in, events: events, access: access, now: now, log: log,
+		inbox: in, events: events, access: access, pusher: pusher, now: now, log: log,
 		wake:    make(chan struct{}, 1),
 		listErr: errors.New("the first list is not ready yet"),
 		presses: map[*press]bool{},
@@ -112,6 +116,7 @@ func (s *Server) Run(ctx context.Context, l net.Listener) error {
 	defer cancel()
 	wg.Go(func() { s.keepList(work) })
 	wg.Go(func() { s.follow(work) })
+	wg.Go(func() { s.pusher.Run(work) })
 
 	srv := &http.Server{Handler: s, ReadTimeout: readTimeout, ErrorLog: slog.NewLogLogger(s.log.Handler(), slog.LevelInfo)}
 	served := make(chan error, 1)
@@ -189,7 +194,7 @@ func (s *Server) recompute(ctx context.Context) bool {
 
 	list, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	items, skipped, err := s.inbox.Items(list, s.now().UnixMilli())
+	items, unread, err := s.inbox.Items(list, s.now().UnixMilli())
 	// Out of time, Items skips the terminals it did not reach.
 	if err == nil {
 		err = list.Err()
@@ -197,8 +202,11 @@ func (s *Server) recompute(ctx context.Context) bool {
 	if ctx.Err() != nil {
 		return false
 	}
-	for _, e := range skipped {
-		s.log.Info("skipped a terminal", "error", e)
+	for _, u := range unread {
+		s.log.Info("could not read a terminal", "error", u)
+	}
+	if err == nil {
+		s.pusher.Listed(items, unread)
 	}
 
 	s.mu.Lock()
@@ -227,6 +235,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.cards(w)
 	case "POST /v1/act":
 		s.act(w, r)
+	case "POST /v1/register":
+		s.register(w, r)
+	case "POST /v1/unregister":
+		s.unregister(w, r)
 	default:
 		fail(w, http.StatusNotFound, fmt.Errorf("no request %s %s", r.Method, r.URL.Path))
 	}
@@ -281,7 +293,12 @@ func (s *Server) pressed() []string {
 }
 
 func (s *Server) act(w http.ResponseWriter, r *http.Request) {
-	p, err := readPress(http.MaxBytesReader(w, r.Body, maxBody))
+	var req inbox.ActRequest
+	var p inbox.Press
+	err := readBody(w, r, &req)
+	if err == nil {
+		p, err = req.Press()
+	}
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
@@ -331,17 +348,50 @@ func (s *Server) settle(p *press) {
 	s.changed()
 }
 
-func readPress(body io.Reader) (inbox.Press, error) {
-	var req inbox.ActRequest
-	dec := json.NewDecoder(body)
+func (s *Server) register(w http.ResponseWriter, r *http.Request) {
+	var req inbox.RegisterRequest
+	err := readBody(w, r, &req)
+	if err == nil {
+		err = push.Check(req)
+	}
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.registered(w, s.pusher.Register(req))
+}
+
+func (s *Server) unregister(w http.ResponseWriter, r *http.Request) {
+	var req inbox.UnregisterRequest
+	if err := readBody(w, r, &req); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.registered(w, s.pusher.Unregister(req.Phone))
+}
+
+// registered answers a phone's registration or its end, which failed with err
+// if that is set.
+func (s *Server) registered(w http.ResponseWriter, err error) {
+	if err != nil {
+		s.log.Warn("could not save the registered phones", "error", err)
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	answer(w, http.StatusOK, inbox.ActResult{Version: inbox.ProtocolVersion, Result: inbox.ResultOK})
+}
+
+// readBody reads r's body, one JSON value, into v.
+func readBody(w http.ResponseWriter, r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		return inbox.Press{}, fmt.Errorf("the press is not valid: %w", err)
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("the request is not valid: %w", err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return inbox.Press{}, errors.New("the press is not valid: more than one JSON value")
+		return errors.New("the request is not valid: more than one JSON value")
 	}
-	return req.Press()
+	return nil
 }
 
 // fail answers a request that was refused or failed, in the one form every

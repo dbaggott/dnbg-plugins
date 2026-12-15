@@ -9,11 +9,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -443,11 +445,69 @@ func (quiet) Stream(ctx context.Context, _ func([]byte), _ ...string) error {
 	return ctx.Err()
 }
 
+// Without a key only its user can read, the server sends nothing, and says why
+// once.
+func TestNoUsableKeySendsNothing(t *testing.T) {
+	for name, c := range map[string]struct {
+		mode os.FileMode
+		has  []string
+	}{
+		"no key":                     {0, []string{"level=INFO", "no Firebase key"}},
+		"a key other users can read": {0o644, []string{"level=WARN", "chmod 600"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var sends atomic.Int32
+			google := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sends.Add(1) }))
+			defer google.Close()
+			dir := t.TempDir()
+			key := filepath.Join(dir, "firebase-key.json")
+			if c.mode != 0 {
+				data := `{"project_id":"project","private_key":"SECRET","client_email":"sender@project","token_uri":"` + google.URL + `"}`
+				if err := os.WriteFile(key, []byte(data), c.mode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var log bytes.Buffer
+			p := newPusher(filepath.Join(dir, "phones.json"), key, "mac.example.ts.net", clock, slog.New(slog.NewTextHandler(&log, nil)))
+			var phone inbox.RegisterRequest
+			data, err := os.ReadFile("../../../protocol/examples/register-request.json")
+			if err == nil {
+				err = json.Unmarshal(data, &phone)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := p.Register(phone); err != nil {
+				t.Fatal(err)
+			}
+			p.Listed([]inbox.Item{{ID: "t1:7:w1:a"}}, nil)
+			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+			defer cancel()
+			p.Run(ctx)
+			if n := sends.Load(); n != 0 {
+				t.Errorf("%d requests to Google, want none", n)
+			}
+			said := log.String()
+			for _, want := range append(c.has, key) {
+				if !strings.Contains(said, want) {
+					t.Errorf("the log says %q, want it to name %q", said, want)
+				}
+			}
+			if strings.Contains(said, "SECRET") || strings.Count(said, "\n") != 1 {
+				t.Errorf("the log says %q, want one line and nothing of the key", said)
+			}
+		})
+	}
+}
+
 // The server answers what `ls --json` and `act` print for the same Herdr.
 func TestServeAnswersWhatTheCommandsPrint(t *testing.T) {
 	hc := &stubHC{label: prLabel}
 	in := newInbox(hc, &stubGH{}, workflow.Performer{Runner: &stubScript{}, Scripts: noScripts})
-	srv, err := serve.New(in, quiet{}, config.Server{Login: "me@example.com", Host: "mac.example.ts.net"}, clock, slog.New(slog.DiscardHandler))
+	log := slog.New(slog.DiscardHandler)
+	dir := t.TempDir()
+	pusher := newPusher(filepath.Join(dir, "phones.json"), filepath.Join(dir, "key.json"), "mac.example.ts.net", clock, log)
+	srv, err := serve.New(in, quiet{}, config.Server{Login: "me@example.com", Host: "mac.example.ts.net"}, pusher, clock, log)
 	if err != nil {
 		t.Fatal(err)
 	}

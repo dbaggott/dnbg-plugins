@@ -155,9 +155,12 @@ func TestBlockedScreenUnreadable(t *testing.T) {
 			f := blockedOn(readScreen(t, "screen-claude-code-question.txt"))
 			pressed := items(t, f, now)[0]
 			f.unreadable["t1"] = kind
-			its := items(t, f, now)
-			if len(its) != 1 {
-				t.Fatalf("got %d items, want the blocked card", len(its))
+			its, unread, err := f.inbox().Items(t.Context(), now)
+			if err != nil || len(its) != 1 {
+				t.Fatalf("got %d items (%v), want the blocked card", len(its), err)
+			}
+			if len(unread) != 1 || unread[0].Address != "t1" {
+				t.Errorf("unread = %v, want t1", unread)
 			}
 			if got, want := actionIDs(its[0].Actions), []string{ActJump, ActSnooze, ActSnoozeAgent}; !reflect.DeepEqual(got, want) {
 				t.Errorf("actions = %q, want %q", got, want)
