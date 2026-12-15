@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/herdr"
 )
@@ -20,7 +21,9 @@ type fakeHC struct {
 	screens map[string]string
 	// redraws are the screens the agents show once a key is pressed, by key.
 	redraws map[string]string
-	calls   [][]string
+	// delay is how long each call takes.
+	delay time.Duration
+	calls [][]string
 	// listed are addresses `ls` lists that `get` does not know: terminals
 	// that ended between the two calls.
 	listed []string
@@ -46,6 +49,7 @@ func newFakeHC(terms ...herdr.Terminal) *fakeHC {
 }
 
 func (f *fakeHC) Run(_ context.Context, args ...string) ([]byte, error) {
+	time.Sleep(f.delay)
 	f.calls = append(f.calls, append([]string(nil), args...))
 	// Every call the client makes is `<cmd> --json -- <terminal> ...`, but ls,
 	// and `send --json --force -- <terminal> <text>`.

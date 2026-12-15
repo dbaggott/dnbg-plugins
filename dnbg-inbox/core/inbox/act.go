@@ -84,6 +84,11 @@ func (in *Inbox) Act(ctx context.Context, p Press, now time.Time) ActResult {
 	case ActDismiss, ActSnooze, ActSnoozeAgent:
 		in.hiding.Lock()
 		defer in.hiding.Unlock()
+	default:
+		if strings.HasPrefix(p.ActionID, optionPrefix) {
+			in.picking.Lock()
+			defer in.picking.Unlock()
+		}
 	}
 	t, err := in.Herdr.Get(ctx, address)
 	if herdr.IsNotFound(err) {

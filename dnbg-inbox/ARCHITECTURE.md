@@ -98,8 +98,8 @@ The cards, with the ask kind each carries:
   and one button per option that answers it. An option that types an answer,
   such as Claude Code's "Type something else", is one whose button takes text,
   in each harness where a live run has shown that to work (the `box` readers in
-  `core/inbox/picker.go`), and has no button elsewhere or while it holds a
-  draft. One that leaves the picker unanswered, "Chat about this", has none.
+  `core/inbox/picker.go`), and has no button elsewhere or while its open box
+  holds a draft. One that leaves the picker unanswered, "Chat about this", has none.
 - **The error card**, `error`, shows Herdr's status message, or "The agent reported an
   error" when there is none. It replaces any asks the label has.
 - **The fallback card**, `stopped`, says the agent stopped without declaring next steps,
@@ -192,13 +192,14 @@ dnbg-inbox serve
 - **A picker option's press goes by whether a text box is open on the screen**,
   since an open box takes a number as text. With none open, it presses the
   option's number. With one open, a plain option's press first leaves it, with
-  the harness's key for that, and the press of the option whose box it is presses no number. A
-  typed option's text is sent only once the screen shows the same picker with
-  that option's box open and empty. When the screen does not show what the press
-  waits for within `redrawTimeout` (2 s), the press is an error and sends
-  nothing more. That text is the only one sent to a blocked agent: Reply is
-  left for `hc` to refuse there, since it would answer the agent's dialog.
-
+  the harness's key for that, and the press of the option whose box it is
+  presses no number. A typed option's text is sent only once the screen shows
+  the same picker with that option's box open and empty. When the screen does
+  not show what the press waits for within `redrawTimeout` (2 s), the press is
+  an error and sends nothing more. That text is the only one sent to a blocked agent: Reply is
+  left for `hc` to refuse there, since it would answer the agent's dialog. Two
+  option presses in one process take turns, so the second goes by the screen
+  the first left. Two `act` commands at once do not.
 - **`serve`** answers `GET /v1/cards` with the last list it computed, without
   waiting on GitHub, and runs the press in a `POST /v1/act` as `act` does. It
   recomputes the list when Herdr reports a change to an agent's status, turn

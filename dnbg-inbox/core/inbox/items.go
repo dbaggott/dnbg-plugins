@@ -80,6 +80,10 @@ type Inbox struct {
 	// `inbox.hidden` label to writing it, so that two at once in this process
 	// both count.
 	hiding sync.Mutex
+	// picking is held by a press of a picker option, from reading the screen
+	// to the last key or text it sends, so that another one in this process
+	// goes by the screen this one left.
+	picking sync.Mutex
 }
 
 // New returns the inbox that reads and writes Herdr through client.

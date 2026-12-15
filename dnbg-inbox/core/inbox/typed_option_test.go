@@ -119,6 +119,29 @@ func TestPressPlainOptionWithAntigravityBoxOpen(t *testing.T) {
 	}
 }
 
+// Of two presses at once, the second goes by the screen the first left, where
+// another "esc" would skip Antigravity's question.
+func TestPressesOfOnePickerTakeTurns(t *testing.T) {
+	f := blockedOn(readScreen(t, "screen-antigravity-question-typing.txt"))
+	f.terms["t1"].Status.App = "antigravity"
+	f.redraws = map[string]string{"esc": readScreen(t, "screen-antigravity-question-write-in-closed.txt"), "1": answered}
+	it := items(t, f, now)[0]
+	f.delay = time.Millisecond
+	in := f.inbox()
+	results := make(chan string, 2)
+	for range 2 {
+		go func() {
+			results <- in.Act(t.Context(), Press{ItemID: it.ID, ActionID: it.Actions[0].ID}, time.UnixMilli(now)).Result
+		}()
+	}
+	if a, b := <-results, <-results; a != ResultOK || b != ResultStale {
+		t.Errorf("presses = %s and %s, want ok and stale", a, b)
+	}
+	if got, want := f.writes(), [][]string{keyPress("esc"), keyPress("1")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("writes = %q, want %q", got, want)
+	}
+}
+
 func TestPressTypedOptionOfReplacedPicker(t *testing.T) {
 	f := blockedOn(onRed)
 	it := items(t, f, now)[0]
