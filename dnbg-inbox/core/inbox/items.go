@@ -432,6 +432,9 @@ const (
 	ActMerge       = "merge"
 )
 
+// optionPrefix starts the id of every picker option's action.
+const optionPrefix = "option-"
+
 // actions builds every card's buttons, per ARCHITECTURE.md's card decision,
 // from the card, its claimed subject, the actions that subject's provider
 // adds, and whether a merge performer is installed. It returns the keys each
@@ -479,7 +482,7 @@ func optionActions(p *Picker) ([]Action, map[string][]string) {
 	keys := make(map[string][]string, len(p.Options))
 	out := make([]Action, 0, len(p.Options))
 	for _, o := range p.Options {
-		id := "option-" + strconv.Itoa(o.Number) + "-" + p.Digest
+		id := optionPrefix + strconv.Itoa(o.Number) + "-" + p.Digest
 		keys[id] = o.Keys
 		out = append(out, Action{ID: id, Label: o.Label, Kind: ActionEffect, Scope: ScopeItem})
 	}

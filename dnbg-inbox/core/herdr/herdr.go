@@ -5,6 +5,7 @@
 package herdr
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -65,6 +66,65 @@ func (ExecRunner) Run(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, e
 	}
 	return out, nil
+}
+
+// Streamer runs `hc` with args and passes each line it prints to line, until
+// it exits or ctx ends.
+type Streamer interface {
+	Stream(ctx context.Context, line func([]byte), args ...string) error
+}
+
+func (ExecRunner) Stream(ctx context.Context, line func([]byte), args ...string) error {
+	cmd := exec.CommandContext(ctx, "hc", args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	// Not a Scanner, which caps a line's length: a snapshot of many terminals
+	// is one long line.
+	r := bufio.NewReader(out)
+	for {
+		l, err := r.ReadBytes('\n')
+		if err != nil {
+			break
+		}
+		line(l)
+	}
+	if err := cmd.Wait(); err != nil {
+		return &Error{Command: args[0], Message: err.Error() + ": " + strings.TrimSpace(stderr.String())}
+	}
+	return nil
+}
+
+// cardEvents are the types of `hc events` events that can change an agent's
+// cards: its status, turn or labels changed, or its terminal ended.
+var cardEvents = map[string]bool{
+	"status": true, "turn": true, "labels": true,
+	"finished": true, "removed": true, "lost": true, "restarted": true,
+}
+
+// Watch follows `hc events` through s and calls changed whenever an agent's
+// cards may have changed, until the stream or ctx ends. The stream opens with
+// a snapshot, which counts: anything may have changed before it.
+func Watch(ctx context.Context, s Streamer, changed func()) error {
+	return s.Stream(ctx, func(l []byte) {
+		var e struct {
+			Method string `json:"method"`
+			Params struct {
+				Type string `json:"type"`
+			} `json:"params"`
+		}
+		if json.Unmarshal(l, &e) != nil || e.Method == "heartbeat" ||
+			e.Method == "event" && !cardEvents[e.Params.Type] {
+			return
+		}
+		changed()
+	}, "events", "--json")
 }
 
 // Status is the agent status a program reports over OSC 7501. It is absent
