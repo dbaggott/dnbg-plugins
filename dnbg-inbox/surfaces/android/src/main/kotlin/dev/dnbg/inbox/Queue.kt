@@ -17,7 +17,7 @@ data class Group(
     val actionItem: Item,
     val enabled: Boolean,
     val press: Press?,
-    val draft: Draft?,
+    val drafts: List<Unsent>,
 )
 
 data class Card(
@@ -26,7 +26,7 @@ data class Card(
     val actions: List<Action>,
     val enabled: Boolean,
     val press: Press?,
-    val draft: Draft?,
+    val drafts: List<Unsent>,
 )
 
 /** Every machine's cards as one queue, in the machines' order and then their lists'. */
@@ -43,14 +43,14 @@ fun queue(machines: List<Machine>): List<Group> = machines.flatMap { machine ->
                     actions = orderActions(item.actions.filter { it.scope == "item" }),
                     enabled = machine.pressable(item),
                     press = machine.presses[item.id],
-                    draft = machine.drafts[item.id],
+                    drafts = machine.drafts(item.id),
                 )
             },
             actions = orderActions(items.first().actions.filter { it.scope == "agent" }),
             actionItem = pressable ?: items.first(),
             enabled = pressable != null,
             press = machine.presses[address],
-            draft = machine.drafts[address],
+            drafts = machine.drafts(address),
         )
     }
 }

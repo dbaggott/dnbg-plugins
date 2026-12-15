@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +43,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -163,9 +165,10 @@ private fun MachineList(machines: List<Machine>, onAdd: (String) -> Unit, onRemo
 private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress, onDraft: OnDraft, onDismiss: (String, Unsent) -> Unit) {
     val list = rememberLazyListState()
     val away = machines.filter { it.link != Link.Reachable }
-    val unsent = machines.flatMap { machine -> machine.unsent.map { machine.host to it } }
+    val unsent = machines.flatMap { machine -> machine.left.map { machine.host to it } }
     val keys = unsent.map(::unsentKey) + away.map(::itemKey) + groups.flatMap { group -> listOf(itemKey(group)) + group.cards.map(::itemKey) }
     val moves = rememberMoves(list, keys.toSet())
+    StayAtTop(list, keys.firstOrNull())
     LazyColumn(
         Modifier.fillMaxSize().nestedScroll(moves.scrolling),
         list,
@@ -201,6 +204,15 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
     }
 }
 
+/** Keeps a list that is at its top there when its [first] item changes. By itself it stays at the item that was first. */
+@Composable
+private fun StayAtTop(list: LazyListState, first: Any?) {
+    DisposableEffect(list, first) {
+        if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
+        onDispose {}
+    }
+}
+
 private fun unsentKey(of: Pair<String, Unsent>) = "unsent ${of.first} ${of.second.number}"
 private fun itemKey(machine: Machine) = "machine ${machine.host}"
 private fun itemKey(group: Group) = "agent ${group.key}"
@@ -216,7 +228,7 @@ private fun UnsentLine(host: String, unsent: Unsent, moves: ButtonMoves, onDismi
         Row(Modifier.padding(start = 16.dp)) {
             Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${unsent.agent} · ${machineName(host)}", style = MaterialTheme.typography.titleSmall)
-                Text("${unsent.label}: ${unsent.reason}", style = MaterialTheme.typography.bodySmall)
+                Text("${unsent.label}: ${unsent.reason ?: "not sent before the card left the list"}", style = MaterialTheme.typography.bodySmall)
                 if (unsent.text != null) SelectionContainer { Text(unsent.text, style = MaterialTheme.typography.bodyMedium) }
             }
             IconButton(onDismiss, moves.button("dismiss")) {
@@ -258,7 +270,7 @@ private fun AgentBox(top: Boolean = false, bottom: Boolean = false, content: @Co
 /** An agent: its status, title and place, with its own buttons beside them, lighter than its cards'. */
 @Composable
 private fun GroupHeader(group: Group, machine: Machine, moves: Moves, onPress: OnPress, onDraft: OnDraft) {
-    val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, group.draft, rememberButtonMoves(moves, itemKey(group), group.actions.ids()), onPress, onDraft)
+    val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, group.drafts, rememberButtonMoves(moves, itemKey(group), group.actions.ids()), onPress, onDraft)
     Column(buttons.moves.itself.padding(start = 8.dp, top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(statusColor(group.agent.status), CircleShape))
@@ -294,7 +306,7 @@ private fun ItemCard(card: Card, moves: Moves, onPress: OnPress, onDraft: OnDraf
     val facts = item.subject?.facts.orEmpty()
     val title = facts.find { it.name == "title" }
     val open = openAction(card.actions)
-    val buttons = rememberButtons(card.key.host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, card.draft, rememberButtonMoves(moves, itemKey(card), card.actions.ids()), onPress, onDraft)
+    val buttons = rememberButtons(card.key.host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, card.drafts, rememberButtonMoves(moves, itemKey(card), card.actions.ids()), onPress, onDraft)
     val stripe = kindColor(item.ask.kind)
     Card(buttons.moves.itself.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceBright)) {
         Column(
@@ -382,7 +394,7 @@ private class Buttons(
     val actions: List<Action>,
     val enabled: Boolean,
     val last: Press?,
-    val draft: Draft?,
+    val drafts: List<Unsent>,
     val moves: ButtonMoves,
     asking: MutableState<String?>,
     private val navigate: (Target) -> Unit,
@@ -423,15 +435,15 @@ private fun rememberButtons(
     actions: List<Action>,
     enabled: Boolean,
     last: Press?,
-    draft: Draft?,
+    drafts: List<Unsent>,
     moves: ButtonMoves,
     onPress: OnPress,
     onDraft: OnDraft,
 ): Buttons {
     val context = LocalContext.current
     return Buttons(
-        actions, enabled, last, draft, moves,
-        asking = rememberSaveable { mutableStateOf(draft?.action) },
+        actions, enabled, last, drafts, moves,
+        asking = rememberSaveable { mutableStateOf(drafts.firstOrNull()?.action) },
         navigate = { navigate(context, host, agent, it) },
         press = { action, input -> onPress(host, item, action, input) },
         keep = { action, text -> onDraft(host, item, action, text) },
@@ -480,11 +492,11 @@ private fun Pending(buttons: Buttons) {
     val asking = buttons.asking
     val last = buttons.last
     when (asking?.input) {
-        // What was typed comes back when its press did not get through.
+        // What was typed comes back, also when its press did nothing or its answer was lost.
         "text" -> Column(buttons.moves.button("input")) {
             TextInput(
-                initial = buttons.draft?.takeIf { it.action == asking.id }?.text
-                    ?: last?.takeIf { it.action.id == asking.id && it.outcome !is Outcome.Done }?.input.orEmpty(),
+                initial = buttons.drafts.find { it.action == asking.id }?.text
+                    ?: last?.takeIf { it.action.id == asking.id && it.outcome is Outcome.Lost }?.input.orEmpty(),
                 label = asking.label,
                 enabled = buttons.enabled,
                 onType = buttons::typed,

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -78,6 +79,21 @@ class ScreenTest {
         list(first, second)
         settle()
         return first to second
+    }
+
+    /** Shows more agents than a phone's screen holds, each with one card whose Dismiss is named after it, and returns their cards. */
+    private fun showMany(): List<Item> {
+        val first = show("item-list.json", "old-flag")
+        val items = (1..8).map { n ->
+            first.copy(
+                id = "many-$n",
+                agent = first.agent.copy(address = "many-$n"),
+                actions = first.actions.map { if (it.id == "dismiss") it.copy(label = "Dismiss $n") else it },
+            )
+        }
+        list(*items.toTypedArray())
+        settle()
+        return items
     }
 
     private fun list(vararg items: Item) {
@@ -244,19 +260,75 @@ class ScreenTest {
 
     @Test
     fun `a draft's input is open with its text after a restart`() {
-        show("item-list.json", "old-flag") { it.copy(drafts = mapOf(it.items.single().id to Draft("agent", "reply", "Reply", "Drop it, bec"))) }
+        show("item-list.json", "old-flag") { it.copy(unsent = listOf(Unsent(1, "agent", "reply", "Reply", "Drop it, bec", on = it.items.single().id))) }
         screen.onNode(hasText("Drop it, bec") and hasSetTextAction()).assertIsDisplayed()
     }
 
     @Test
     fun `what was not sent shows at the top with its text until dismissed`() {
-        show("item-list.json", "old-flag") { it.copy(unsent = listOf(Unsent(1, "plugins", "Reply", "nothing was done", "Drop the flag, please"))) }
+        show("item-list.json", "old-flag") { it.copy(unsent = listOf(Unsent(1, "plugins", "reply", "Reply", "Drop the flag, please", "nothing was done"))) }
         fun top(text: String) = screen.onNodeWithText(text).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
         assertTrue(top("plugins · enoki") < top("Reply: nothing was done"))
         assertTrue(top("Drop the flag, please") < top("Snooze agent"))
         screen.onAllNodesWithContentDescription("Dismiss")[0].performClick()
         screen.onNodeWithText("Drop the flag, please").assertDoesNotExist()
         assertTrue(presses.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h800dp")
+    fun `a list at its top stays there when something is added above, and the buttons that moves ignore a press at first`() {
+        val items = showMany()
+        fun dismissAgain(number: Int): List<Boolean> = List(2) {
+            val before = presses.size
+            screen.onNodeWithContentDescription("Dismiss $number").performClick()
+            val taken = presses.size > before
+            settle()
+            taken
+        }
+        fun added(text: String) {
+            screen.onNodeWithText(text, substring = true).assertIsDisplayed()
+            assertEquals(text, listOf(false, true), dismissAgain(1))
+        }
+        machines = machines.map { it.copy(unsent = listOf(Unsent(1, "plugins", "reply", "Reply", "Drop the flag, please"))) }
+        added("Drop the flag, please")
+        machines = machines.map { it.copy(unsent = emptyList()) } + Machine("cremini.ts.net", link = Link.Failed("timeout"))
+        added("cremini: timeout")
+        machines = machines.take(1)
+        screen.waitForIdle()
+        settle()
+        list(items.first().copy(id = "new", agent = items.first().agent.copy(address = "new", title = "a new agent")), *items.toTypedArray())
+        screen.onNodeWithText("a new agent").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h800dp")
+    fun `a list that is scrolled stays where it is when something is added above`() {
+        showMany()
+        screen.onRoot().performTouchInput { swipeUp() }
+        settle()
+        fun places() = (1..8).map { n ->
+            screen.onAllNodesWithContentDescription("Dismiss $n").fetchSemanticsNodes().map { it.boundsInRoot.top }
+        }
+        val before = places()
+        machines = machines + Machine("cremini.ts.net", link = Link.Failed("timeout"))
+        screen.waitForIdle()
+        assertEquals(before, places())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h800dp")
+    fun `the operator's own scrolling turns no press away`() {
+        showMany()
+        screen.onRoot().performTouchInput { swipeUp() }
+        val height = screen.onRoot().fetchSemanticsNode().size.height
+        val (shown, button) = (1..8).firstNotNullOf { n ->
+            screen.onAllNodesWithContentDescription("Dismiss $n").fetchSemanticsNodes()
+                .find { it.boundsInRoot.center.y in height * 0.2f..height * 0.9f }?.let { n to it.boundsInRoot.center }
+        }
+        assertTrue("scrolled", shown > 1)
+        screen.onRoot().performTouchInput { click(button) }
+        assertEquals(listOf("many-$shown"), presses.map { it[1] })
     }
 
     @Test

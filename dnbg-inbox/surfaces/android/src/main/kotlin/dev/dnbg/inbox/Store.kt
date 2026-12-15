@@ -6,14 +6,13 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
-/** What outlives the app: the machines, each with its last cards and the operator's unsent text. */
+/** What outlives the app: the machines, each with its last cards and what the operator did not get through. */
 data class Saved(val machines: List<SavedMachine> = emptyList())
 
 data class SavedMachine(
     val host: String,
     val list: ItemList? = null,
     val readAt: Long? = null,
-    val drafts: Map<String, Draft> = emptyMap(),
     val unsent: List<Unsent> = emptyList(),
 )
 
@@ -30,7 +29,6 @@ class Store(private val file: File) {
         val host: String,
         val cards: String? = null,
         val readAt: Long? = null,
-        val drafts: Map<String, Draft> = emptyMap(),
         val unsent: List<Unsent> = emptyList(),
     )
 
@@ -38,13 +36,13 @@ class Store(private val file: File) {
     fun load(): Saved {
         if (!file.exists()) return Saved()
         return Saved(
-            wire.decodeFromString(Stored.serializer(), file.readText()).machines.map { (host, cards, readAt, drafts, unsent) ->
+            wire.decodeFromString(Stored.serializer(), file.readText()).machines.map { (host, cards, readAt, unsent) ->
                 val list = try {
                     cards?.let(::parseItemList)
                 } catch (_: SerializationException) {
                     null
                 }
-                SavedMachine(host, list, readAt.takeIf { list != null }, drafts, unsent)
+                SavedMachine(host, list, readAt.takeIf { list != null }, unsent)
             },
         )
     }
@@ -52,8 +50,8 @@ class Store(private val file: File) {
     /** Replaces the file whole, so that it is never half written. */
     fun save(saved: Saved) {
         val stored = Stored(
-            saved.machines.map { (host, list, readAt, drafts, unsent) ->
-                StoredMachine(host, list?.let { wire.encodeToString(ItemList.serializer(), it) }, readAt, drafts, unsent)
+            saved.machines.map { (host, list, readAt, unsent) ->
+                StoredMachine(host, list?.let { wire.encodeToString(ItemList.serializer(), it) }, readAt, unsent)
             },
         )
         val next = File(file.path + ".next")

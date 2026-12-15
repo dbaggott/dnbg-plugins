@@ -255,12 +255,51 @@ class InboxTest {
         val agent = agentTitle(inbox.read().card("old-flag").item.agent)
         inbox.pressOn("old-flag", "reply", "Drop it")
         inbox.until { it.card("old-flag").enabled }
-        assertEquals("while the card stays", emptyList<Unsent>(), inbox.machines.value.single().unsent)
+        assertEquals("while the card stays", emptyList<Unsent>(), inbox.machines.value.single().left)
         server("enoki").drop("old-flag")
-        val unsent = inbox.until { it.single().unsent.isNotEmpty() }.single().unsent.single()
-        assertEquals(Unsent(1, agent, "Reply", reason, "Drop it"), unsent)
-        inbox.dismiss("enoki", unsent)
+        val left = inbox.until { it.single().left.isNotEmpty() }.single().left.single()
+        assertEquals(Unsent(1, agent, "reply", "Reply", "Drop it", reason), left)
+        inbox.dismiss("enoki", left)
         assertEquals(emptyList<Unsent>(), inbox.machines.value.single().unsent)
+    }
+
+    @Test
+    fun `a press that did nothing is kept over a restart before its card left`() {
+        val store = Store(folder.root.resolve("inbox.json"))
+        for ((action, input, text) in listOf(Triple("reply", "Drop it", "Drop it"), Triple("snooze", "1h", null))) {
+            server("enoki").list = Examples.list("item-list.json")
+            server("enoki").press = MockResponse.Builder().body(Examples.text("act-result.error.json")).build()
+            following("enoki") { inbox ->
+                inbox.read()
+                inbox.pressOn("old-flag", action, input)
+                withTimeout(5.seconds) { while (store.load().machines.singleOrNull()?.unsent.isNullOrEmpty()) delay(10) }
+            }
+            following { inbox ->
+                val machine = inbox.read().single()
+                assertEquals(emptyList<Unsent>(), machine.left)
+                assertEquals(listOfNotNull(text), machine.drafts(inbox.machines.value.card("old-flag").item.id).map { it.text })
+                server("enoki").drop("old-flag")
+                val left = inbox.until { it.single().left.isNotEmpty() }.single().left.single()
+                assertEquals(listOf(action, text, "reply needs --text"), listOf(left.action, left.text, left.reason))
+                inbox.dismiss("enoki", left)
+                withTimeout(5.seconds) { while (store.load().machines.single().unsent.isNotEmpty()) delay(10) }
+            }
+        }
+    }
+
+    @Test
+    fun `the next press on a card takes the place of one that did nothing, but not of its text`() {
+        val list = Examples.list("item-list.json")
+        val item = list.item("old-flag")
+        fun Machine.pressed(number: Long, action: String, input: String?, outcome: Outcome) =
+            Press(number, item, item.action(action), input).let { start(it).end(it, outcome) }
+        val failed = Machine("enoki", list, 1, Link.Reachable)
+            .pressed(1, "reply", "Drop it", Outcome.Stale)
+            .pressed(2, "snooze", "1h", Outcome.Stale)
+        assertEquals(listOf("reply", "snooze"), failed.unsent.map { it.action })
+        val dismissed = failed.pressed(3, "dismiss", null, Outcome.Done(null))
+        assertEquals(listOf("Drop it"), dismissed.read(list.copy(items = list.items - item), 2, setOf(3)).left.map { it.text })
+        assertEquals(emptyList<Unsent>(), failed.pressed(3, "reply", "Drop it", Outcome.Done(null)).unsent)
     }
 
     @Test
@@ -293,16 +332,14 @@ class InboxTest {
             fun type(text: String) = inbox.draft("enoki", item, item.action("reply"), text)
             type("Drop")
             type("")
-            assertTrue("cleared", inbox.machines.value.single().drafts.isEmpty())
+            assertTrue("cleared", inbox.machines.value.single().unsent.isEmpty())
             type("Drop it, bec")
-            withTimeout(5.seconds) { while (store.load().machines.singleOrNull()?.drafts.isNullOrEmpty()) delay(10) }
-            assertEquals("Drop it, bec", inbox.machines.value.card("old-flag").draft?.text)
+            withTimeout(5.seconds) { while (store.load().machines.singleOrNull()?.unsent.isNullOrEmpty()) delay(10) }
+            assertEquals(listOf("Drop it, bec"), inbox.machines.value.card("old-flag").drafts.map { it.text })
             server("enoki").drop("old-flag")
-            val after = inbox.until { it.single().unsent.isNotEmpty() }.single()
-            unsent = after.unsent.single()
+            unsent = inbox.until { it.single().left.isNotEmpty() }.single().unsent.single()
             assertEquals("Drop it, bec", unsent.text)
-            assertTrue(after.drafts.isEmpty())
-            withTimeout(5.seconds) { while (store.load().machines.single().unsent.isEmpty()) delay(10) }
+            withTimeout(5.seconds) { while (store.load().machines.single().unsent != listOf(unsent)) delay(10) }
         }
         assertEquals(listOf(unsent), store.load().machines.single().unsent)
         following { inbox -> assertEquals(listOf(unsent), inbox.read().single().unsent) }
@@ -313,10 +350,10 @@ class InboxTest {
         val item = inbox.read().card("old-flag").item
         inbox.draft("enoki", item, item.action("reply"), "Drop it")
         inbox.press("enoki", item, item.action("snooze"), "1h")
-        assertEquals("Drop it", inbox.machines.value.card("old-flag").draft?.text)
+        assertEquals(listOf("Drop it"), inbox.machines.value.card("old-flag").drafts.map { it.text })
         inbox.until { it.card("old-flag").enabled }
         inbox.press("enoki", item, item.action("reply"), "Drop it")
-        assertTrue(inbox.machines.value.single().drafts.isEmpty())
+        assertTrue(inbox.machines.value.single().unsent.isEmpty())
     }
 
     @Test
