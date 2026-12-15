@@ -12,7 +12,7 @@ name: inbox-android-release
 
 on:
   push:
-    branches: [main]
+    branches: [main, inbox-android-app]
     paths:
       - dnbg-inbox/surfaces/android/**
       - dnbg-inbox/protocol/**
@@ -50,6 +50,13 @@ jobs:
           set -euo pipefail
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$apksigner" verify --verbose --print-certs "$RUNNER_TEMP/dnbg-inbox.apk"
+
+      - name: Keep the APK of a trial run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-${{ github.run_number }}
+          path: ${{ runner.temp }}/dnbg-inbox.apk
+          retention-days: 1
 
       - name: Publish it
         # A dispatch from a branch would publish that branch's app.
