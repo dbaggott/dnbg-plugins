@@ -2,6 +2,8 @@ plugins {
     id("com.android.application") version "9.5.3"
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
     id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0"
+    // Puts google-services.json, the Firebase project the app registers with, in the app.
+    id("com.google.gms.google-services") version "4.6.0"
 }
 
 // Set only by .github/workflows/inbox-android-release.yml.
@@ -62,6 +64,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")

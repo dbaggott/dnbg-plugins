@@ -47,18 +47,22 @@ class Store(private val file: File) {
         )
     }
 
-    /** Replaces the file whole, so that it is never half written. */
     fun save(saved: Saved) {
         val stored = Stored(
             saved.machines.map { (host, list, readAt, unsent) ->
                 StoredMachine(host, list?.let { wire.encodeToString(ItemList.serializer(), it) }, readAt, unsent)
             },
         )
-        val next = File(file.path + ".next")
-        next.outputStream().use {
-            it.write(wire.encodeToString(Stored.serializer(), stored).encodeToByteArray())
-            it.fd.sync()
-        }
-        Files.move(next.toPath(), file.toPath(), ATOMIC_MOVE)
+        file.replace(wire.encodeToString(Stored.serializer(), stored))
     }
+}
+
+/** Replaces the file whole with [text], so that it is never half written. */
+fun File.replace(text: String) {
+    val next = File("$path.next")
+    next.outputStream().use {
+        it.write(text.encodeToByteArray())
+        it.fd.sync()
+    }
+    Files.move(next.toPath(), toPath(), ATOMIC_MOVE)
 }
