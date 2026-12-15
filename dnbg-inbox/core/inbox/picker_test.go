@@ -21,6 +21,11 @@ func TestReadPicker(t *testing.T) {
 			[]string{"Apple", "Banana", "Cherry"}, []string{"1", "2", "3"},
 		},
 		{
+			"claude-code", "screen-claude-code-ask.txt",
+			"Ask · Fruit\nWhich fruit do you prefer?",
+			[]string{"Apple", "Banana", "Cherry"}, []string{"1", "2", "3"},
+		},
+		{
 			"claude-code", "screen-claude-code-form-first.txt",
 			"←  ☐ Color  ☐ Toppings  ✔ Submit  →\nWhich color?",
 			[]string{"Red", "Green"}, []string{"1", "2"},
