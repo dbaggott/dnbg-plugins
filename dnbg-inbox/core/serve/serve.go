@@ -77,10 +77,10 @@ type Server struct {
 	stopping bool
 }
 
-// press is one press, and whether it has ended.
+// press is one press, and whether a list begun now would reflect it.
 type press struct {
 	inbox.Press
-	ended bool
+	settled bool
 }
 
 // New returns the server for in, which follows events and answers only the
@@ -181,7 +181,7 @@ func (s *Server) recompute(ctx context.Context) bool {
 	s.mu.Lock()
 	var reflected []*press
 	for p := range s.presses {
-		if p.ended {
+		if p.settled {
 			reflected = append(reflected, p)
 		}
 	}
@@ -314,16 +314,20 @@ func (s *Server) begin(p *press) bool {
 	return true
 }
 
-// end records that p has ended, and has the list read again once it can show
-// what p did.
+// end settles p, which has ended, once a list can reflect it: at once, or
+// after turnDelay when its agent has yet to start a turn.
 func (s *Server) end(p *press) {
-	s.mu.Lock()
-	p.ended = true
-	s.mu.Unlock()
 	if p.StartsTurn() {
-		time.AfterFunc(turnDelay, s.changed)
+		time.AfterFunc(turnDelay, func() { s.settle(p) })
 		return
 	}
+	s.settle(p)
+}
+
+func (s *Server) settle(p *press) {
+	s.mu.Lock()
+	p.settled = true
+	s.mu.Unlock()
 	s.changed()
 }
 

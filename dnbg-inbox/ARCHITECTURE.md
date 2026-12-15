@@ -196,7 +196,8 @@ dnbg-inbox serve
   failed, it answers an error rather than an old list.
 - **The list `serve` answers names the cards whose press it does not reflect
   yet**, as `pressed`: from a press's start until a recompute that began after
-  the press ended has succeeded. An agent action's press names every card of
+  the press ended has succeeded. The second after a Reply or a picker option
+  counts as part of the press. An agent action's press names every card of
   the agent. A surface keeps those cards' buttons disabled.
 - **A press on `serve` runs to its end**, whether or not its client is still
   there, unless it hangs for minutes. Told to stop, the server takes no new press and finishes the running

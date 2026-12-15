@@ -451,11 +451,21 @@ func TestAReplyWaitsForTheAgentToStart(t *testing.T) {
 		if got := hc.count(); got != 1 {
 			t.Errorf("%d recomputes right after the reply, want none yet", got-1)
 		}
-		time.Sleep(turnDelay)
+
+		// A list read before the agent starts does not reflect the reply.
+		hc.lines <- event("labels")
 		synctest.Wait()
 		if got := hc.count(); got != 2 {
-			t.Errorf("%d recomputes after the agent's start, want one", got-1)
+			t.Fatalf("%d recomputes on the change, want one", got-1)
 		}
+		wantCards(t, s, []string{cardA, cardB, cardC}, []string{cardA})
+
+		time.Sleep(turnDelay)
+		synctest.Wait()
+		if got := hc.count(); got != 3 {
+			t.Errorf("%d recomputes after the agent's start, want one more", got-2)
+		}
+		wantCards(t, s, []string{cardA, cardB, cardC}, nil)
 	})
 }
 
