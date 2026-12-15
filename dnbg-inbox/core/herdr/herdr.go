@@ -108,20 +108,43 @@ var cardEvents = map[string]bool{
 	"finished": true, "removed": true, "lost": true, "restarted": true,
 }
 
-// Watch follows `hc events` through s and calls changed whenever an agent's
-// cards may have changed, until the stream or ctx ends. The stream opens with
-// a snapshot, which counts: anything may have changed before it.
+// Watch follows `hc events` through s and calls changed whenever the cards of
+// an agent on this machine may have changed, until the stream or ctx ends. The
+// stream opens with a snapshot, which counts: anything may have changed before
+// it. A working agent reports its status again and again as it goes, with a new
+// message at most, which changes no card.
 func Watch(ctx context.Context, s Streamer, changed func()) error {
+	statuses := map[string]Status{}
 	return s.Stream(ctx, func(l []byte) {
 		var e struct {
 			Method string `json:"method"`
 			Params struct {
-				Type string `json:"type"`
+				Type     string `json:"type"`
+				Terminal string `json:"terminal"`
+				Data     struct {
+					Status Status `json:"status"`
+				} `json:"data"`
 			} `json:"params"`
 		}
-		if json.Unmarshal(l, &e) != nil || e.Method == "heartbeat" ||
-			e.Method == "event" && !cardEvents[e.Params.Type] {
+		if json.Unmarshal(l, &e) != nil || e.Method == "heartbeat" {
 			return
+		}
+		if e.Method == "event" {
+			// Another machine's terminal is <machine>/<id>.
+			if !cardEvents[e.Params.Type] || strings.Contains(e.Params.Terminal, "/") {
+				return
+			}
+			if e.Params.Type == "status" {
+				st := e.Params.Data.Status
+				if st.State == "working" {
+					st.Msg = ""
+				}
+				last, seen := statuses[e.Params.Terminal]
+				if seen && last == st {
+					return
+				}
+				statuses[e.Params.Terminal] = st
+			}
 		}
 		changed()
 	}, "events", "--json")

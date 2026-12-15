@@ -75,6 +75,10 @@ type Inbox struct {
 	// ReadTimeout bounds the subject reads of one Items call; zero means
 	// FactsTimeout.
 	ReadTimeout time.Duration
+
+	// hiding is held by a press that hides, from reading the agent's one
+	// `inbox.hidden` label to writing it, so that two at once both count.
+	hiding sync.Mutex
 }
 
 // New returns the inbox that reads and writes Herdr through client.

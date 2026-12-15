@@ -80,6 +80,11 @@ func (in *Inbox) Act(ctx context.Context, p Press, now time.Time) ActResult {
 	if err != nil {
 		return Failed(err)
 	}
+	switch p.ActionID {
+	case ActDismiss, ActSnooze, ActSnoozeAgent:
+		in.hiding.Lock()
+		defer in.hiding.Unlock()
+	}
 	t, err := in.Herdr.Get(ctx, address)
 	if herdr.IsNotFound(err) {
 		return stale()

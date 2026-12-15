@@ -106,7 +106,8 @@ record_access() {
 xml() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
 # A launchd agent gets a minimal environment, so the plist carries what the
-# server needs: the login shell's PATH, for hc and gh, and where the config is.
+# server needs: the login shell's PATH, for hc and gh, where the config is, and
+# the merge performer named in place of the recorded one, if any.
 write_plist() {
   mkdir -p "$(dirname "$serve_plist")" "$HOME/Library/Logs" && cat > "$serve_plist" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
@@ -120,6 +121,7 @@ write_plist() {
   <dict>
     <key>PATH</key><string>$(xml "$login_path")</string>
     <key>XDG_CONFIG_HOME</key><string>$(xml "${XDG_CONFIG_HOME:-$HOME/.config}")</string>
+    <key>DNBG_INBOX_WORKFLOW_SCRIPTS</key><string>$(xml "${DNBG_INBOX_WORKFLOW_SCRIPTS:-}")</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -151,7 +153,8 @@ start_server() {
 }
 
 # publish_server <tailscale> <status JSON> <host>: adds the server's own entry
-# to this machine's `tailscale serve`, unless another entry has the port.
+# to this machine's `tailscale serve`, unless another entry has the port. An
+# entry left under an earlier name of this machine is the server's own too.
 publish_server() {
   local ts=$1 target="http://127.0.0.1:$serve_port" held
   # Without certificates, `tailscale serve` would wait for someone to enable
@@ -161,9 +164,12 @@ publish_server() {
     return
   fi
   if ! held=$("$ts" serve status --json | jq -r --arg port "$serve_https_port" --arg web "$3:$serve_https_port" --arg target "$target" '
-      if .Web[$web].Handlers == {"/": {Proxy: $target}} then "ours"
-      elif [., (.Foreground // {} | .[])] | any(.TCP[$port]? != null) then "other"
-      else "free" end'); then
+      [.Web // {} | to_entries[] | select(.key | endswith(":" + $port))] as $on
+      | if any(.Foreground // {} | .[]; .TCP[$port] != null) then "other"
+        elif .TCP[$port] == null then "free"
+        elif $on == [] or any($on[]; .value.Handlers != {"/": {Proxy: $target}}) then "other"
+        elif any($on[]; .key == $web) then "ours"
+        else "free" end'); then
     todo "could not read this machine's tailscale serve entries; run this again with --serve"
     return
   fi

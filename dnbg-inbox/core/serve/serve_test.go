@@ -210,8 +210,14 @@ func wantFailure(t *testing.T, w *httptest.ResponseRecorder, code int, has strin
 	}
 }
 
-func event(kind string) string {
-	return `{"jsonrpc":"2.0","method":"event","params":{"data":{},"seq":1,"terminal":"t1","type":"` + kind + `"}}`
+func event(kind string) string { return eventOn("t1", kind, `{}`) }
+
+func eventOn(terminal, kind, data string) string {
+	return fmt.Sprintf(`{"jsonrpc":"2.0","method":"event","params":{"data":%s,"seq":1,"terminal":%q,"type":%q}}`, data, terminal, kind)
+}
+
+func statusEvent(state, msg string) string {
+	return eventOn("t1", "status", fmt.Sprintf(`{"records":{},"status":{"app":"codex","state":%q,"msg":%q}}`, state, msg))
 }
 
 func TestRecomputesOnHerdrsChanges(t *testing.T) {
@@ -223,7 +229,13 @@ func TestRecomputesOnHerdrsChanges(t *testing.T) {
 			want int
 		}{
 			{`{"channel":null,"seq":1,"terminals":[]}`, 1},
-			{event("status"), 1},
+			{statusEvent("working", "Reading"), 1},
+			{statusEvent("working", "Writing"), 0},
+			{statusEvent("blocked", "Pick one"), 1},
+			{statusEvent("blocked", "Pick another"), 1},
+			{statusEvent("blocked", "Pick another"), 0},
+			{eventOn("t1", "status", `{"records":{},"status":null}`), 1},
+			{eventOn("other/t1", "labels", `{}`), 0},
 			{event("turn"), 1},
 			{event("labels"), 1},
 			{event("finished"), 1},
@@ -261,7 +273,7 @@ func TestChangesDuringARecomputeCauseOneMore(t *testing.T) {
 		hold := make(chan struct{})
 		hc.set(func() { hc.holding, hc.hold = "ls", hold })
 		for range 4 {
-			hc.lines <- event("status")
+			hc.lines <- event("labels")
 			synctest.Wait()
 		}
 		if got := hc.count(); got != 2 {
@@ -280,9 +292,9 @@ func TestRestartsAnEndedStream(t *testing.T) {
 		hc := newHC()
 		start(t, newServer(t, hc))
 		hc.lines <- ""
-		time.Sleep(streamDelay)
+		time.Sleep(retryDelay)
 		before := hc.count()
-		hc.lines <- event("status")
+		hc.lines <- event("labels")
 		synctest.Wait()
 		if hc.streams != 2 || hc.count() != before+1 {
 			t.Errorf("%d streams, %d recomputes on the second, want 2 and 1", hc.streams, hc.count()-before)
@@ -308,7 +320,7 @@ func TestCardsDoNotWaitOnGitHub(t *testing.T) {
 		s := newServer(t, hc, github.PRProvider{Runner: gh})
 		gh.release <- struct{}{}
 		start(t, s)
-		hc.lines <- event("status")
+		hc.lines <- event("labels")
 		synctest.Wait()
 		if got := hc.count(); got != 2 {
 			t.Fatalf("%d recomputes, want a second one waiting on GitHub", got)
@@ -335,13 +347,13 @@ func TestPressedUntilTheListReflectsThePress(t *testing.T) {
 		wantCards(t, s, all, []string{cardA})
 
 		// A list read during the press may not show what it did.
-		hc.lines <- event("status")
+		hc.lines <- event("labels")
 		synctest.Wait()
 		wantCards(t, s, all, []string{cardA})
 
 		// One that starts during the press and ends after it may not either.
 		hc.set(func() { hc.holding, hc.hold = "ls", ls })
-		hc.lines <- event("status")
+		hc.lines <- event("labels")
 		synctest.Wait()
 		label <- struct{}{}
 		synctest.Wait()
@@ -399,6 +411,36 @@ func TestAFailedRecomputeKeepsThePress(t *testing.T) {
 	})
 }
 
+func TestTwoPressesOnOneAgentBothCount(t *testing.T) {
+	hc := newHC()
+	hc.holding, hc.hold = "label", make(chan struct{})
+	s := newServer(t, hc)
+	var wg sync.WaitGroup
+	for _, card := range []string{cardA, cardB} {
+		wg.Go(func() { do(s, request("POST", "/v1/act", pressBody(card, "dismiss"))) })
+	}
+	// Time for both to read the label before either writes it.
+	time.Sleep(50 * time.Millisecond)
+	close(hc.hold)
+	wg.Wait()
+	if h := hc.hidden["t1"]; !strings.Contains(h, `"a"`) || !strings.Contains(h, `"b"`) {
+		t.Errorf("hidden = %s, want both cards", h)
+	}
+}
+
+func TestAHungPressEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		hc := newHC()
+		hc.holding, hc.hold = "label", make(chan struct{})
+		s := newServer(t, hc)
+		began := time.Now()
+		wantFailure(t, do(s, request("POST", "/v1/act", pressBody(cardA, "dismiss"))), http.StatusInternalServerError, "deadline")
+		if d := time.Since(began); d != pressTimeout {
+			t.Errorf("the press ended after %s, want %s", d, pressTimeout)
+		}
+	})
+}
+
 func TestAReplyWaitsForTheAgentToStart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		hc := newHC()
@@ -425,9 +467,14 @@ func TestCardsWithoutAList(t *testing.T) {
 		start(t, s)
 		wantCards(t, s, []string{cardA, cardB, cardC}, nil)
 		hc.set(func() { hc.fail = errors.New("no Herdr") })
-		hc.lines <- event("status")
+		hc.lines <- event("labels")
 		synctest.Wait()
 		wantFailure(t, do(s, request("GET", "/v1/cards", "")), http.StatusServiceUnavailable, "no Herdr")
+
+		hc.set(func() { hc.fail = nil })
+		time.Sleep(retryDelay)
+		synctest.Wait()
+		wantCards(t, s, []string{cardA, cardB, cardC}, nil)
 	})
 }
 

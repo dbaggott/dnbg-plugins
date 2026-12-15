@@ -45,8 +45,13 @@ const (
 	// turnDelay is how long an agent may take to start its turn after a press
 	// that types into its terminal.
 	turnDelay = time.Second
-	// streamDelay is the wait before following Herdr's events again.
-	streamDelay = 5 * time.Second
+	// retryDelay is the wait before following Herdr's events again, or listing
+	// the cards again after a failure.
+	retryDelay = 5 * time.Second
+	// pressTimeout ends a press that hangs. It is far longer than a merge
+	// takes, and shorter than the time install-inbox.sh has launchd allow a
+	// stopping server, so that its client still gets an answer.
+	pressTimeout = 4 * time.Minute
 	// readTimeout bounds how long a client may take to send a request.
 	readTimeout = 10 * time.Second
 	// maxBody bounds a press's JSON body.
@@ -122,18 +127,22 @@ func (s *Server) Run(ctx context.Context, l net.Listener) error {
 	return srv.Shutdown(context.WithoutCancel(ctx))
 }
 
-// keepList recomputes the list at start, at each wake and every listInterval,
-// until ctx ends. A wake during a recompute causes one more after it.
+// keepList recomputes the list at start, at each wake, every listInterval, and
+// soon after a recompute that failed, until ctx ends. A wake during a recompute causes one more after it.
 func (s *Server) keepList(ctx context.Context) {
 	tick := time.NewTicker(listInterval)
 	defer tick.Stop()
 	for {
-		s.recompute(ctx)
+		var retry <-chan time.Time
+		if !s.recompute(ctx) {
+			retry = time.After(retryDelay)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-s.wake:
 		case <-tick.C:
+		case <-retry:
 		}
 	}
 }
@@ -162,12 +171,13 @@ func (s *Server) follow(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(streamDelay):
+		case <-time.After(retryDelay):
 		}
 	}
 }
 
-func (s *Server) recompute(ctx context.Context) {
+// recompute lists the cards again, and reports whether it could.
+func (s *Server) recompute(ctx context.Context) bool {
 	s.mu.Lock()
 	var reflected []*press
 	for p := range s.presses {
@@ -185,7 +195,7 @@ func (s *Server) recompute(ctx context.Context) {
 		err = list.Err()
 	}
 	if ctx.Err() != nil {
-		return
+		return false
 	}
 	for _, e := range skipped {
 		s.log.Info("skipped a terminal", "error", e)
@@ -202,6 +212,7 @@ func (s *Server) recompute(ctx context.Context) {
 			delete(s.presses, p)
 		}
 	}
+	return err == nil
 }
 
 // ServeHTTP answers a request from the operator's own app, and refuses any
@@ -282,7 +293,9 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.end(pr)
 	// A phone that loses signal must not stop a press halfway.
-	res := s.inbox.Act(context.WithoutCancel(r.Context()), p, s.now())
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), pressTimeout)
+	defer cancel()
+	res := s.inbox.Act(ctx, p, s.now())
 	status := http.StatusOK
 	if res.Result == inbox.ResultError {
 		status = http.StatusInternalServerError

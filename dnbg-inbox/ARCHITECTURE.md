@@ -190,8 +190,8 @@ dnbg-inbox serve
 - **`serve`** answers `GET /v1/cards` with the last list it computed, without
   waiting on GitHub, and runs the press in a `POST /v1/act` as `act` does. It
   recomputes the list when Herdr reports a change to an agent's status, turn
-  or labels or the end of a terminal, after every press, and once a minute for
-  GitHub's facts. A recompute after a Reply or a picker option waits a second,
+  or labels or the end of a terminal, after every press, soon after a
+  recompute that failed, and once a minute for GitHub's facts. A recompute after a Reply or a picker option waits a second,
   since the agent takes a moment to start its turn. When the last recompute
   failed, it answers an error rather than an old list.
 - **The list `serve` answers names the cards whose press it does not reflect
@@ -199,16 +199,16 @@ dnbg-inbox serve
   the press ended has succeeded. An agent action's press names every card of
   the agent. A surface keeps those cards' buttons disabled.
 - **A press on `serve` runs to its end**, whether or not its client is still
-  there. Told to stop, the server takes no new press and finishes the running
+  there, unless it hangs for minutes. Told to stop, the server takes no new press and finishes the running
   ones first.
 - **`serve` answers only the operator's own app.** It listens on localhost, and
   `tailscale serve` publishes it on the tailnet. A request needs all of: the
-  operator's login in `Tailscale-User-Login`, which Tailscale sets and a caller
-  cannot; this machine's tailnet name as its `Host`; and a `Dnbg-Inbox-Client`
+  operator's login in `Tailscale-User-Login`, which Tailscale sets and strips
+  from what a caller on the tailnet sent; this machine's tailnet name as its `Host`; and a `Dnbg-Inbox-Client`
   header, with any value. A web page in the operator's browser carries their
   login too, but cannot add the header without a permission the server never
-  gives. A press can tell an agent to do anything, so a refused request learns
-  only why it was refused.
+  gives. A program on the agents' own machine can reach the localhost port and
+  forge all three, so every local user and process is trusted.
 
 What `ls` prints and `act` returns are `protocol/item-list.schema.json` and
 `protocol/act-result.schema.json`. `serve` answers in the same two forms, a
