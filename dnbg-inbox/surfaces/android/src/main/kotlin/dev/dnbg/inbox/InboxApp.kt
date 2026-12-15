@@ -11,8 +11,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /** Holds the inbox and its notifications, so that a press outlives the screen it was made on. */
@@ -53,11 +56,26 @@ class InboxApp : Application(), CoroutineScope by MainScope() {
             return unreadable(e)
         }
         val machine = inbox.machines.value.find { it.host.equals(snapshot.machine, ignoreCase = true) } ?: return
-        notifications.apply(machine.host, snapshot, open = machine.link == Link.Reachable)
+        bringInLine(machine.host, snapshot, inbox, notifications, this)
     }
 
     private fun unreadable(e: Exception) {
         Log.w("Inbox", "a push could not be read", e)
+    }
+}
+
+/**
+ * Brings the notifications of [host] in line with [snapshot]. With the app in
+ * front, that machine's list is read at once, in [scope], and the new cards
+ * notify only if that fails.
+ */
+fun bringInLine(host: String, snapshot: Snapshot, inbox: Inbox, notifications: Notifications, scope: CoroutineScope) {
+    val inFront = inbox.inFront(host)
+    notifications.apply(host, snapshot, holdNew = inFront)
+    if (inFront) {
+        scope.launch {
+            if (!inbox.readNow(host)) withContext(Dispatchers.IO) { notifications.apply(host, snapshot) }
+        }
     }
 }
 

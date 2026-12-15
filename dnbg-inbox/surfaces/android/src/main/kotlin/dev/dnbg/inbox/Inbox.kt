@@ -7,6 +7,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -68,6 +69,8 @@ data class Unsent(
     val text: String? = null,
     /** Why its press did nothing, or null when it was not pressed with this text. */
     val reason: String? = null,
+    /** Whether it was sent and no answer came, as [reason] says, so that the agent may have it. */
+    val mayHaveArrived: Boolean = false,
     /** The card or agent it is on, as [shownOn] names it, or null once that has left the list. */
     val on: String? = null,
 )
@@ -128,17 +131,23 @@ data class Machine(
 
     /** The machine with [text] as what the operator has typed so far for [action] on [item]. */
     fun type(item: Item, action: Action, text: String): Machine =
-        if (text.isBlank()) copy(unsent = unsent.filterNot { it.isFor(item, action) && it.text != null }) else keep(item, action, text, reason = null)
+        if (text.isBlank()) copy(unsent = unsent.filterNot { it.isFor(item, action) && it.text != null }) else typed(item, action, text)
+
+    // Its earlier form may have reached the agent, also once the operator has changed it.
+    private fun typed(item: Item, action: Action, text: String): Machine =
+        unsent.find { it.isFor(item, action) && it.mayHaveArrived }
+            ?.let { lost -> copy(unsent = unsent.map { if (it == lost) lost.copy(text = text) else it }) }
+            ?: keep(item, action, text, reason = null)
 
     /**
-     * The machine with a press made on a notification, which did nothing for
-     * [reason], kept. Its card may have left since the last list, which was
+     * The machine with a press made on a notification kept: it did nothing for
+     * [reason], or may have, with [mayHaveArrived]. Its card may have left since the last list, which was
      * read while the app was open.
      */
-    fun keep(press: NotificationPress, text: String?, reason: String): Machine {
+    fun keep(press: NotificationPress, text: String?, reason: String, mayHaveArrived: Boolean): Machine {
         val on = press.card.takeIf { id -> items.any { it.id == id } }
         val number = unsent.find { on != null && it.on == on && it.action == press.button.id }?.number ?: nextNumber()
-        val kept = Unsent(number, press.agent, press.button.id, press.button.label, text, reason, on)
+        val kept = Unsent(number, press.agent, press.button.id, press.button.label, text, reason, mayHaveArrived, on)
         return copy(unsent = unsent.filterNot { it.number == number } + kept)
     }
 
@@ -146,7 +155,7 @@ data class Machine(
 
     private fun keep(item: Item, action: Action, text: String?, reason: String?): Machine {
         val number = unsent.find { it.isFor(item, action) }?.number ?: nextNumber()
-        val kept = Unsent(number, agentTitle(item.agent), action.id, action.label, text, reason, action.shownOn(item))
+        val kept = Unsent(number, agentTitle(item.agent), action.id, action.label, text, reason, on = action.shownOn(item))
         return copy(unsent = unsent.filterNot { it.number == number } + kept)
     }
 
@@ -170,6 +179,12 @@ class Inbox(
     private class Connection(val server: Server) {
         /** Holds at most one request to read the list without waiting out the interval. */
         val wake = Channel<Unit>(Channel.CONFLATED)
+
+        /** Held for each read, so that an older list never takes the place of a newer one. */
+        val reading = Mutex()
+
+        /** Where the machine is followed, while it is. */
+        @Volatile var follower: CoroutineScope? = null
     }
 
     private val connections = ConcurrentHashMap<String, Connection>()
@@ -276,23 +291,45 @@ class Inbox(
     private suspend fun follow(host: String) {
         val connection = connection(host)
         try {
-            while (true) {
-                read(host, connection.server)
-                withTimeoutOrNull(interval) { connection.wake.receive() }
+            coroutineScope {
+                connection.follower = this
+                while (true) {
+                    read(host, connection)
+                    withTimeoutOrNull(interval) { connection.wake.receive() }
+                }
             }
         } finally {
+            connection.follower = null
             change(host) { it.copy(link = Link.Waiting) }
         }
     }
 
-    private suspend fun read(host: String, server: Server) {
+    /** Whether the app is in front, showing the cards of [host]. */
+    fun inFront(host: String): Boolean = connections[host]?.follower != null
+
+    /**
+     * Reads the list of [host] at once, without waiting out the interval, and
+     * reports whether its cards now show: not when the read failed, nor when
+     * the app is not in front or left it meanwhile.
+     */
+    suspend fun readNow(host: String): Boolean {
+        val connection = connection(host)
+        val reading = connection.follower?.async { read(host, connection) } ?: return false
+        reading.join()
+        return !reading.isCancelled && reading.await()
+    }
+
+    /** Reads the list of [host], and reports whether it could. */
+    private suspend fun read(host: String, connection: Connection): Boolean = connection.reading.withLock {
         val ended = machine(host)?.presses?.values.orEmpty().filter { it.outcome != null }.map { it.number }.toSet()
         try {
-            val list = server.cards()
+            val list = connection.server.cards()
             change(host) { it.read(list, now(), ended) }
             if (pushes != null) withContext(io) { pushes.shown(host, list.items.map { it.id }.toSet()) }
+            true
         } catch (e: IOException) {
             change(host) { it.copy(link = Link.Failed(e.text())) }
+            false
         }
     }
 
@@ -332,10 +369,11 @@ class Inbox(
      */
     suspend fun keep(press: NotificationPress, outcome: Outcome) {
         val text = press.input.takeIf { press.button.input == "text" }
+        val lost = (outcome as? Outcome.Lost)?.takeIf { text != null }
         val reason = undoneText(outcome)
-            ?: (outcome as? Outcome.Lost)?.takeIf { text != null }?.let { "no answer (${it.reason}), so it may have run" }
+            ?: lost?.let { "no answer (${it.reason}), so it may already have reached the agent" }
             ?: return
-        change(press.host) { it.keep(press, text, reason) }
+        change(press.host) { it.keep(press, text, reason, mayHaveArrived = lost != null) }
         save()
     }
 

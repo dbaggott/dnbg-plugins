@@ -8,7 +8,8 @@
     "version",
     "machine",
     "at",
-    "cards"
+    "cards",
+    "left_out"
   ],
   "additionalProperties": false,
   "properties": {
@@ -30,6 +31,11 @@
       "items": {
         "$ref": "#/$defs/card"
       }
+    },
+    "left_out": {
+      "description": "How many older cards are still there and not in cards, because not even their ids fit. While it is not 0, a card missing from cards may be one of them.",
+      "type": "integer",
+      "minimum": 0
     }
   },
   "$defs": {
@@ -51,7 +57,7 @@
       }
     },
     "content": {
-      "description": "What the card's notification shows, its texts cut short. Missing when the card is still there but this push does not say what it shows: there was no room, or the machine could not read it.",
+      "description": "What the card's notification shows. Missing when the card is still there but this push does not say what it shows: there was no room, or the machine could not read it.",
       "type": "object",
       "required": [
         "title",
@@ -69,11 +75,11 @@
           "type": "string"
         },
         "text": {
-          "description": "The first line of the ask.",
+          "description": "The ask. It ends in … where it was cut to fit the push.",
           "type": "string"
         },
         "command": {
-          "description": "Shown to the operator, never run. It is whole when a button is merge.",
+          "description": "Shown to the operator, never run. It ends in … where it was cut to fit the push, which it never is when a button is merge.",
           "type": "string"
         },
         "buttons": {

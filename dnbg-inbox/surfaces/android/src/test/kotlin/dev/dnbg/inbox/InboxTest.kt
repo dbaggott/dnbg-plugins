@@ -380,6 +380,18 @@ class InboxTest {
     }
 
     @Test
+    fun `a reply that may have reached the agent stays so while its text is changed, until it is cleared or sent`() {
+        val item = Examples.list("item-list.json").item("old-flag")
+        val reply = item.action("reply")
+        val press = NotificationPress("enoki", item.id, "agent", CardButton("reply", "Reply", "text"), "Drop it")
+        val lost = Machine("enoki", ItemList(items = listOf(item))).keep(press, "Drop it", "no answer", mayHaveArrived = true)
+        val changed = lost.type(item, reply, "Drop it now")
+        assertEquals(listOf(Unsent(1, "agent", "reply", "Reply", "Drop it now", "no answer", mayHaveArrived = true, on = item.id)), changed.unsent)
+        assertTrue(changed.type(item, reply, "").unsent.isEmpty())
+        assertTrue(changed.start(Press(1, item, reply, "Drop it now")).unsent.isEmpty())
+    }
+
+    @Test
     fun `a removed machine's cards go`() = following("enoki", "cremini") { inbox ->
         inbox.read()
         inbox.remove("cremini")

@@ -216,6 +216,9 @@ type Snapshot struct {
 	// At is when the snapshot was made, in Unix milliseconds.
 	At    int64          `json:"at"`
 	Cards []SnapshotCard `json:"cards"`
+	// LeftOut is how many older cards are still there and not in Cards,
+	// because not even their ids fit.
+	LeftOut int `json:"left_out"`
 }
 
 // SnapshotCard is one card of a snapshot.
@@ -226,12 +229,12 @@ type SnapshotCard struct {
 	Content *CardContent `json:"content,omitempty"`
 }
 
-// CardContent is what a card's notification shows, its texts cut short.
+// CardContent is what a card's notification shows. Its texts are cut
+// short when the push has no room for them.
 type CardContent struct {
 	// Title and Where name the agent and its place, as Agent does.
-	Title string `json:"title"`
-	Where string `json:"where"`
-	// Text is the first line of the ask.
+	Title   string   `json:"title"`
+	Where   string   `json:"where"`
 	Text    string   `json:"text"`
 	Command string   `json:"command,omitempty"`
 	Buttons []Button `json:"buttons"`

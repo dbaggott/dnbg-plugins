@@ -302,6 +302,18 @@ class ScreenTest {
     }
 
     @Test
+    fun `a reply that may have reached the agent says so beside its text and in the queue's line`() {
+        val lost = "no answer (timeout), so it may already have reached the agent"
+        show("item-list.json", "old-flag") { it.copy(unsent = listOf(Unsent(1, "plugins", "reply", "Reply", "Drop it", lost, mayHaveArrived = true, on = it.items.single().id))) }
+        screen.onNode(hasText("Drop it") and hasSetTextAction()).assertIsDisplayed()
+        screen.onNodeWithText("Reply: $lost").assertIsDisplayed()
+        machines = machines.map { it.read(ItemList(items = emptyList()), 2, emptySet()) }
+        settle()
+        screen.onNodeWithText("Drop it").assertIsDisplayed()
+        screen.onNodeWithText("Reply: $lost").assertIsDisplayed()
+    }
+
+    @Test
     fun `what was not sent shows at the top with its text until dismissed`() {
         show("item-list.json", "old-flag") { it.copy(unsent = listOf(Unsent(1, "plugins", "reply", "Reply", "Drop the flag, please", "nothing was done"))) }
         fun top(text: String) = screen.onNodeWithText(text).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top

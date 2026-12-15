@@ -530,8 +530,12 @@ private fun Pending(buttons: Buttons) {
     when (asking?.input) {
         // What was typed comes back, also when its press did nothing or its answer was lost.
         "text" -> Column(buttons.moves.button("input")) {
+            val draft = buttons.drafts.find { it.action == asking.id }
+            if (draft?.mayHaveArrived == true) {
+                Text("${draft.label}: ${draft.reason}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             TextInput(
-                initial = buttons.drafts.find { it.action == asking.id }?.text
+                initial = draft?.text
                     ?: last?.takeIf { it.action.id == asking.id && it.outcome is Outcome.Lost }?.input.orEmpty(),
                 label = asking.label,
                 enabled = buttons.enabled,

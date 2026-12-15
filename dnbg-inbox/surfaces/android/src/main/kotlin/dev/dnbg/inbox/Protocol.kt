@@ -104,6 +104,8 @@ data class Snapshot(
     /** When it was made, in Unix milliseconds by the machine's clock. */
     val at: Long,
     val cards: List<SnapshotCard>,
+    /** How many more cards are still there, which there was no room to name. */
+    @SerialName("left_out") val leftOut: Int,
 )
 
 /** A card, with what it shows unless the push does not say. */

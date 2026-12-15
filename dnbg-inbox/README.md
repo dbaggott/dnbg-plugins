@@ -275,14 +275,16 @@ copy until you dismiss it.
 
 ### Notifications
 
-A card's notification shows its agent, the agent's place and the first line of
-the ask, with up to three of the card's buttons, which ask you to unlock the
+A card's notification shows its agent, the agent's place and the ask, which you
+expand to read beyond its start, with up to three of the card's buttons, which ask you to unlock the
 phone. A question with more choices than fit has none of them as buttons. Snooze
 is for an hour. Tapping the notification opens the card in the app. It goes away
 when the card is settled anywhere, and one you swipe away does not come back.
-While the app is in front, cards get no notification. When a very long queue
-does not fit in one push, the oldest cards new to the phone are shown as a
-count.
+While the app is in front, a card gets one only if the app cannot read its
+machine's list. When a long queue does not fit in one push, the oldest cards'
+texts are shortened, and then the oldest cards new to the phone are shown as a
+count. A reply typed on a notification that got no answer is kept in the app,
+which warns that it may already have reached the agent.
 
 Notifications go through Google's Firebase Cloud Messaging, encrypted so that
 only your phone can read them. Each machine that runs the server needs a key to

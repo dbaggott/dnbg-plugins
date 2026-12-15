@@ -328,6 +328,9 @@ func TestAPushFits(t *testing.T) {
 			if !slices.Equal(cardIDs(s), want) {
 				t.Errorf("the cards left out are not the oldest: %q", cardIDs(s))
 			}
+			if s.LeftOut != len(items)-len(s.Cards) {
+				t.Errorf("%d cards are said to be left out, of %d", s.LeftOut, len(items)-len(s.Cards))
+			}
 			bare := true
 			for _, c := range s.Cards {
 				if c.Content == nil && !bare {
@@ -344,18 +347,57 @@ func TestAPushFits(t *testing.T) {
 
 func TestOnlyAMergeCardsCommandIsWhole(t *testing.T) {
 	ph := newPhone(t, "p")
-	command := "gh pr merge 5 --subject " + strings.Repeat("x", 400)
+	command := "gh pr merge 5 --subject " + strings.Repeat("x", 1500)
 	h := start(t, ph)
 	got := h.push(t, []inbox.Item{
 		card(cardA, func(it *inbox.Item) { it.Ask.Command = command }),
 		card(cardB, withMerge, func(it *inbox.Item) { it.Ask.Command = command }),
+		card(cardC, func(it *inbox.Item) { it.Ask.Text = command }),
 	})
 	s := ph.snapshot(t, got[0].Data)
-	if c := s.Cards[0].Content.Command; len([]rune(c)) != maxText || !strings.HasSuffix(c, "…") {
+	if c := s.Cards[0].Content.Command; len([]rune(c)) < minText || len(c) >= len(command) || !strings.HasSuffix(c, "…") {
 		t.Errorf("another card's command = %q, want it cut", c)
 	}
 	if c := s.Cards[1].Content.Command; c != command {
 		t.Errorf("the merge card's command = %q, want it whole", c)
+	}
+}
+
+func TestTheOldestTextsAreShortenedFirst(t *testing.T) {
+	ph := newPhone(t, "p")
+	ask := func(n int) string { return strings.Repeat("Keep the flag?\n", n)[:n-1] + "." }
+	texts := func(asks ...int) []string {
+		items := []inbox.Item{}
+		for i, n := range asks {
+			items = append(items, card(fmt.Sprintf("t%d:7:w1:card", i), func(it *inbox.Item) { it.Ask.Text = ask(n) }))
+		}
+		s := ph.snapshot(t, start(t, ph).push(t, items)[0].Data)
+		got := []string{}
+		for _, c := range s.Cards {
+			got = append(got, c.Content.Text)
+		}
+		return got
+	}
+	length := func(s string) int { return len([]rune(s)) }
+	lengths := func(texts []string) []int {
+		n := []int{}
+		for _, s := range texts {
+			n = append(n, length(s))
+		}
+		return n
+	}
+
+	if got := texts(900, 900); got[0] != ask(900) || got[1] != ask(900) {
+		t.Errorf("asks that fit together are cut: %d characters", lengths(got))
+	}
+	if got := texts(1000, 1000, 1000); length(got[0]) <= minText || length(got[0]) >= 1000 || got[1] != ask(1000) || got[2] != ask(1000) {
+		t.Errorf("want the oldest alone shortened, and no more than needed: %d characters", lengths(got))
+	}
+	if got := texts(1000, 1000, 1800); length(got[0]) != minText || length(got[1]) <= minText || length(got[1]) >= 1000 || got[2] != ask(1800) {
+		t.Errorf("want the two older shortened, in turn, and the newest whole: %d characters", lengths(got))
+	}
+	if got := texts(1000, 1000, 5000); length(got[0]) != minText || length(got[1]) != minText || length(got[2]) < 1000 || !strings.HasPrefix(ask(5000), strings.TrimSuffix(got[2], "…")) {
+		t.Errorf("want the newest shortened only as far as needed, and last: %d characters", lengths(got))
 	}
 }
 
@@ -369,7 +411,7 @@ func TestANewCardKeepsItsTextWhereverItIsListed(t *testing.T) {
 	h.push(t, items)
 	got := h.push(t, append([]inbox.Item{card("a:7:w1:new")}, items...))
 	s := ph.snapshot(t, got[0].Data)
-	if last := s.Cards[len(s.Cards)-1]; last.ID != "a:7:w1:new" || last.Content == nil || last.Content.Text != "Keep the old flag?" {
+	if last := s.Cards[len(s.Cards)-1]; last.ID != "a:7:w1:new" || last.Content == nil || last.Content.Text != "Keep the old flag?\nIt is unused." {
 		t.Errorf("the new card is %+v, want it last and whole", last)
 	}
 	if s.Cards[0].Content != nil {

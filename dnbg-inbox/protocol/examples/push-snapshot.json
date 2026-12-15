@@ -40,7 +40,7 @@
       "content": {
         "title": "orchard",
         "where": "orchard / 1",
-        "text": "Ask · Fruit",
+        "text": "Ask · Fruit\nWhich fruit should the sample use?",
         "buttons": [
           {
             "id": "option-1-ecd9ce7a",
@@ -67,5 +67,6 @@
         ]
       }
     }
-  ]
+  ],
+  "left_out": 2
 }

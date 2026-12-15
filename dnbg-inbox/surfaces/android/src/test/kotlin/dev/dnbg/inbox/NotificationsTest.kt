@@ -4,12 +4,17 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -58,8 +63,11 @@ class NotificationsTest {
 
     private fun bare(id: String) = SnapshotCard("t1:7:w1:$id")
 
-    private fun apply(vararg cards: SnapshotCard, at: Long = ++clock, open: Boolean = false) =
-        notifications.apply(HOST, Snapshot(machine = HOST, at = at, cards = cards.toList()), open)
+    private fun apply(vararg cards: SnapshotCard, at: Long = ++clock, leftOut: Int = 0) =
+        notifications.apply(HOST, snapshot(*cards, at = at, leftOut = leftOut))
+
+    private fun snapshot(vararg cards: SnapshotCard, at: Long = ++clock, leftOut: Int = 0) =
+        Snapshot(machine = HOST, at = at, cards = cards.toList(), leftOut = leftOut)
 
     private fun text(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
     private fun labels(n: Notification) = n.actions.orEmpty().map { it.title.toString() }
@@ -92,19 +100,41 @@ class NotificationsTest {
         apply(card("a"), card("b"))
         apply(card("b"))
         assertEquals(setOf("b"), showing().keys)
-        notifications.apply("cremini.ts.net", Snapshot(machine = "cremini.ts.net", at = 1, cards = listOf(card("c"))), open = false)
+        notifications.apply("cremini.ts.net", Snapshot(machine = "cremini.ts.net", at = 1, cards = listOf(card("c")), leftOut = 0))
         notifications.forget(HOST)
         assertEquals(setOf("c"), showing().keys)
     }
 
     @Test
-    fun `a card the open app has shown, or is showing, gets none`() {
+    fun `a card the open app has shown gets none`() {
         notifications.shown(HOST, setOf(card("a").id))
         apply(card("a"), card("b"))
         assertEquals(setOf("b"), showing().keys)
-        apply(card("a"), card("b"), card("c"), open = true)
-        apply(card("a"), card("b"), card("c"))
-        assertEquals(setOf("b"), showing().keys)
+    }
+
+    @Test
+    fun `a notification holds the whole ask, and Merge's command above it`() {
+        // Android keeps 1024 characters of a notification's text.
+        val ask = (1..40).joinToString("\n") { "Line $it of the ask." }
+        fun big(id: String) = showing().getValue(id).extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString()
+        fun long(id: String, vararg buttons: CardButton) = card(id, *buttons, command = "gh pr merge 5").let { it.copy(content = it.content!!.copy(text = ask)) }
+        apply(long("a", reply), long("b", reply, merge))
+        assertEquals("$ask\n\ngh pr merge 5", big("a"))
+        assertEquals("gh pr merge 5\n\n$ask", big("b"))
+    }
+
+    @Test
+    fun `while cards are left out, no notification goes and no card is forgotten`() {
+        apply(card("a"), card("b"), bare("c"))
+        swipe("b")
+        apply(card("d"), leftOut = 3)
+        assertEquals(setOf("a", "d", null), showing().keys)
+        apply(card("a"), card("b"), bare("c"), card("d"))
+        assertEquals("neither the swiped card nor the counted one is new", setOf("a", "d", null), showing().keys)
+        assertEquals("1 more card", showing().getValue(null).extras.getString(Notification.EXTRA_TITLE))
+        apply(leftOut = 4)
+        apply(card("d"))
+        assertEquals(setOf("d"), showing().keys)
     }
 
     @Test
@@ -230,7 +260,8 @@ class NotificationsTest {
     /** A machine that answers every press with [outcome]. */
     private class FakeServer(private val outcome: Outcome) : Server {
         val presses = CopyOnWriteArrayList<ActRequest>()
-        override suspend fun cards() = ItemList(items = emptyList())
+        var cards: suspend () -> ItemList = { ItemList(items = emptyList()) }
+        override suspend fun cards() = this.cards.invoke()
         override suspend fun press(request: ActRequest) = outcome.also { presses += request }
         override suspend fun register(request: RegisterRequest) = Unit
         override suspend fun unregister(request: UnregisterRequest) = Unit
@@ -248,7 +279,73 @@ class NotificationsTest {
         running.cancelAndJoin()
     }
 
-    private fun keptWhenClosed(outcome: Outcome, reason: String) {
+    /** Runs [body] with the app in front, on a machine that lists nothing yet and is next read only when asked. */
+    private fun inFront(body: suspend CoroutineScope.(Inbox, FakeServer) -> Unit) = runBlocking {
+        val server = FakeServer(Outcome.Done(null))
+        val running = Job(coroutineContext[Job])
+        val scope = CoroutineScope(coroutineContext + running)
+        val pushes = object : Pushes {
+            override val phone = "phone"
+            override suspend fun registration() = null
+            override fun shown(host: String, ids: Set<String>) = notifications.shown(host, ids)
+            override fun removed(host: String) = notifications.forget(host)
+        }
+        Store(inboxFile).save(Saved(listOf(SavedMachine(HOST))))
+        val inbox = Inbox(Store(inboxFile), scope, interval = 1.hours, pushes = pushes) { server }
+        scope.launch { inbox.follow() }
+        withTimeout(5.seconds) { inbox.machines.first { it.single().link == Link.Reachable } }
+        body(inbox, server)
+        running.cancelAndJoin()
+    }
+
+    /** Brings the notifications in line as a push does, to the end. */
+    private suspend fun push(inbox: Inbox, snapshot: Snapshot) = coroutineScope { bringInLine(HOST, snapshot, inbox, notifications, this) }
+
+    @Test
+    fun `a push with the app in front makes it read the list, and what that brings does not notify`() = inFront { inbox, server ->
+        val item = Examples.list("item-list.json").items.first()
+        val listed = card("a").copy(id = item.id)
+        server.cards = { ItemList(items = listOf(item)) }
+        push(inbox, snapshot(listed))
+        assertEquals(listOf(item), inbox.machines.value.single().items)
+        assertTrue(showing().isEmpty())
+        apply(listed)
+        assertTrue("at the next snapshot", showing().isEmpty())
+    }
+
+    @Test
+    fun `with the app in front, a card that the read does not bring notifies only if a later push has it`() = inFront { inbox, _ ->
+        push(inbox, snapshot(card("a")))
+        assertTrue(showing().isEmpty())
+        apply(card("a"))
+        assertEquals(setOf("a"), showing().keys)
+    }
+
+    @Test
+    fun `with the app in front, a push whose read fails notifies`() = inFront { inbox, server ->
+        server.cards = { throw IOException("no route") }
+        push(inbox, snapshot(card("a"), bare("b")))
+        assertEquals(setOf("a", null), showing().keys)
+    }
+
+    @Test
+    fun `a push notifies when the app leaves the front before the list is read`() = runBlocking {
+        val server = FakeServer(Outcome.Done(null))
+        Store(inboxFile).save(Saved(listOf(SavedMachine(HOST))))
+        process(server) { inbox, _ ->
+            val front = launch { inbox.follow() }
+            withTimeout(5.seconds) { inbox.machines.first { it.single().link == Link.Reachable } }
+            val asked = CompletableDeferred<Unit>()
+            server.cards = { asked.complete(Unit); awaitCancellation() }
+            val pushed = launch { push(inbox, snapshot(card("a"))) }
+            asked.await()
+            front.cancelAndJoin()
+            withTimeout(5.seconds) { pushed.join() }
+            assertEquals(setOf("a"), showing().keys)
+        }
+    }
+
+    private fun keptWhenClosed(outcome: Outcome, reason: String, mayHaveArrived: Boolean = false) {
         Store(inboxFile).save(Saved(listOf(SavedMachine(HOST, ItemList(items = emptyList()), 1))))
         apply(card("a"))
         val server = FakeServer(outcome)
@@ -261,7 +358,7 @@ class NotificationsTest {
         process(server) { inbox, _ ->
             val front = launch { inbox.follow() }
             val open = withTimeout(5.seconds) { inbox.machines.first { it.single().link == Link.Reachable } }.single()
-            assertEquals(listOf(Unsent(1, "orchard", "reply", "Reply", "Drop it", reason)), open.left)
+            assertEquals(listOf(Unsent(1, "orchard", "reply", "Reply", "Drop it", reason, mayHaveArrived)), open.left)
             front.cancelAndJoin()
         }
     }
@@ -276,7 +373,7 @@ class NotificationsTest {
 
     @Test
     fun `a lost reply is in the queue when the app is opened, with its text`() =
-        keptWhenClosed(Outcome.Lost("timeout"), "no answer (timeout), so it may have run")
+        keptWhenClosed(Outcome.Lost("timeout"), "no answer (timeout), so it may already have reached the agent", mayHaveArrived = true)
 
     @Test
     fun `a press that was done leaves nothing in the queue`() {

@@ -72,7 +72,7 @@ class Notifications(private val context: Context, private val file: File, privat
     private data class Known(
         /** The time of the last snapshot applied, or 0 before the first. */
         val at: Long = 0,
-        /** The last snapshot's cards, and those the open app has shown since. */
+        /** The last snapshot's cards, those it may have left out, and those the open app has shown since. */
         val ids: Set<String> = emptySet(),
         /** Those of [ids] that arrived without saying what they show, so that they are only counted. */
         val counted: Set<String> = emptySet(),
@@ -92,25 +92,32 @@ class Notifications(private val context: Context, private val file: File, privat
     val allowed: Boolean
         get() = manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL).importance != NotificationManager.IMPORTANCE_NONE
 
-    /** Brings the notifications of [host] in line with [snapshot]. With [open], the app in front shows its cards itself. */
+    /**
+     * Brings the notifications of [host] in line with [snapshot]. With
+     * [holdNew], its new cards are passed over, and are still new to the next
+     * call, which can be with the same snapshot.
+     */
     @Synchronized
-    fun apply(host: String, snapshot: Snapshot, open: Boolean) {
+    fun apply(host: String, snapshot: Snapshot, holdNew: Boolean = false) {
         val last = known[host] ?: Known()
         if (snapshot.at < last.at) return
-        val ids = snapshot.cards.map { it.id }.toSet()
         val showing = showing(host)
-        for (gone in last.ids + showing.keys - ids) manager.cancel(tag(host, gone), 0)
+        // A card that is absent may be one of those left out.
+        val present = snapshot.cards.map { it.id }.toSet() + if (snapshot.leftOut == 0) emptySet() else last.ids + showing.keys
+        val new = present - last.ids
+        val ids = if (holdNew) present - new else present
+        for (gone in last.ids + showing.keys - present) manager.cancel(tag(host, gone), 0)
         for ((id, content) in snapshot.cards) {
             if (content == null) continue
             val shown = showing[id]
             if (shown != null) {
                 val next = shown.copy(content = content, press = if (shown.press == Shown.State.RUNNING) shown.press else Shown.State.NONE)
                 if (next != shown) post(if (next.buttons == shown.buttons) next else next.copy(changed = now()))
-            } else if (id !in last.ids && !open) {
+            } else if (id in new && !holdNew) {
                 post(Shown(host, id, content, posted = now()))
             }
         }
-        val uncounted = snapshot.cards.filter { it.content == null && it.id !in last.ids && !open }.map { it.id }
+        val uncounted = snapshot.cards.filter { it.content == null && it.id in new && !holdNew }.map { it.id }
         val counted = last.counted.intersect(ids) + uncounted
         if (counted.isEmpty()) {
             manager.cancel(countTag(host), 0)
@@ -174,7 +181,10 @@ class Notifications(private val context: Context, private val file: File, privat
 
     private fun post(shown: Shown) {
         val (host, card, content) = shown
-        val lines = listOfNotNull(content.text, content.command, shown.result)
+        // Android shows only the first lines of a long text, and the operator
+        // reads what Merge runs before pressing it.
+        val ask = listOf(content.text, content.command).let { if (content.buttons.any { b -> b.id == "merge" }) it.reversed() else it }
+        val lines = (listOf(shown.result) + ask).filterNotNull()
         val extras = Bundle().apply { putShown(shown) }
         val built = builder(host, card)
             .setContentTitle(content.title)

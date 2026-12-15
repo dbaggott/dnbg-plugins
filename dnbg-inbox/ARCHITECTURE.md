@@ -261,20 +261,28 @@ whether to push, and the app which notifications show.
   that could not be read, and Merge on a card whose command could not be
   composed because GitHub could not be read.
 - **The snapshot** (`protocol/push-snapshot.schema.json`) holds the cards in the
-  order in which they first appeared, each with its texts cut short. Only the
-  command of a card that offers Merge is whole, since the operator reads it
-  before pressing. Firebase takes at most 4096 bytes, so the oldest cards are
-  sent by their ids alone as needed, and the app shows how many of those it
-  has never shown. Should the ids alone not fit, the oldest are left out.
+  order in which they first appeared, each with its whole ask. Firebase takes
+  at most 4096 bytes. As far as that requires, the texts are shortened, then
+  cards are sent by their ids alone, and then cards are left out and only their
+  number is sent, each time from the oldest card on, so that a new card's ask
+  is never cut to keep an old one whole. The command of a card that offers
+  Merge is never shortened, since the operator reads it before pressing. The
+  app shows how many of the cards sent by id it has never shown.
 - **The app posts a notification for each card not in the last snapshot**, takes
   away those of cards that are gone, and changes a showing one in place without
   a sound. A card that the open app has shown counts as in the last snapshot,
   and one whose notification was swiped away is in it, so neither notifies. An
-  older snapshot than the last is ignored. None of this uses the network.
+  older snapshot than the last is ignored. While a snapshot leaves cards out, an
+  absent card may be one of them, so no notification is taken away and no card
+  forgotten.
+- **With the app in front, a push makes it read that machine's list at once**,
+  and the new cards notify only if that fails, since the read shows them in the
+  app. Nothing else that a push does uses the network.
 - **A press on a notification is the press of the app's own button**, sent once,
   with the phone unlocked. When it did nothing, the app keeps it with what
-  was typed, as it does for a press in the queue, and so it does with typed
-  text whose answer was lost.
+  was typed, as it does for a press in the queue. It also keeps typed text
+  whose answer was lost, which would otherwise be nowhere, and says wherever
+  it shows that it may already have reached the agent.
 
 Google delivers the pushes, so it learns that something changed and when, and
 cannot read what.

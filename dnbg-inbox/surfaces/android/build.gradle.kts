@@ -68,6 +68,11 @@ dependencies {
     implementation("com.google.crypto.tink:tink-android:1.24.0")
     implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    constraints {
+        implementation("androidx.fragment:fragment:1.9.1") {
+            because("Firebase brings a version that breaks the activity's permission request")
+        }
+    }
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
