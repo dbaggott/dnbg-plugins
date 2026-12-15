@@ -86,7 +86,7 @@ func ls(ctx context.Context, in *inbox.Inbox, args []string, now func() time.Tim
 		fmt.Fprintf(stderr, "dnbg-inbox ls: could not read a terminal: %v\n", e)
 	}
 	if *asJSON {
-		return writeJSON(stdout, stderr, inbox.ItemList{Version: inbox.ProtocolVersion, Items: items})
+		return writeJSON(stdout, stderr, inbox.NewItemList(items, unread))
 	}
 	for _, it := range items {
 		first, _, _ := strings.Cut(it.Ask.Text, "\n")

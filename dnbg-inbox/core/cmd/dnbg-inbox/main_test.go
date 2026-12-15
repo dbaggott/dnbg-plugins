@@ -480,7 +480,7 @@ func TestNoUsableKeySendsNothing(t *testing.T) {
 			if err := p.Register(phone); err != nil {
 				t.Fatal(err)
 			}
-			p.Listed([]inbox.Item{{ID: "t1:7:w1:a"}}, nil)
+			p.Listed(inbox.ItemList{Items: []inbox.Item{{ID: "t1:7:w1:a"}}, Revision: 1})
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
 			p.Run(ctx)
@@ -554,7 +554,14 @@ func TestServeAnswersWhatTheCommandsPrint(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if code != 200 || got != want {
+	var served inbox.ItemList
+	if err := json.Unmarshal([]byte(got), &served); err != nil || served.Revision == 0 {
+		t.Errorf("the served list has no revision: %s (%v)", got, err)
+	}
+	if strings.Contains(want, "revision") {
+		t.Errorf("ls --json prints a revision: %s", want)
+	}
+	if bare := strings.Replace(got, fmt.Sprintf(`,"revision":%d`, served.Revision), "", 1); code != 200 || bare != want {
 		t.Errorf("cards: %d %s\nls --json prints %s", code, got, want)
 	}
 

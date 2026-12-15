@@ -22,7 +22,7 @@ class PhoneTest {
     @Test
     fun `the app opens what the server sealed`() {
         val phone = Phone.of("phone", bytes("private_key"))
-        assertEquals(parseSnapshot(Examples.text("push-snapshot.json")), parseSnapshot(phone.open(bytes("sealed")).decodeToString()))
+        assertEquals(parsePush(Examples.text("push.json")), parsePush(phone.open(bytes("sealed")).decodeToString()))
         val registered = wire.decodeFromString(RegisterRequest.serializer(), Examples.text("register-request.json"))
         assertEquals(registered.publicKey, Base64.encode(phone.publicKey))
     }

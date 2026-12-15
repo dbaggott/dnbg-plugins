@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "t3:7301:w12:92cb8ccc",
+      "agent": { "address": "t3", "where": "plugins / 2", "title": "plugins", "harness": "claude-code", "status": "done" },
+      "ask": { "kind": "merge", "text": "merge https://github.com/acme/api/pull/572" },
+      "subject": {
+        "url": "https://github.com/acme/api/pull/572",
+        "kind": "github-pr",
+        "facts": [{ "name": "merge", "value": "could not compose the merge command: context deadline exceeded" }]
+      },
+      "actions": [
+        { "id": "reply", "label": "Reply", "kind": "effect", "scope": "item", "input": "text" },
+        { "id": "jump", "label": "Jump", "kind": "navigate", "scope": "agent", "target": { "terminal": "t3" } },
+        { "id": "dismiss", "label": "Dismiss", "kind": "effect", "scope": "item" },
+        { "id": "snooze", "label": "Snooze", "kind": "effect", "scope": "item", "input": "duration" },
+        { "id": "snooze-agent", "label": "Snooze agent", "kind": "effect", "scope": "agent", "input": "duration" }
+      ],
+      "source": "label"
+    }
+  ],
+  "revision": 1800000000000,
+  "unread": ["t8", "t3:7301:w12:92cb8ccc"]
+}

@@ -104,7 +104,7 @@ func TestSend(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, _ := json.Marshal(sent)
-		want := `{"message":{"android":{"priority":"` + priority + `"},"data":{"snapshot":"sealed"},"token":"phone"}}`
+		want := `{"message":{"android":{"priority":"` + priority + `"},"data":{"push":"sealed"},"token":"phone"}}`
 		if !bytes.Equal(got, []byte(want)) {
 			t.Errorf("sent %s\nwant %s", got, want)
 		}

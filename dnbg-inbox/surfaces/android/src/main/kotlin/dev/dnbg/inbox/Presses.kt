@@ -65,14 +65,14 @@ class PressReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as InboxApp
         val shown = Notifications.shownIn(intent.extras) ?: return
-        val button = shown.content.buttons.find { it.id == intent.getStringExtra(EXTRA_BUTTON) } ?: return
+        val button = shown.card.buttons.find { it.id == intent.getStringExtra(EXTRA_BUTTON) } ?: return
         val input = when (button.input) {
             "text" -> RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_TEXT)?.toString() ?: return
             "duration" -> Notifications.SNOOZE
             else -> null
         }
         if (!app.notifications.begin(shown, button)) return
-        val id = app.presses.accept(NotificationPress(shown.host, shown.card, shown.content.title, button, input))
+        val id = app.presses.accept(NotificationPress(shown.host, shown.card.id, shown.card.title, button, input))
         // A receiver's own time is too short for a merge.
         WorkManager.getInstance(context).enqueue(
             OneTimeWorkRequestBuilder<PressWorker>()

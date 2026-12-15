@@ -61,12 +61,12 @@ class InboxTest {
 
     private class FakePushes : Pushes {
         @Volatile var token = "first"
-        val shown = CopyOnWriteArrayList<String>()
+        val listed = CopyOnWriteArrayList<Triple<String, ItemList, Boolean>>()
         val removed = CopyOnWriteArrayList<String>()
         override val phone = "phone"
         override suspend fun registration() = RegisterRequest(phone, token, "key")
-        override fun shown(host: String, ids: Set<String>) {
-            shown += ids
+        override fun listed(host: String, list: ItemList, seen: Boolean) {
+            listed += Triple(host, list, seen)
         }
         override fun removed(host: String) {
             removed += host
@@ -472,9 +472,21 @@ class InboxTest {
     }
 
     @Test
-    fun `the cards the open app has shown are passed on`() = following("enoki") { inbox ->
-        inbox.read()
-        eventually { pushes.shown.containsAll(Examples.list("item-list.json").items.map { it.id }) }
+    fun `each list read is passed on, as seen only with the app in front`() {
+        val list = Examples.list("item-list.json")
+        following("enoki") { inbox ->
+            inbox.read()
+            eventually { pushes.listed.contains(Triple("enoki", list, true)) }
+        }
+        pushes.listed.clear()
+        runBlocking {
+            val running = Job(coroutineContext[Job])
+            val closed = inbox(CoroutineScope(coroutineContext + running))
+            assertTrue(closed.catchUp("enoki"))
+            assertEquals(listOf(Triple("enoki", list, false)), pushes.listed)
+            assertEquals(Link.Waiting, closed.machines.value.single().link)
+            running.cancelAndJoin()
+        }
     }
 
     @Test

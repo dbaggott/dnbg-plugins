@@ -20,6 +20,26 @@ type ItemList struct {
 	// Pressed are the ids of the cards with a press this list does not
 	// reflect yet. Only the server sets it.
 	Pressed []string `json:"pressed,omitempty"`
+	// Revision grows with each changed list on its machine. Only the server
+	// sets it.
+	Revision int64 `json:"revision,omitempty"`
+	// Unread names what could not be read in full: a terminal by its address,
+	// and a merge card whose command could not be composed by its id.
+	Unread []string `json:"unread,omitempty"`
+}
+
+// NewItemList is the list of what Items returned.
+func NewItemList(items []Item, unread []UnreadTerminal) ItemList {
+	l := ItemList{Version: ProtocolVersion, Items: items}
+	for _, u := range unread {
+		l.Unread = append(l.Unread, u.Address)
+	}
+	for _, it := range items {
+		if it.MergeUnread {
+			l.Unread = append(l.Unread, it.ID)
+		}
+	}
+	return l
 }
 
 // Item is one ask of one agent's current turn.
@@ -207,31 +227,24 @@ type UnregisterRequest struct {
 	Phone string `json:"phone"`
 }
 
-// Snapshot is what a push holds: a machine's cards, in the order in which
-// they first appeared.
-type Snapshot struct {
+// Push is what a push holds: one change to a machine's cards, either Card or
+// Gone.
+type Push struct {
 	Version int `json:"version"`
 	// Machine is the machine's tailnet name.
 	Machine string `json:"machine"`
-	// At is when the snapshot was made, in Unix milliseconds.
-	At    int64          `json:"at"`
-	Cards []SnapshotCard `json:"cards"`
-	// LeftOut is how many older cards are still there and not in Cards,
-	// because not even their ids fit.
-	LeftOut int `json:"left_out"`
+	// Revision is that of the list the change came from.
+	Revision int64 `json:"revision"`
+	// Card is a card that is new or whose buttons changed.
+	Card *PushCard `json:"card,omitempty"`
+	// Gone are the ids of cards that are gone.
+	Gone []string `json:"gone,omitempty"`
 }
 
-// SnapshotCard is one card of a snapshot.
-type SnapshotCard struct {
+// PushCard is what a card's notification shows, its texts cut short to fit
+// one.
+type PushCard struct {
 	ID string `json:"id"`
-	// Content is nil when the card is still there but the push does not say
-	// what it shows: there was no room, or it could not be read.
-	Content *CardContent `json:"content,omitempty"`
-}
-
-// CardContent is what a card's notification shows. Its texts are cut
-// short when the push has no room for them.
-type CardContent struct {
 	// Title and Where name the agent and its place, as Agent does.
 	Title   string   `json:"title"`
 	Where   string   `json:"where"`

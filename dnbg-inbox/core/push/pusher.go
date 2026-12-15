@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"reflect"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -17,9 +17,9 @@ type Sender interface {
 	Send(ctx context.Context, m Message) error
 }
 
-// Pusher keeps each registered phone up to date with this machine's cards. It
-// owns whether to push: when a phone's cards or their buttons differ from
-// those it was last sent.
+// Pusher tells each registered phone each change to this machine's cards. It
+// owns what to push: the difference between the cards a phone was last sent
+// and the ones there are.
 type Pusher struct {
 	phones *Phones
 	// sender is nil on a machine with no usable key, which sends nothing.
@@ -32,13 +32,7 @@ type Pusher struct {
 	wake chan struct{}
 
 	mu   sync.Mutex
-	list *list
-}
-
-// list is one list of the cards, with the terminals it could not read.
-type list struct {
-	items  []inbox.Item
-	unread map[string]bool
+	list *inbox.ItemList
 }
 
 // NewPusher returns the pusher of the machine with this tailnet name. With a
@@ -47,15 +41,14 @@ func NewPusher(phones *Phones, sender Sender, machine string, now func() time.Ti
 	return &Pusher{phones: phones, sender: sender, machine: machine, now: now, log: log, wake: make(chan struct{}, 1)}
 }
 
-// Listed gives the pusher the list just computed. The phones that need it are
-// sent it by Run.
-func (p *Pusher) Listed(items []inbox.Item, unread []inbox.UnreadTerminal) {
-	l := &list{items: items, unread: map[string]bool{}}
-	for _, u := range unread {
-		l.unread[u.Address] = true
-	}
+// NextRevision returns the revision of a changed list, once it is saved.
+func (p *Pusher) NextRevision() (int64, error) { return p.phones.nextRevision(p.now()) }
+
+// Listed gives the pusher the list now served. Run sends the phones what it
+// changed.
+func (p *Pusher) Listed(l inbox.ItemList) {
 	p.mu.Lock()
-	p.list = l
+	p.list = &l
 	p.mu.Unlock()
 	p.changed()
 }
@@ -99,14 +92,14 @@ func (p *Pusher) Run(ctx context.Context) {
 			why = err.Error()
 		}
 		if why != last && err != nil {
-			p.log.Warn("could not send the cards to a phone; trying again with the next list", "error", err)
+			p.log.Warn("could not send a change to a phone; trying again with the next list", "error", err)
 		}
 		last = why
 	}
 }
 
-// sync sends each phone the latest list, when it differs from what that phone
-// was last sent.
+// sync sends each phone the changes that bring it to the latest list. It
+// returns the first failure of each phone's.
 func (p *Pusher) sync(ctx context.Context) error {
 	p.mu.Lock()
 	l := p.list
@@ -114,84 +107,133 @@ func (p *Pusher) sync(ctx context.Context) error {
 	if l == nil {
 		return nil
 	}
-	var errs []error
-	for _, ph := range p.phones.list() {
-		if err := p.send(ctx, ph, l); err != nil {
-			errs = append(errs, err)
-		}
+	phones := p.phones.list()
+	errs := make([]error, len(phones))
+	var wg sync.WaitGroup
+	for i, ph := range phones {
+		wg.Go(func() { errs[i] = p.send(ctx, ph, *l) })
 	}
+	wg.Wait()
 	return errors.Join(errs...)
 }
 
-func (p *Pusher) send(ctx context.Context, ph phone, l *list) error {
-	cards, sent := l.after(ph.Sent)
-	if len(sent) == len(ph.Sent) && (len(sent) == 0 || reflect.DeepEqual(sent, ph.Sent)) {
+// change is one push to a phone, and what its success changes in the record of
+// the phone's cards.
+type change struct {
+	push inbox.Push
+	high bool
+	sent func(cards map[string]sentCard)
+}
+
+// send sends ph the changes that l brings, each on its own, so that one that
+// fails or hangs holds up no other.
+func (p *Pusher) send(ctx context.Context, ph phone, l inbox.ItemList) error {
+	items, gone := changed(ph.Cards, l)
+	if len(items) == 0 && len(gone) == 0 {
 		return nil
 	}
-	data, err := payload(inbox.Snapshot{Version: inbox.ProtocolVersion, Machine: p.machine, At: p.now().UnixMilli(), Cards: cards}, ph.PublicKey)
+	s, err := newSealer(ph.PublicKey)
 	if err != nil {
 		return err
 	}
-	err = p.sender.Send(ctx, Message{Token: ph.Token, Data: data, High: anyNew(ph.Sent, sent)})
-	if errors.Is(err, ErrUnregistered) {
+	base := inbox.Push{Version: inbox.ProtocolVersion, Machine: p.machine, Revision: l.Revision}
+	var changes []change
+	for _, it := range items {
+		changes = append(changes, change{s.withCard(base, it), !ph.Cards[it.ID].Brought, func(cards map[string]sentCard) {
+			cards[it.ID] = sentCard{Brought: true, Buttons: buttonIDs(it)}
+		}})
+	}
+	if len(gone) > 0 {
+		for _, push := range s.withGone(base, gone) {
+			changes = append(changes, change{push, false, func(cards map[string]sentCard) {
+				for _, id := range push.Gone {
+					delete(cards, id)
+				}
+			}})
+		}
+	}
+
+	// Firebase can take a push whose answer is lost.
+	err = p.phones.update(ph.RegisterRequest, func(cards map[string]sentCard) {
+		for _, it := range items {
+			c := cards[it.ID]
+			c.Unanswered = true
+			cards[it.ID] = c
+		}
+	})
+	if err != nil {
+		return err
+	}
+	errs := make([]error, len(changes))
+	var wg sync.WaitGroup
+	for i, c := range changes {
+		wg.Go(func() {
+			data, err := s.data(c.push)
+			if err == nil {
+				err = p.sender.Send(ctx, Message{Token: ph.Token, Data: data, High: c.high})
+			}
+			if err == nil {
+				err = p.phones.update(ph.RegisterRequest, c.sent)
+			}
+			errs[i] = err
+		})
+	}
+	wg.Wait()
+	if slices.ContainsFunc(errs, func(err error) bool { return errors.Is(err, ErrUnregistered) }) {
 		p.log.Info("dropped a phone that is no longer registered with Firebase")
 		return p.phones.dropToken(ph.Token)
 	}
-	if err != nil {
-		return err
-	}
-	return p.phones.sent(ph.RegisterRequest, sent)
-}
-
-// after returns the cards a phone should have now that was last sent before,
-// in the order in which they first appeared, and what to record of them once
-// they are sent. What the list could not read counts as unchanged, and goes
-// without its content.
-func (l *list) after(before []sentCard) ([]inbox.SnapshotCard, []sentCard) {
-	now := map[string]inbox.Item{}
-	for _, it := range l.items {
-		now[it.ID] = it
-	}
-	cards, sent := []inbox.SnapshotCard{}, []sentCard{}
-	had, held := map[string]bool{}, map[string]bool{}
-	for _, b := range before {
-		had[b.ID] = true
-		it, listed := now[b.ID]
-		address, _, _, _, _ := inbox.ParseItemID(b.ID)
-		switch {
-		case l.unread[address]:
-			held[address] = true
-			cards, sent = append(cards, inbox.SnapshotCard{ID: b.ID}), append(sent, b)
-		case listed && it.MergeUnread && slices.Contains(b.Buttons, inbox.ActMerge):
-			cards, sent = append(cards, inbox.SnapshotCard{ID: b.ID}), append(sent, b)
-		case listed:
-			c := content(it)
-			cards, sent = append(cards, inbox.SnapshotCard{ID: b.ID, Content: c}), append(sent, sentCard{b.ID, buttonIDs(c)})
+	for _, err := range errs {
+		if err != nil {
+			return err
 		}
 	}
-	for _, it := range l.items {
-		// An unread terminal's cards stay as they were, so it gains none, unless
-		// the phone has none of them: a blocked agent must not go unseen.
-		if had[it.ID] || held[it.Agent.Address] {
-			continue
-		}
-		c := content(it)
-		cards, sent = append(cards, inbox.SnapshotCard{ID: it.ID, Content: c}), append(sent, sentCard{it.ID, buttonIDs(c)})
-	}
-	return cards, sent
+	return nil
 }
 
-func buttonIDs(c *inbox.CardContent) []string {
-	ids := make([]string, len(c.Buttons))
-	for i, b := range c.Buttons {
-		ids[i] = b.ID
+// changed returns the items of l to send a phone that has cards: those that are
+// new to it or whose buttons changed, and the ids of the cards that are gone.
+// What l could not read counts as unchanged.
+func changed(cards map[string]sentCard, l inbox.ItemList) (items []inbox.Item, gone []string) {
+	unread := map[string]bool{}
+	for _, u := range l.Unread {
+		unread[u] = true
+	}
+	// An unread terminal's cards stay as they were, so it gains none, unless the
+	// phone has none of them: a blocked agent must not go unseen.
+	held := map[string]bool{}
+	for id, c := range cards {
+		if a := address(id); c.Brought && unread[a] {
+			held[a] = true
+		}
+	}
+	listed := map[string]bool{}
+	for _, it := range l.Items {
+		listed[it.ID] = true
+		c := cards[it.ID]
+		unchanged := c.Brought && (unread[it.ID] || !c.Unanswered && slices.Equal(c.Buttons, buttonIDs(it)))
+		if !unchanged && !held[it.Agent.Address] {
+			items = append(items, it)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(cards)) {
+		if !listed[id] && !unread[address(id)] {
+			gone = append(gone, id)
+		}
+	}
+	return items, gone
+}
+
+// address returns the terminal of the card id, which came from an item.
+func address(id string) string {
+	a, _, _, _, _ := inbox.ParseItemID(id)
+	return a
+}
+
+func buttonIDs(it inbox.Item) []string {
+	ids := []string{}
+	for _, b := range buttonsOf(it) {
+		ids = append(ids, b.ID)
 	}
 	return ids
-}
-
-// anyNew reports whether now has a card that before has not.
-func anyNew(before, now []sentCard) bool {
-	return slices.ContainsFunc(now, func(n sentCard) bool {
-		return !slices.ContainsFunc(before, func(b sentCard) bool { return b.ID == n.ID })
-	})
 }

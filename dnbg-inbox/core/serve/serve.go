@@ -4,6 +4,7 @@
 package serve
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -72,8 +73,13 @@ type Server struct {
 	// wake holds at most one pending recompute.
 	wake chan struct{}
 
+	// revised is the last list that got a revision of its own, as JSON without
+	// it, and revision that one. Only recompute uses them.
+	revised  []byte
+	revision int64
+
 	mu      sync.Mutex
-	items   []inbox.Item
+	list    inbox.ItemList
 	listErr error
 	// presses are the ones the list does not reflect yet.
 	presses  map[*press]bool
@@ -192,12 +198,12 @@ func (s *Server) recompute(ctx context.Context) bool {
 	}
 	s.mu.Unlock()
 
-	list, cancel := context.WithTimeout(ctx, listTimeout)
+	reading, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	items, unread, err := s.inbox.Items(list, s.now().UnixMilli())
+	items, unread, err := s.inbox.Items(reading, s.now().UnixMilli())
 	// Out of time, Items skips the terminals it did not reach.
 	if err == nil {
-		err = list.Err()
+		err = reading.Err()
 	}
 	if ctx.Err() != nil {
 		return false
@@ -205,22 +211,50 @@ func (s *Server) recompute(ctx context.Context) bool {
 	for _, u := range unread {
 		s.log.Info("could not read a terminal", "error", u)
 	}
+	list := inbox.NewItemList(items, unread)
 	if err == nil {
-		s.pusher.Listed(items, unread)
+		s.revise(&list)
 	}
+	s.serveList(list, err, reflected)
+	// After it is served, so that a phone that a push makes read the list gets
+	// this one or a newer.
+	if err == nil && list.Revision != 0 {
+		s.pusher.Listed(list)
+	}
+	return err == nil
+}
 
+// revise gives l its revision: the last list's when the two are equal, and
+// otherwise the next. When that can't be saved, l has none.
+func (s *Server) revise(l *inbox.ItemList) {
+	data, err := json.Marshal(l)
+	if err == nil && !bytes.Equal(data, s.revised) {
+		var next int64
+		if next, err = s.pusher.NextRevision(); err == nil {
+			s.revised, s.revision = data, next
+		}
+	}
+	if err != nil {
+		s.log.Warn("could not save the list's revision, so phones are sent nothing until the next list", "error", err)
+		return
+	}
+	l.Revision = s.revision
+}
+
+// serveList makes list, or err, what the server answers. The list reflects the
+// presses reflected.
+func (s *Server) serveList(list inbox.ItemList, err error, reflected []*press) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil && (s.listErr == nil || s.listErr.Error() != err.Error()) {
 		s.log.Warn("could not list the cards", "error", err)
 	}
-	s.items, s.listErr = items, err
+	s.list, s.listErr = list, err
 	if err == nil {
 		for _, p := range reflected {
 			delete(s.presses, p)
 		}
 	}
-	return err == nil
 }
 
 // ServeHTTP answers a request from the operator's own app, and refuses any
@@ -266,7 +300,8 @@ func (s *Server) allowed(r *http.Request) error {
 
 func (s *Server) cards(w http.ResponseWriter) {
 	s.mu.Lock()
-	list := inbox.ItemList{Version: inbox.ProtocolVersion, Items: s.items, Pressed: s.pressed()}
+	list := s.list
+	list.Pressed = s.pressed()
 	err := s.listErr
 	s.mu.Unlock()
 	if err != nil {
@@ -283,7 +318,7 @@ func (s *Server) pressed() []string {
 	ids := map[string]bool{}
 	for p := range s.presses {
 		ids[p.ItemID] = true
-		for _, it := range s.items {
+		for _, it := range s.list.Items {
 			if p.Covers(it) {
 				ids[it.ID] = true
 			}

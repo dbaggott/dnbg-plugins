@@ -328,10 +328,29 @@ class Inbox(
         try {
             val list = connection.server.cards()
             change(host) { it.read(list, now(), ended) }
-            if (pushes != null) withContext(io) { pushes.shown(host, list.items.map { it.id }.toSet()) }
+            listed(host, list)
             true
         } catch (e: IOException) {
             change(host) { it.copy(link = Link.Failed(e.text())) }
+            false
+        }
+    }
+
+    private suspend fun listed(host: String, list: ItemList) {
+        if (pushes != null) withContext(io) { pushes.listed(host, list, seen = inFront(host)) }
+    }
+
+    /**
+     * Reads the list of [host] for its notifications alone, with the app closed
+     * too, and reports whether nothing is left to read: the machine answered,
+     * or was removed.
+     */
+    suspend fun catchUp(host: String): Boolean {
+        if (machine(host) == null) return true
+        return try {
+            listed(host, connection(host).server.cards())
+            true
+        } catch (_: IOException) {
             false
         }
     }

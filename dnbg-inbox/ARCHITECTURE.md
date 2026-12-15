@@ -37,15 +37,16 @@ https://github.com/dbaggott/dnbg-plugins/issues/266.
 - **The core**, `core/`, is the `dnbg-inbox` command on the machine the agents
   run on. It owns whether an agent gets cards and which, each card's id and
   buttons, the facts about a card's subject, hiding, the stale check, and every
-  effect a press has. It keeps no state of its own, the server's phones aside:
+  effect a press has. It keeps no state of its own, what the server stores aside:
   what it needs between runs is in Herdr's labels.
 - **The server**, `dnbg-inbox serve` (`core/serve/`), gives a surface on
   another device what `ls` and `act` give one on this machine, over HTTP. It
   is the core's own functions behind two requests, so it decides nothing about
   cards. It owns who may ask, when the list it holds is recomputed, which
-  cards have a press that list does not reflect yet, and whether to push the
-  cards to a phone. The list is a copy it can lose. The registered phones, each
-  with the cards it was last sent, are the one thing it stores.
+  cards have a press that list does not reflect yet, the list's revision, and
+  what to push to a phone. The list is a copy it can lose. It stores the
+  registered phones, each with the cards it was last sent, and the last
+  revision, and nothing else.
 - **The merge performer** is a directory of two scripts the core runs for a
   pull request. It owns the merge command for the PR as GitHub's state stands,
   and making that merge. dnbg-workflow's `scripts/` is the one this project
@@ -241,9 +242,10 @@ request it refuses or fails included, and takes a press as
 
 ## Pushes to a phone
 
-A push is an encrypted snapshot of one machine's current cards, and the app
-brings its notifications for that machine in line with it. The server decides
-whether to push, and the app which notifications show.
+A push is one encrypted change to one machine's cards, and the app applies it
+only if it is newer than what it knows of that card. The app's list request is
+the full read that corrects whatever the pushes missed. The server decides what
+to push, and the app which notifications show.
 
 - **A phone registers with each machine's server**, with an id it made for
   itself, its push token with Firebase, and the public key of a pair whose
@@ -251,33 +253,45 @@ whether to push, and the app which notifications show.
   the token changes, and a registration replaces the earlier one with its id.
   A machine removed from the app is asked to drop the phone until it answers,
   and its pushes are ignored.
-- **The server pushes when a phone's cards differ from those it was last sent**,
-  by their ids and their buttons' ids, and records the new ones once Firebase
-  has taken the push (`core/push/`). It compares after every list, so a restart
-  is no special case, a failed send is tried again at the next list, and a
-  changed fact sends nothing unless it changes a button. A card that is new to
-  the phone makes the push high priority, which wakes a sleeping phone.
-- **What a list could not read counts as unchanged**: the cards of a terminal
-  that could not be read, and Merge on a card whose command could not be
-  composed because GitHub could not be read.
-- **The snapshot** (`protocol/push-snapshot.schema.json`) holds the cards in the
-  order in which they first appeared, each with its whole ask. Firebase takes
-  at most 4096 bytes. As far as that requires, the texts are shortened, then
-  cards are sent by their ids alone, and then cards are left out and only their
-  number is sent, each time from the oldest card on, so that a new card's ask
-  is never cut to keep an old one whole. The command of a card that offers
-  Merge is never shortened, since the operator reads it before pressing. The
-  app shows how many of the cards sent by id it has never shown.
-- **The app posts a notification for each card not in the last snapshot**, takes
-  away those of cards that are gone, and changes a showing one in place without
-  a sound. A card that the open app has shown counts as in the last snapshot,
-  and one whose notification was swiped away is in it, so neither notifies. An
-  older snapshot than the last is ignored. While a snapshot leaves cards out, an
-  absent card may be one of them, so no notification is taken away and no card
-  forgotten.
+- **The server pushes each difference between the cards a phone was last sent
+  and the list** (`core/push/`): one push for each card that is new or whose
+  buttons' ids changed, and one with the ids of those that are gone, or more
+  when they do not fit in one. It compares after every list, so a restart is no
+  special case, a failed send is tried again at the next list, and a changed
+  fact sends nothing unless it changes a button. A card new to the phone is
+  sent at high priority, which wakes a sleeping phone.
+- **The server records that a phone may have a card before it sends it**, since
+  Firebase can take a push whose answer is lost. Until a send succeeds, the card
+  counts as changed, and its removal is pushed if it goes.
+- **Each changed list has a revision**, a number that only grows on its
+  machine: one more than the last, or the time when that is larger. It is saved
+  before the list is served, and the list is served before it is pushed from, so
+  a read that a push causes gets that list or a newer. A list and the pushes
+  from it carry the same one, which tells the app which of them is newer. `ls`
+  has no server behind it, and prints none.
+- **What a list could not read counts as unchanged**, and the list names it, as
+  `unread`: the terminals that could not be read in full, and the merge cards
+  whose command could not be composed because GitHub could not be read. The
+  server pushes nothing about them, except the card of a blocked agent whose
+  screen could not be read when the phone has no card of that agent, and the
+  app leaves their notifications as they are.
+- **A push** (`protocol/push.schema.json`) takes at most 4096 bytes with
+  Firebase. A card's ask and command are cut at the 1024 characters that Android
+  keeps of a notification's text, and further when the card does not fit. The
+  operator reads a merge command before pressing Merge, so one that is too long
+  is left out, and Merge with it, rather than cut.
+- **A card that the app does not know gets a notification, and one that is gone
+  loses its own.** A card it knows has its notification changed in place,
+  without a sound, if that still shows, so one that was swiped away does not
+  come back. A list does the same for all of a machine's cards at once, except
+  that a card the open app shows gets no notification.
 - **With the app in front, a push makes it read that machine's list at once**,
-  and the new cards notify only if that fails, since the read shows them in the
-  app. Nothing else that a push does uses the network.
+  and a new card notifies only if that read fails or could not read the card's
+  terminal, since otherwise it shows in the app. Nothing else that a push does
+  uses the network.
+- **When Firebase throws waiting pushes away**, as after a long time offline,
+  the app reads each machine's list in a background job, which Android tries
+  again with growing pauses until the machine answers.
 - **A press on a notification is the press of the app's own button**, sent once,
   with the phone unlocked. When it did nothing, the app keeps it with what
   was typed, as it does for a press in the queue. It also keeps typed text

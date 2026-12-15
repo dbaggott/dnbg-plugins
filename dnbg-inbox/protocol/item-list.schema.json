@@ -13,6 +13,16 @@
       "description": "The ids of the cards with a press this list does not reflect yet. A surface keeps their buttons disabled. Only the server sets it, and it may name a card that has left the list.",
       "type": "array",
       "items": { "$ref": "#/$defs/id" }
+    },
+    "revision": {
+      "description": "Grows with each changed list on its machine, so that a surface can tell which of two lists, or of a list and a push, is newer. Only the server sets it.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "unread": {
+      "description": "What could not be read in full: terminals, by address, whose cards may be missing or incomplete, and merge cards, by id, that may lack Merge because their command could not be composed.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
     }
   },
   "$defs": {

@@ -21,7 +21,7 @@ It is not a Claude Code plugin, and the marketplace does not list it.
   - `act-request.schema.json`: a press sent to the server.
   - `register-request.schema.json` and `unregister-request.schema.json`: a
     phone asking the server for pushes, and no longer wanting them.
-  - `push-snapshot.schema.json`: what a push to a phone holds, once opened.
+  - `push.schema.json`: what a push to a phone holds, once opened.
   - `ask-label.schema.json`: the `inbox.ask` label an agent's workflow writes
     on its terminal to say what its turn asks.
 
@@ -281,9 +281,12 @@ phone. A question with more choices than fit has none of them as buttons. Snooze
 is for an hour. Tapping the notification opens the card in the app. It goes away
 when the card is settled anywhere, and one you swipe away does not come back.
 While the app is in front, a card gets one only if the app cannot read its
-machine's list. When a long queue does not fit in one push, the oldest cards'
-texts are shortened, and then the oldest cards new to the phone are shown as a
-count. A reply typed on a notification that got no answer is kept in the app,
+machine's list. Android shows about ten lines of an expanded notification, and
+the rest of a longer ask is in the app. When a pull request becomes ready to
+merge, its notification gains Merge, with the command above the ask. After a
+long time offline, Google can throw waiting notifications away. The app then
+reads the cards from each machine itself, so until it reaches a machine, that
+machine's notifications can be missing or out of date. A reply typed on a notification that got no answer is kept in the app,
 which warns that it may already have reached the agent.
 
 Notifications go through Google's Firebase Cloud Messaging, encrypted so that

@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
@@ -22,17 +24,28 @@ import (
 
 const machine = "enoki.tail1234.ts.net"
 
-// fakeFirebase keeps the messages it was handed, or fails each with err.
+// fakeFirebase keeps the messages it was handed. It fails each with err, when
+// that is set, and with refuse's answer for it.
 type fakeFirebase struct {
-	got []Message
-	err error
+	mu     sync.Mutex
+	got    []Message
+	err    error
+	refuse func(m Message) error
 }
 
 func (f *fakeFirebase) Send(_ context.Context, m Message) error {
-	if f.err == nil {
-		f.got = append(f.got, m)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
 	}
-	return f.err
+	if f.refuse != nil {
+		if err := f.refuse(m); err != nil {
+			return err
+		}
+	}
+	f.got = append(f.got, m)
+	return nil
 }
 
 // take returns the messages handed since the last take.
@@ -44,8 +57,9 @@ func (f *fakeFirebase) take() []Message {
 
 type harness struct {
 	*Pusher
-	fcm  *fakeFirebase
-	path string
+	fcm   *fakeFirebase
+	path  string
+	clock *time.Time
 }
 
 // newHarness is a server start on the phones kept in path.
@@ -56,8 +70,8 @@ func newHarness(t *testing.T, path string) harness {
 		t.Fatal(err)
 	}
 	fcm := &fakeFirebase{}
-	clock := func() time.Time { return time.UnixMilli(1_800_000_000_000) }
-	return harness{NewPusher(phones, fcm, machine, clock, slog.New(slog.DiscardHandler)), fcm, path}
+	clock := time.UnixMilli(1_800_000_000_000)
+	return harness{NewPusher(phones, fcm, machine, func() time.Time { return clock }, slog.New(slog.DiscardHandler)), fcm, path, &clock}
 }
 
 // start is a first server start with ph registered.
@@ -70,11 +84,16 @@ func start(t *testing.T, ph testPhone) harness {
 	return h
 }
 
-// push gives the pusher a list, sends what it calls for, and returns that.
-func (h harness) push(t *testing.T, items []inbox.Item, unread ...inbox.UnreadTerminal) []Message {
+// push gives the pusher a list at the next revision, with what it could not
+// read, sends what it calls for, and returns that.
+func (h harness) push(t *testing.T, items []inbox.Item, unread ...string) []Message {
 	t.Helper()
-	h.Listed(items, unread)
-	if err := h.sync(t.Context()); err != nil && h.fcm.err == nil {
+	revision, err := h.NextRevision()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Listed(inbox.ItemList{Version: inbox.ProtocolVersion, Items: items, Revision: revision, Unread: unread})
+	if err := h.sync(t.Context()); err != nil && h.fcm.err == nil && h.fcm.refuse == nil {
 		t.Fatal(err)
 	}
 	return h.fcm.take()
@@ -105,12 +124,37 @@ func withMerge(it *inbox.Item) {
 	it.Actions = append(it.Actions, inbox.Action{ID: inbox.ActMerge, Label: "Merge", Kind: inbox.ActionEffect, Scope: inbox.ScopeItem})
 }
 
-func cardIDs(s inbox.Snapshot) []string {
-	ids := []string{}
-	for _, c := range s.Cards {
-		ids = append(ids, c.ID)
+// told says what messages tell ph, sorted: each card as its id, with its
+// Merge, and the cards gone, each message ending in ! when it is high priority.
+func told(t *testing.T, ph testPhone, messages []Message) []string {
+	t.Helper()
+	all := []string{}
+	for _, m := range messages {
+		p := ph.push(t, m.Data)
+		what := "gone " + strings.Join(p.Gone, " ")
+		if p.Card != nil {
+			what = p.Card.ID
+			if slices.ContainsFunc(p.Card.Buttons, func(b inbox.Button) bool { return b.ID == inbox.ActMerge }) {
+				what += " with Merge"
+			}
+		}
+		if m.High {
+			what += "!"
+		}
+		if m.Token != ph.Token || p.Machine != machine || p.Revision == 0 {
+			t.Errorf("a push to %q of machine %q, revision %d", m.Token, p.Machine, p.Revision)
+		}
+		all = append(all, what)
 	}
-	return ids
+	slices.Sort(all)
+	return all
+}
+
+func wantTold(t *testing.T, name string, ph testPhone, got []Message, want ...string) {
+	t.Helper()
+	if told := told(t, ph, got); !slices.Equal(told, want) {
+		t.Errorf("%s: pushed %q, want %q", name, told, want)
+	}
 }
 
 const (
@@ -119,10 +163,10 @@ const (
 	cardC = "t3:7:w1:c"
 )
 
-func TestPushesWhenTheCardsOrTheirButtonsChange(t *testing.T) {
+func TestPushesEachDifference(t *testing.T) {
 	ph := newPhone(t, "p")
 	h := start(t, ph)
-	facts := func(value string) func(*inbox.Item) {
+	checks := func(value string) func(*inbox.Item) {
 		return func(it *inbox.Item) {
 			it.Subject = &inbox.Subject{URL: "https://github.com/o/r/pull/5", Facts: []inbox.Fact{{Name: "checks", Value: value}}}
 		}
@@ -130,125 +174,139 @@ func TestPushesWhenTheCardsOrTheirButtonsChange(t *testing.T) {
 	for _, step := range []struct {
 		name  string
 		items []inbox.Item
-		// want is the cards pushed, nil for no push.
-		want []string
-		high bool
+		want  []string
 	}{
-		{"nothing yet", nil, nil, false},
-		{"a card arrives", []inbox.Item{card(cardA, facts("1 pending"))}, []string{cardA}, true},
-		{"a fact changes", []inbox.Item{card(cardA, facts("1 passing"))}, nil, false},
-		{"its buttons change", []inbox.Item{card(cardA, facts("1 passing"), withMerge)}, []string{cardA}, false},
-		{"another arrives, listed first", []inbox.Item{card(cardB), card(cardA, withMerge)}, []string{cardA, cardB}, true},
-		{"the same cards in another order", []inbox.Item{card(cardA, withMerge), card(cardB)}, nil, false},
-		{"one is settled", []inbox.Item{card(cardB)}, []string{cardB}, false},
-		{"one is settled as another arrives", []inbox.Item{card(cardC)}, []string{cardC}, true},
-		{"the last is settled", nil, []string{}, false},
-		{"still nothing", nil, nil, false},
+		{"nothing yet", nil, nil},
+		{"a card arrives", []inbox.Item{card(cardA, checks("1 pending"))}, []string{cardA + "!"}},
+		{"a fact changes", []inbox.Item{card(cardA, checks("1 passing"))}, nil},
+		{"its buttons change", []inbox.Item{card(cardA, checks("1 passing"), withMerge)}, []string{cardA + " with Merge"}},
+		{"two arrive", []inbox.Item{card(cardC), card(cardB), card(cardA, withMerge)}, []string{cardB + "!", cardC + "!"}},
+		{"the same cards in another order", []inbox.Item{card(cardA, withMerge), card(cardB), card(cardC)}, nil},
+		{"two go as one loses Merge", []inbox.Item{card(cardA)}, []string{"gone " + cardB + " " + cardC, cardA}},
+		{"one goes as another arrives", []inbox.Item{card(cardB)}, []string{"gone " + cardA, cardB + "!"}},
+		{"the last goes", nil, []string{"gone " + cardB}},
+		{"still nothing", nil, nil},
 	} {
-		got := h.push(t, step.items)
-		if step.want == nil {
-			if len(got) != 0 {
-				t.Errorf("%s: pushed %+v, want nothing", step.name, ph.snapshot(t, got[0].Data))
-			}
-			continue
-		}
-		if len(got) != 1 {
-			t.Fatalf("%s: %d pushes, want 1", step.name, len(got))
-		}
-		s := ph.snapshot(t, got[0].Data)
-		if !slices.Equal(cardIDs(s), step.want) || got[0].High != step.high || got[0].Token != ph.Token || s.Machine != machine || s.At != 1_800_000_000_000 {
-			t.Errorf("%s: pushed %+v, high %v; want %q, high %v", step.name, s, got[0].High, step.want, step.high)
-		}
+		want := slices.Sorted(slices.Values(step.want))
+		wantTold(t, step.name, ph, h.push(t, step.items), want...)
 	}
 }
 
-func TestAFailedSendIsTriedAgain(t *testing.T) {
-	h := start(t, newPhone(t, "p"))
+func TestAFailedSendIsTriedAgainAndHoldsUpNoOther(t *testing.T) {
+	ph := newPhone(t, "p")
+	h := start(t, ph)
+	both := []inbox.Item{card(cardA), card(cardB)}
+	h.fcm.refuse = func(m Message) error {
+		if p := ph.push(t, m.Data); p.Card != nil && p.Card.ID == cardA {
+			return errors.New("no network")
+		}
+		return nil
+	}
+	wantTold(t, "while one fails", ph, h.push(t, both), cardB+"!")
+	wantTold(t, "while it still fails", ph, h.push(t, both))
+	h.fcm.refuse = nil
+	wantTold(t, "after the failure", ph, h.push(t, both), cardA+"!")
+	wantTold(t, "after it succeeded", ph, h.push(t, both))
+
 	h.fcm.err = errors.New("no network")
-	h.push(t, []inbox.Item{card(cardA)})
+	h.push(t, []inbox.Item{card(cardA, withMerge)})
 	h.fcm.err = nil
-	if got := h.push(t, []inbox.Item{card(cardA)}); len(got) != 1 || !got[0].High {
-		t.Errorf("after a failed send: %+v, want the card again, high", got)
-	}
-	if got := h.push(t, []inbox.Item{card(cardA)}); len(got) != 0 {
-		t.Errorf("after the send succeeded: %+v, want nothing", got)
-	}
+	wantTold(t, "a change and a removal that failed", ph, h.push(t, []inbox.Item{card(cardA, withMerge)}), "gone "+cardB, cardA+" with Merge")
+}
+
+// Firebase can take a push whose answer is lost, so the phone may have what
+// the server does not know to have arrived.
+func TestWhatASendWithoutAnAnswerMayHaveBroughtIsCorrected(t *testing.T) {
+	ph := newPhone(t, "p")
+	h := start(t, ph)
+	h.fcm.err = errors.New("the answer was lost")
+	h.push(t, []inbox.Item{card(cardA)})
+	restarted := newHarness(t, h.path)
+	wantTold(t, "a card that went", ph, restarted.push(t, nil), "gone "+cardA)
+	wantTold(t, "once its removal is sent", ph, restarted.push(t, nil))
+
+	restarted.push(t, []inbox.Item{card(cardB)})
+	restarted.fcm.err = h.fcm.err
+	restarted.push(t, []inbox.Item{card(cardB, withMerge)})
+	restarted.fcm.err = nil
+	wantTold(t, "a card that has its earlier buttons again", ph, restarted.push(t, []inbox.Item{card(cardB)}), cardB)
 }
 
 func TestAnUnregisteredPhoneIsDropped(t *testing.T) {
-	h := start(t, newPhone(t, "p"))
+	ph := newPhone(t, "p")
+	h := start(t, ph)
 	h.fcm.err = ErrUnregistered
-	h.push(t, []inbox.Item{card(cardA)})
+	h.push(t, []inbox.Item{card(cardA), card(cardB)})
 	h.fcm.err = nil
-	if got := h.push(t, []inbox.Item{card(cardA), card(cardB)}); len(got) != 0 {
-		t.Errorf("a dropped phone was sent %+v", got)
-	}
+	wantTold(t, "a dropped phone", ph, h.push(t, []inbox.Item{card(cardC)}))
 	if kept := newHarness(t, h.path).phones.list(); len(kept) != 0 {
 		t.Errorf("the file keeps %+v", kept)
 	}
 }
 
-func TestARestartSendsOnlyWhatArrivedMeanwhile(t *testing.T) {
+func TestARestartSendsOnlyWhatChangedMeanwhile(t *testing.T) {
 	ph := newPhone(t, "p")
-	before := start(t, ph)
-	before.push(t, []inbox.Item{card(cardA)})
+	h := start(t, ph)
+	h.push(t, []inbox.Item{card(cardA), card(cardB)})
+	wantTold(t, "nothing changed", ph, newHarness(t, h.path).push(t, []inbox.Item{card(cardA), card(cardB)}))
+	wantTold(t, "one went and one arrived", ph, newHarness(t, h.path).push(t, []inbox.Item{card(cardB), card(cardC)}), "gone "+cardA, cardC+"!")
+}
 
-	if got := newHarness(t, before.path).push(t, []inbox.Item{card(cardA)}); len(got) != 0 {
-		t.Errorf("a card already sent was sent again: %+v", got)
+func TestRevisionsOnlyGrow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "phones.json")
+	last := int64(0)
+	next := func(name string, h harness) {
+		t.Helper()
+		got, err := h.NextRevision()
+		if err != nil || got <= last {
+			t.Errorf("%s: revision %d after %d (%v)", name, got, last, err)
+		}
+		last = got
 	}
-	got := newHarness(t, before.path).push(t, []inbox.Item{card(cardA), card(cardB)})
-	if len(got) != 1 || !got[0].High || !slices.Equal(cardIDs(ph.snapshot(t, got[0].Data)), []string{cardA, cardB}) {
-		t.Errorf("a card that arrived while the server was down: %+v, want one high push", got)
+	h := newHarness(t, path)
+	next("the first", h)
+	next("within the same millisecond", h)
+	*h.clock = h.clock.Add(-time.Hour)
+	next("with the clock set back", h)
+	h = newHarness(t, path)
+	*h.clock = h.clock.Add(-time.Hour)
+	next("after a restart with the clock set back", h)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
 	}
+	h = newHarness(t, path)
+	*h.clock = h.clock.Add(time.Second)
+	next("with the file lost", h)
 }
 
 func TestAnUnreadTerminalKeepsItsCards(t *testing.T) {
 	ph := newPhone(t, "p")
 	h := start(t, ph)
 	h.push(t, []inbox.Item{card(cardA), card(cardB)})
-	unread := inbox.UnreadTerminal{Address: "t1", Err: errors.New("no answer")}
-	if got := h.push(t, []inbox.Item{card(cardB)}, unread); len(got) != 0 {
-		t.Fatalf("a failed read pushed %+v", got)
-	}
+	wantTold(t, "a failed read", ph, h.push(t, []inbox.Item{card(cardB)}, "t1"))
 	// Its blocked card without the picker that the screen would show.
-	if got := h.push(t, []inbox.Item{card("t1:7:w1:blocked-1"), card(cardB)}, unread); len(got) != 0 {
-		t.Fatalf("a failed read of the screen pushed %+v", got)
-	}
-	got := h.push(t, []inbox.Item{card(cardB), card(cardC)}, unread)
-	if len(got) != 1 {
-		t.Fatalf("%d pushes for another terminal's card, want 1", len(got))
-	}
-	s := ph.snapshot(t, got[0].Data)
-	if !slices.Equal(cardIDs(s), []string{cardA, cardB, cardC}) || s.Cards[0].Content != nil || s.Cards[1].Content == nil {
-		t.Errorf("pushed %+v, want the unread terminal's card by its id alone", s)
-	}
-	if got := h.push(t, []inbox.Item{card(cardA), card(cardB), card(cardC)}); len(got) != 0 {
-		t.Errorf("the terminal read again pushed %+v", got)
-	}
+	wantTold(t, "a failed read of the screen", ph, h.push(t, []inbox.Item{card("t1:7:w1:blocked-1"), card(cardB)}, "t1"))
+	wantTold(t, "another terminal's card", ph, h.push(t, []inbox.Item{card(cardB), card(cardC)}, "t1"), cardC+"!")
+	wantTold(t, "the terminal read again", ph, h.push(t, []inbox.Item{card(cardA), card(cardB), card(cardC)}))
 }
 
 func TestABlockedAgentWhoseScreenCannotBeReadIsSent(t *testing.T) {
-	h := start(t, newPhone(t, "p"))
-	if got := h.push(t, []inbox.Item{card(cardA)}, inbox.UnreadTerminal{Address: "t1", Err: errors.New("no screen")}); len(got) != 1 {
-		t.Errorf("%d pushes, want 1", len(got))
-	}
+	ph := newPhone(t, "p")
+	h := start(t, ph)
+	h.fcm.err = errors.New("no network")
+	h.push(t, []inbox.Item{card(cardA)}, "t1")
+	h.fcm.err = nil
+	wantTold(t, "after a failed send", ph, h.push(t, []inbox.Item{card(cardA)}, "t1"), cardA+"!")
+	wantTold(t, "once sent", ph, h.push(t, []inbox.Item{card(cardA)}, "t1"))
 }
 
 func TestAFailedReadOfGitHubKeepsMerge(t *testing.T) {
 	ph := newPhone(t, "p")
 	h := start(t, ph)
 	h.push(t, []inbox.Item{card(cardA, withMerge)})
-	unread := card(cardA, func(it *inbox.Item) { it.MergeUnread = true })
-	if got := h.push(t, []inbox.Item{unread}); len(got) != 0 {
-		t.Errorf("pushed %+v, want nothing", got)
-	}
-	got := h.push(t, []inbox.Item{unread, card(cardB)})
-	if len(got) != 1 || ph.snapshot(t, got[0].Data).Cards[0].Content != nil {
-		t.Errorf("another card's push says what the merge card shows: %+v", got)
-	}
-	if got := h.push(t, []inbox.Item{card(cardA), card(cardB)}); len(got) != 1 || got[0].High {
-		t.Errorf("a pull request that can't be merged any more: %+v, want one normal push", got)
-	}
+	wantTold(t, "GitHub could not be read", ph, h.push(t, []inbox.Item{card(cardA)}, cardA))
+	wantTold(t, "nor for a new card", ph, h.push(t, []inbox.Item{card(cardA), card(cardB)}, cardA, cardB), cardB+"!")
+	wantTold(t, "a pull request that can't be merged any more", ph, h.push(t, []inbox.Item{card(cardA), card(cardB)}), cardA)
 }
 
 func TestRegistering(t *testing.T) {
@@ -260,20 +318,12 @@ func TestRegistering(t *testing.T) {
 	if err := h.Register(ph.RegisterRequest); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.push(t, []inbox.Item{card(cardA)}); len(got) != 0 {
-		t.Errorf("a renewed token pushed a card already sent: %+v", got)
-	}
-	got := h.push(t, []inbox.Item{card(cardA), card(cardB)})
-	if len(got) != 1 || got[0].Token != "renewed" {
-		t.Errorf("pushed %+v, want one, to the renewed token", got)
-	}
+	wantTold(t, "a renewed token", ph, h.push(t, []inbox.Item{card(cardA), card(cardB)}), cardB+"!")
 
 	if err := h.Unregister("p"); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.push(t, nil); len(got) != 0 {
-		t.Errorf("a phone that unregistered was sent %+v", got)
-	}
+	wantTold(t, "a phone that unregistered", ph, h.push(t, nil))
 	if kept := newHarness(t, h.path).phones.list(); len(kept) != 0 {
 		t.Errorf("the file keeps %+v", kept)
 	}
@@ -296,127 +346,88 @@ func size(m Message) int { return len(DataKey) + len(m.Data) }
 
 func TestAPushFits(t *testing.T) {
 	ph := newPhone(t, "p")
-	long := strings.Repeat("long “text” ", 500)
-	many := func(n int, change ...func(*inbox.Item)) []inbox.Item {
-		its := []inbox.Item{}
-		for i := range n {
-			its = append(its, card(fmt.Sprintf("t%d:7:w1:card-%d", i, i), change...))
-		}
-		return its
-	}
-	longTexts := func(it *inbox.Item) {
-		it.Agent.Title, it.Agent.Where, it.Ask.Text, it.Ask.Command = long, long, long, long
-		it.Actions[0].Label = long
-	}
-	for name, items := range map[string][]inbox.Item{
-		"long texts":           many(1, longTexts),
-		"many long cards":      many(30, longTexts),
-		"more ids than fit":    many(300),
-		"a long merge command": many(1, withMerge, func(it *inbox.Item) { it.Ask.Command = long }),
+	mergeCommand := "gh pr merge 5 --subject " + strings.Repeat("x", 900)
+	ask := strings.Repeat("Keep the old flag?\n", 53) + "Or drop it?"
+	for name, c := range map[string]struct {
+		change func(*inbox.Item)
+		check  func(c inbox.PushCard) bool
+	}{
+		"an ask and a command within the limit are whole": {
+			func(it *inbox.Item) { it.Ask.Text, it.Ask.Command = ask, mergeCommand },
+			func(c inbox.PushCard) bool { return c.Text == ask && c.Command == mergeCommand && len(c.Buttons) == 2 },
+		},
+		"long texts are cut": {
+			func(it *inbox.Item) {
+				long := strings.Repeat("long text ", 500)
+				it.Agent.Title, it.Agent.Where, it.Ask.Text, it.Ask.Command, it.Actions[0].Label = long, long, long, long, long
+			},
+			func(c inbox.PushCard) bool {
+				length := utf8.RuneCountInString
+				return length(c.Title) == 40 && length(c.Where) == 40 && length(c.Buttons[0].Label) == 40 &&
+					length(c.Text) == 1024 && length(c.Command) == 1024 && strings.HasSuffix(c.Text, "…")
+			},
+		},
+		"a long ask in a three-byte script is cut further": {
+			func(it *inbox.Item) {
+				withMerge(it)
+				it.Ask.Text = strings.Repeat("旗", 1500)
+			},
+			func(c inbox.PushCard) bool {
+				n := utf8.RuneCountInString(c.Text)
+				return n > 800 && n < 1024 && c.Command == "gh pr merge 5" && len(c.Buttons) == 3
+			},
+		},
+		"a merge command longer than the limit goes, and Merge with it": {
+			func(it *inbox.Item) { withMerge(it); it.Ask.Command = strings.Repeat("x", 1025) },
+			func(c inbox.PushCard) bool { return c.Text == "Merge it" && c.Command == "" && len(c.Buttons) == 2 },
+		},
+		"buttons that do not fit go": {
+			func(it *inbox.Item) {
+				for i := range 100 {
+					it.Actions = append(it.Actions, inbox.Action{ID: fmt.Sprintf("option-%d-ecd9ce7a", i), Label: "An option", Kind: inbox.ActionEffect, Scope: inbox.ScopeItem})
+				}
+			},
+			func(c inbox.PushCard) bool {
+				return c.Text == "Keep the old flag?\nIt is unused." && len(c.Buttons) == 0
+			},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := start(t, ph)
+			items := []inbox.Item{card(cardA, c.change)}
 			got := h.push(t, items)
 			if len(got) != 1 || size(got[0]) > 4096 {
-				t.Fatalf("%d pushes, of %d bytes", len(got), size(got[0]))
+				t.Fatalf("%d pushes, %d bytes", len(got), size(got[0]))
 			}
-			s := ph.snapshot(t, got[0].Data)
-			want := []string{}
-			for _, it := range items[len(items)-len(s.Cards):] {
-				want = append(want, it.ID)
+			if p := ph.push(t, got[0].Data); !c.check(*p.Card) {
+				t.Errorf("pushed %+v", *p.Card)
 			}
-			if !slices.Equal(cardIDs(s), want) {
-				t.Errorf("the cards left out are not the oldest: %q", cardIDs(s))
-			}
-			if s.LeftOut != len(items)-len(s.Cards) {
-				t.Errorf("%d cards are said to be left out, of %d", s.LeftOut, len(items)-len(s.Cards))
-			}
-			bare := true
-			for _, c := range s.Cards {
-				if c.Content == nil && !bare {
-					t.Errorf("card %s is reduced to its id and an older one is not", c.ID)
-				}
-				bare = c.Content == nil
-			}
-			if again := h.push(t, items); len(again) != 0 {
-				t.Errorf("the same list pushed again")
-			}
+			wantTold(t, "the same list", ph, h.push(t, items))
 		})
 	}
 }
 
-func TestOnlyAMergeCardsCommandIsWhole(t *testing.T) {
-	ph := newPhone(t, "p")
-	command := "gh pr merge 5 --subject " + strings.Repeat("x", 1500)
-	h := start(t, ph)
-	got := h.push(t, []inbox.Item{
-		card(cardA, func(it *inbox.Item) { it.Ask.Command = command }),
-		card(cardB, withMerge, func(it *inbox.Item) { it.Ask.Command = command }),
-		card(cardC, func(it *inbox.Item) { it.Ask.Text = command }),
-	})
-	s := ph.snapshot(t, got[0].Data)
-	if c := s.Cards[0].Content.Command; len([]rune(c)) < minText || len(c) >= len(command) || !strings.HasSuffix(c, "…") {
-		t.Errorf("another card's command = %q, want it cut", c)
-	}
-	if c := s.Cards[1].Content.Command; c != command {
-		t.Errorf("the merge card's command = %q, want it whole", c)
-	}
-}
-
-func TestTheOldestTextsAreShortenedFirst(t *testing.T) {
-	ph := newPhone(t, "p")
-	ask := func(n int) string { return strings.Repeat("Keep the flag?\n", n)[:n-1] + "." }
-	texts := func(asks ...int) []string {
-		items := []inbox.Item{}
-		for i, n := range asks {
-			items = append(items, card(fmt.Sprintf("t%d:7:w1:card", i), func(it *inbox.Item) { it.Ask.Text = ask(n) }))
-		}
-		s := ph.snapshot(t, start(t, ph).push(t, items)[0].Data)
-		got := []string{}
-		for _, c := range s.Cards {
-			got = append(got, c.Content.Text)
-		}
-		return got
-	}
-	length := func(s string) int { return len([]rune(s)) }
-	lengths := func(texts []string) []int {
-		n := []int{}
-		for _, s := range texts {
-			n = append(n, length(s))
-		}
-		return n
-	}
-
-	if got := texts(900, 900); got[0] != ask(900) || got[1] != ask(900) {
-		t.Errorf("asks that fit together are cut: %d characters", lengths(got))
-	}
-	if got := texts(1000, 1000, 1000); length(got[0]) <= minText || length(got[0]) >= 1000 || got[1] != ask(1000) || got[2] != ask(1000) {
-		t.Errorf("want the oldest alone shortened, and no more than needed: %d characters", lengths(got))
-	}
-	if got := texts(1000, 1000, 1800); length(got[0]) != minText || length(got[1]) <= minText || length(got[1]) >= 1000 || got[2] != ask(1800) {
-		t.Errorf("want the two older shortened, in turn, and the newest whole: %d characters", lengths(got))
-	}
-	if got := texts(1000, 1000, 5000); length(got[0]) != minText || length(got[1]) != minText || length(got[2]) < 1000 || !strings.HasPrefix(ask(5000), strings.TrimSuffix(got[2], "…")) {
-		t.Errorf("want the newest shortened only as far as needed, and last: %d characters", lengths(got))
-	}
-}
-
-func TestANewCardKeepsItsTextWhereverItIsListed(t *testing.T) {
+func TestMoreGoneThanFitInOnePush(t *testing.T) {
 	ph := newPhone(t, "p")
 	h := start(t, ph)
-	items := []inbox.Item{}
-	for i := range 30 {
-		items = append(items, card(fmt.Sprintf("t%d:7:w1:card", i)))
+	items, want := []inbox.Item{}, []string{}
+	for i := range 300 {
+		id := fmt.Sprintf("t%03d:7:w1:card-%d", i, i)
+		items, want = append(items, card(id)), append(want, id)
 	}
 	h.push(t, items)
-	got := h.push(t, append([]inbox.Item{card("a:7:w1:new")}, items...))
-	s := ph.snapshot(t, got[0].Data)
-	if last := s.Cards[len(s.Cards)-1]; last.ID != "a:7:w1:new" || last.Content == nil || last.Content.Text != "Keep the old flag?\nIt is unused." {
-		t.Errorf("the new card is %+v, want it last and whole", last)
+	got, gone := h.push(t, nil), []string{}
+	for _, m := range got {
+		if size(m) > 4096 || m.High {
+			t.Errorf("a push of %d bytes, high %v", size(m), m.High)
+		}
+		gone = append(gone, ph.push(t, m.Data).Gone...)
 	}
-	if s.Cards[0].Content != nil {
-		t.Error("the oldest card is whole, so the test is not about a push that is too long")
+	slices.Sort(gone)
+	if len(got) < 2 || !slices.Equal(gone, want) {
+		t.Errorf("%d pushes name %d cards, want each of %d once", len(got), len(gone), len(want))
 	}
+	wantTold(t, "afterwards", ph, h.push(t, nil))
 }
 
 func TestThePayloadShowsNothingInTheClear(t *testing.T) {
@@ -437,19 +448,19 @@ func TestThePayloadShowsNothingInTheClear(t *testing.T) {
 	}
 }
 
-func TestSnapshotsFollowTheSchema(t *testing.T) {
-	path, _ := filepath.Abs("../../protocol/push-snapshot.schema.json")
+func TestPushesFollowTheSchema(t *testing.T) {
+	path, _ := filepath.Abs("../../protocol/push.schema.json")
 	schema, err := jsonschema.NewCompiler().Compile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ph := newPhone(t, "p")
 	h := start(t, ph)
-	h.push(t, []inbox.Item{card(cardA)})
-	got := h.push(t, []inbox.Item{card(cardB, withMerge)}, inbox.UnreadTerminal{Address: "t1", Err: errors.New("no answer")})
-	data, _ := json.Marshal(ph.snapshot(t, got[0].Data))
-	v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(data))
-	if err := schema.Validate(v); err != nil {
-		t.Errorf("%v\n%s", err, data)
+	for _, m := range append(h.push(t, []inbox.Item{card(cardA, withMerge)}), h.push(t, nil)...) {
+		data, _ := json.Marshal(ph.push(t, m.Data))
+		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+		if err := schema.Validate(v); err != nil {
+			t.Errorf("%v\n%s", err, data)
+		}
 	}
 }

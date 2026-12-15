@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,9 +170,12 @@ func TestMergeUnread(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: mergeLabel(t, writer, KindMerge, mergePR)}))
-			its, _, err := mergeInbox(f, c.p).Items(t.Context(), now)
+			its, unread, err := mergeInbox(f, c.p).Items(t.Context(), now)
 			if err != nil || its[0].MergeUnread != c.want {
 				t.Errorf("MergeUnread = %v (%v), want %v", its[0].MergeUnread, err, c.want)
+			}
+			if named := slices.Equal(NewItemList(its, unread).Unread, []string{its[0].ID}); named != c.want {
+				t.Errorf("the list names the card as unread: %v, want %v", named, c.want)
 			}
 		})
 	}

@@ -22,6 +22,10 @@ data class ItemList(
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault val version: Int = PROTOCOL_VERSION,
     val items: List<Item>,
     val pressed: List<String> = emptyList(),
+    /** Grows with each changed list on its machine, or null from a server that is not yet updated. */
+    val revision: Long? = null,
+    /** What the machine could not read in full: terminals, by address, and cards, by id. */
+    val unread: List<String> = emptyList(),
 )
 
 @Serializable
@@ -96,24 +100,23 @@ data class RegisterRequest(
 @Serializable
 data class UnregisterRequest(val phone: String)
 
-/** What a push holds: a machine's cards, in the order in which they first appeared. */
+/** What a push holds: one change to a machine's cards, either [card] or [gone]. */
 @Serializable
-data class Snapshot(
+data class Push(
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault val version: Int = PROTOCOL_VERSION,
     val machine: String,
-    /** When it was made, in Unix milliseconds by the machine's clock. */
-    val at: Long,
-    val cards: List<SnapshotCard>,
-    /** How many more cards are still there, which there was no room to name. */
-    @SerialName("left_out") val leftOut: Int,
+    /** The revision of the list the change came from. */
+    val revision: Long,
+    /** A card that is new or whose buttons changed. */
+    val card: PushCard? = null,
+    /** The ids of cards that are gone. */
+    val gone: List<String> = emptyList(),
 )
 
-/** A card, with what it shows unless the push does not say. */
+/** What a card's notification shows. */
 @Serializable
-data class SnapshotCard(val id: String, val content: CardContent? = null)
-
-@Serializable
-data class CardContent(
+data class PushCard(
+    val id: String,
     val title: String,
     val where: String,
     val text: String,
@@ -125,8 +128,8 @@ data class CardContent(
 @Serializable
 data class CardButton(val id: String, val label: String, val input: String? = null)
 
-fun parseSnapshot(json: String): Snapshot =
-    wire.decodeFromString<Snapshot>(json).also { requireVersion(it.version) }
+fun parsePush(json: String): Push =
+    wire.decodeFromString<Push>(json).also { requireVersion(it.version) }
 
 fun parseItemList(json: String): ItemList =
     wire.decodeFromString<ItemList>(json).also { requireVersion(it.version) }

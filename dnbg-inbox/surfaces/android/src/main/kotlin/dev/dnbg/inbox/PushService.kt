@@ -11,8 +11,12 @@ class PushService : FirebaseMessagingService() {
     private val app get() = application as InboxApp
 
     override fun onMessageReceived(message: RemoteMessage) {
-        message.data["snapshot"]?.let(app::receive)
+        message.data["push"]?.let(app::receive)
     }
+
+    // Firebase threw waiting pushes away, so the notifications can be missing
+    // or out of date.
+    override fun onDeletedMessages() = CatchUpWorker.start(this, app.inbox.machines.value.map { it.host })
 
     // Android lets the app run for only so long here. A machine not reached by
     // then is told when the app is next opened.

@@ -327,6 +327,9 @@ func TestOneTerminalDoesNotHideTheRest(t *testing.T) {
 	if len(unread) != 1 || unread[0].Address != "t2" || !strings.Contains(unread[0].Error(), "fake failure") {
 		t.Errorf("unread = %v, want t2 alone, with its failure", unread)
 	}
+	if got := NewItemList(its, unread).Unread; !reflect.DeepEqual(got, []string{"t2"}) {
+		t.Errorf("the list names %q as unread, want t2", got)
+	}
 }
 
 func TestAddedMachinesTerminalsAreLeftToThatMachine(t *testing.T) {

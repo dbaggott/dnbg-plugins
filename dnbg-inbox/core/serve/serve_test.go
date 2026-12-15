@@ -1,7 +1,9 @@
 package serve
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +19,10 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/tink-crypto/tink-go/v2/hybrid"
+	"github.com/tink-crypto/tink-go/v2/insecurecleartextkeyset"
+	"github.com/tink-crypto/tink-go/v2/keyset"
 
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/config"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/github"
@@ -35,6 +41,8 @@ type fakeHC struct {
 	screen string
 	lists  int
 	fail   error
+	// broken names a terminal that can't be read.
+	broken string
 	// hold, when set, is received from by each call of the command holding
 	// names.
 	holding string
@@ -75,6 +83,9 @@ func (f *fakeHC) Run(ctx context.Context, args ...string) ([]byte, error) {
 	case "ls":
 		return []byte(`{"terminals":[{"address":"t1"},{"address":"t2"}]}`), nil
 	case "get":
+		if args[3] == f.broken {
+			return nil, errors.New("no answer")
+		}
 		if args[3] == "t1" && f.screen != "" {
 			return []byte(`{"address":"t1","turn":1,"foreground":{"pid":7},"status":{"app":"claude-code","state":"blocked","kind":"question"}}`), nil
 		}
@@ -658,11 +669,13 @@ func TestAPhoneIsSentTheCardsWhileItIsRegistered(t *testing.T) {
 			}
 			synctest.Wait()
 		}
-		if len(sent) != 1 {
-			t.Fatalf("%d pushes after registering twice, want 1", len(sent))
+		if len(sent) != 3 {
+			t.Fatalf("%d pushes after registering twice, want one for each card", len(sent))
 		}
-		if m := <-sent; m.Token != "example-push-token" || !m.High {
-			t.Errorf("sent %+v", m)
+		for range 3 {
+			if m := <-sent; m.Token != "example-push-token" || !m.High {
+				t.Errorf("sent %+v", m)
+			}
 		}
 
 		do(s, request("POST", "/v1/act", pressBody(cardA, "dismiss")))
@@ -678,6 +691,125 @@ func TestAPhoneIsSentTheCardsWhileItIsRegistered(t *testing.T) {
 		synctest.Wait()
 		if len(sent) != 0 {
 			t.Error("a phone that unregistered was sent a push")
+		}
+	})
+}
+
+// listed is the list that s answers.
+func listed(t *testing.T, s *Server) inbox.ItemList {
+	t.Helper()
+	var l inbox.ItemList
+	if err := json.Unmarshal(do(s, request("GET", "/v1/cards", "")).Body.Bytes(), &l); err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func TestTheRevisionGrowsWithEachChangedList(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newServer(t, newHC())
+		start(t, s)
+		first := listed(t, s).Revision
+		if first == 0 {
+			t.Fatal("the list has no revision")
+		}
+		time.Sleep(listInterval)
+		synctest.Wait()
+		if got := listed(t, s).Revision; got != first {
+			t.Errorf("an equal list went from revision %d to %d", first, got)
+		}
+		do(s, request("POST", "/v1/act", pressBody(cardA, "dismiss")))
+		synctest.Wait()
+		if got := listed(t, s).Revision; got <= first {
+			t.Errorf("a changed list has revision %d after %d", got, first)
+		}
+	})
+}
+
+func TestAListThatLostATerminalNamesIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		hc := newHC()
+		s := newServer(t, hc)
+		start(t, s)
+		before := listed(t, s)
+		hc.set(func() { hc.broken = "t1" })
+		hc.lines <- event("labels")
+		synctest.Wait()
+		if l := listed(t, s); !reflect.DeepEqual(l.Unread, []string{"t1"}) || l.Revision <= before.Revision {
+			t.Errorf("the list names %q, at revision %d after %d", l.Unread, l.Revision, before.Revision)
+		}
+	})
+}
+
+// phoneKey opens what is sealed for the registration of the examples.
+func phoneKey(t *testing.T) func(data string) inbox.Push {
+	t.Helper()
+	var ex struct {
+		PrivateKey []byte `json:"private_key"`
+	}
+	data, err := os.ReadFile("../../protocol/examples/sealed/push.json")
+	if err == nil {
+		err = json.Unmarshal(data, &ex)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := insecurecleartextkeyset.Read(keyset.NewBinaryReader(bytes.NewReader(ex.PrivateKey)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec, err := hybrid.NewHybridDecrypt(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(data string) (p inbox.Push) {
+		t.Helper()
+		sealed, err := base64.StdEncoding.DecodeString(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, err := dec.Decrypt(sealed, []byte("dnbg-inbox push"))
+		if err == nil {
+			err = json.Unmarshal(plain, &p)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+}
+
+// reading is a sender that reads the server's list as each push arrives.
+type reading struct {
+	s    *Server
+	t    *testing.T
+	sent sender
+	// served are the revisions of the lists read.
+	served chan int64
+}
+
+func (r *reading) Send(ctx context.Context, m push.Message) error {
+	r.served <- listed(r.t, r.s).Revision
+	return r.sent.Send(ctx, m)
+}
+
+func TestAPushHasTheRevisionOfTheListServedBeforeIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		open := phoneKey(t)
+		r := &reading{t: t, sent: make(sender, 10), served: make(chan int64, 10)}
+		r.s, _ = newPushingServer(t, newHC(), r)
+		start(t, r.s)
+		do(r.s, request("POST", "/v1/register", registration(t)))
+		synctest.Wait()
+		do(r.s, request("POST", "/v1/act", pressBody(cardA, "dismiss")))
+		synctest.Wait()
+		if len(r.sent) != 4 {
+			t.Fatalf("%d pushes, want three cards and one that is gone", len(r.sent))
+		}
+		for range 4 {
+			if pushed, served := open((<-r.sent).Data).Revision, <-r.served; pushed != served || pushed == 0 {
+				t.Errorf("a push of revision %d came while the list was at %d", pushed, served)
+			}
 		}
 	})
 }

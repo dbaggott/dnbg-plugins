@@ -25,8 +25,8 @@ const (
 )
 
 // DataKey names the one entry of a push's data, which holds the sealed
-// snapshot in base64.
-const DataKey = "snapshot"
+// inbox.Push in base64.
+const DataKey = "push"
 
 // Firebase sends messages with a service account key.
 type Firebase struct {
@@ -58,7 +58,7 @@ func newFirebase(key Key, base string) *Firebase {
 type Message struct {
 	// Token is the phone's push token.
 	Token string
-	// Data is the sealed snapshot in base64.
+	// Data is the sealed inbox.Push in base64.
 	Data string
 	// High wakes a sleeping phone.
 	High bool

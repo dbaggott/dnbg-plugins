@@ -43,11 +43,11 @@ class ProtocolTest {
     }
 
     @Test
-    fun `every push snapshot example is read whole`() {
-        val examples = Examples.of("push-snapshot")
+    fun `every push example is read whole`() {
+        val examples = Examples.of("push")
         assertTrue(examples.isNotEmpty())
         for ((name, text) in examples) {
-            assertEquals(name, Json.parseToJsonElement(text), wire.encodeToJsonElement(Snapshot.serializer(), parseSnapshot(text)))
+            assertEquals(name, Json.parseToJsonElement(text), wire.encodeToJsonElement(Push.serializer(), parsePush(text)))
         }
     }
 
@@ -63,7 +63,7 @@ class ProtocolTest {
 
     @Test
     fun `another version of the protocol is refused`() {
-        assertThrows(SerializationException::class.java) { parseSnapshot("""{"version": 2, "machine": "m", "at": 1, "cards": []}""") }
+        assertThrows(SerializationException::class.java) { parsePush("""{"version": 2, "machine": "m", "revision": 1, "gone": ["t1:7:w1:a"]}""") }
         assertThrows(SerializationException::class.java) { parseItemList("""{"version": 2, "items": []}""") }
     }
 }

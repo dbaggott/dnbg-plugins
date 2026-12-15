@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
 )
@@ -22,31 +24,38 @@ func Check(r inbox.RegisterRequest) error {
 	return err
 }
 
-// sentCard is a card a phone was sent, with the ids of its buttons.
+// sentCard is a card a phone was sent.
 type sentCard struct {
-	ID      string   `json:"id"`
+	// Brought reports that a send of the card succeeded.
+	Brought bool `json:"brought"`
+	// Unanswered reports that a send of the card began and has not succeeded,
+	// so the phone may have it, with other buttons than Buttons.
+	Unanswered bool `json:"unanswered"`
+	// Buttons are the ids of its buttons at the last send that succeeded.
 	Buttons []string `json:"buttons"`
 }
 
-// phone is a registered phone and the cards it was last sent, in the order in
-// which they first appeared.
+// phone is a registered phone and the cards it was sent that are not known to
+// be gone from it, by id.
 type phone struct {
 	inbox.RegisterRequest
-	Sent []sentCard `json:"sent"`
+	Cards map[string]sentCard `json:"cards"`
 }
 
-// Phones are the registered phones, kept in a file that only this user can
-// read.
+// Phones are the registered phones and the last revision of this machine's
+// list, kept in a file that only this user can read.
 type Phones struct {
 	path string
 
-	mu  sync.Mutex
-	all []phone
+	mu       sync.Mutex
+	all      []phone
+	revision int64
 }
 
 // phonesFile is the file's form.
 type phonesFile struct {
-	Phones []phone `json:"phones"`
+	Phones   []phone `json:"phones"`
+	Revision int64   `json:"revision"`
 }
 
 // OpenPhones returns the phones kept in the file at path, none when there is
@@ -65,7 +74,7 @@ func OpenPhones(path string) (*Phones, error) {
 	if err := json.Unmarshal(data, &f); err != nil {
 		return p, fmt.Errorf("%s: %w", path, err)
 	}
-	p.all = f.Phones
+	p.all, p.revision = f.Phones, f.Revision
 	return p, nil
 }
 
@@ -110,23 +119,40 @@ func (p *Phones) drop(which func(phone) bool) error {
 	return p.save()
 }
 
-// sent records the cards that r's phone was sent, unless its key has changed
-// since.
-func (p *Phones) sent(r inbox.RegisterRequest, cards []sentCard) error {
+// update changes the record of the cards that r's phone was sent, unless its
+// key has changed since.
+func (p *Phones) update(r inbox.RegisterRequest, change func(cards map[string]sentCard)) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	i := p.find(r.Phone)
 	if i < 0 || !slices.Equal(p.all[i].PublicKey, r.PublicKey) {
 		return nil
 	}
-	p.all[i].Sent = cards
+	if p.all[i].Cards == nil {
+		p.all[i].Cards = map[string]sentCard{}
+	}
+	change(p.all[i].Cards)
 	return p.save()
+}
+
+// nextRevision returns a revision larger than every earlier one, once it is
+// saved. The time keeps it growing when the file was lost, and the last one
+// when the clock was set back.
+func (p *Phones) nextRevision(now time.Time) (int64, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.revision = max(p.revision+1, now.UnixMilli())
+	return p.revision, p.save()
 }
 
 func (p *Phones) list() []phone {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return slices.Clone(p.all)
+	all := slices.Clone(p.all)
+	for i := range all {
+		all[i].Cards = maps.Clone(all[i].Cards)
+	}
+	return all
 }
 
 // find returns the index of the phone with this id, or -1. The caller holds mu.
@@ -136,7 +162,7 @@ func (p *Phones) find(id string) int {
 
 // save replaces the file whole. The caller holds mu.
 func (p *Phones) save() error {
-	data, err := json.Marshal(phonesFile{p.all})
+	data, err := json.Marshal(phonesFile{p.all, p.revision})
 	if err != nil {
 		return err
 	}

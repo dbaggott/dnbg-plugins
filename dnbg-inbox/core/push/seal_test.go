@@ -17,7 +17,7 @@ import (
 
 const examples = "../../protocol/examples/"
 
-// sealedExample is push-snapshot.json sealed here, with the private key that
+// sealedExample is push.json sealed here, with the private key that
 // opens it. The app's tests open the same file.
 type sealedExample struct {
 	PrivateKey []byte `json:"private_key"`
@@ -84,8 +84,8 @@ func (p testPhone) open(t *testing.T, sealed []byte) ([]byte, error) {
 	return dec.Decrypt(sealed, []byte(sealContext))
 }
 
-// snapshot opens a message's data.
-func (p testPhone) snapshot(t *testing.T, data string) inbox.Snapshot {
+// push opens a message's data.
+func (p testPhone) push(t *testing.T, data string) inbox.Push {
 	t.Helper()
 	sealed, err := base64.StdEncoding.DecodeString(data)
 	if err != nil {
@@ -95,21 +95,25 @@ func (p testPhone) snapshot(t *testing.T, data string) inbox.Snapshot {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var s inbox.Snapshot
-	if err := json.Unmarshal(plain, &s); err != nil {
+	var push inbox.Push
+	if err := json.Unmarshal(plain, &push); err != nil {
 		t.Fatal(err)
 	}
-	return s
+	return push
 }
 
 // UPDATE_SEALED=1 seals the example again, for a new key, and writes the
 // registration of that key.
 func TestSealedExample(t *testing.T) {
-	var want inbox.Snapshot
-	readExample(t, "push-snapshot.json", &want)
+	var want inbox.Push
+	readExample(t, "push.json", &want)
 	if os.Getenv("UPDATE_SEALED") != "" {
 		ph := newPhone(t, "5b0f2c1e-8d0a-4a39-9a51-7f5a3c3d1e42")
-		data, err := payload(want, ph.PublicKey)
+		s, err := newSealer(ph.PublicKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := s.data(want)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +140,7 @@ func TestSealedExample(t *testing.T) {
 	if err := Check(reg); err != nil {
 		t.Errorf("the registration is refused: %v", err)
 	}
-	if got := (testPhone{private: private}).snapshot(t, base64.StdEncoding.EncodeToString(ex.Sealed)); !reflect.DeepEqual(got, want) {
-		t.Errorf("the example opens to %+v, want push-snapshot.json", got)
+	if got := (testPhone{private: private}).push(t, base64.StdEncoding.EncodeToString(ex.Sealed)); !reflect.DeepEqual(got, want) {
+		t.Errorf("the example opens to %+v, want push.json", got)
 	}
 }

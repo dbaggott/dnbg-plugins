@@ -40,23 +40,23 @@ class InboxApp : Application(), CoroutineScope by MainScope() {
             return RegisterRequest(phone, pushToken(), Base64.encode(this@InboxApp.phone.publicKey))
         }
 
-        override fun shown(host: String, ids: Set<String>) = notifications.shown(host, ids)
+        override fun listed(host: String, list: ItemList, seen: Boolean) = notifications.apply(host, list, seen)
 
         override fun removed(host: String) = notifications.forget(host)
     }
 
-    /** Opens a push, the base64 of a sealed snapshot, and brings the notifications in line with it. */
+    /** Opens a push, the base64 of a sealed [Push], and applies it to the notifications. */
     fun receive(data: String) {
-        val snapshot = try {
-            parseSnapshot(phone.open(Base64.decode(data)).decodeToString())
+        val push = try {
+            parsePush(phone.open(Base64.decode(data)).decodeToString())
         } catch (e: GeneralSecurityException) {
             return unreadable(e)
         } catch (e: IllegalArgumentException) {
-            // Not base64, not a snapshot, or one of another version.
+            // Not base64, not a push, or one of another version.
             return unreadable(e)
         }
-        val machine = inbox.machines.value.find { it.host.equals(snapshot.machine, ignoreCase = true) } ?: return
-        bringInLine(machine.host, snapshot, inbox, notifications, this)
+        val machine = inbox.machines.value.find { it.host.equals(push.machine, ignoreCase = true) } ?: return
+        receive(machine.host, push, inbox, notifications, this)
     }
 
     private fun unreadable(e: Exception) {
@@ -65,17 +65,18 @@ class InboxApp : Application(), CoroutineScope by MainScope() {
 }
 
 /**
- * Brings the notifications of [host] in line with [snapshot]. With the app in
- * front, that machine's list is read at once, in [scope], and the new cards
- * notify only if that fails.
+ * Applies [push] to the notifications of [host]. With the app in front, that
+ * machine's list is read at once, in [scope], and a card that would notify
+ * waits for it. Applied again after that read, the push is older than the list
+ * unless the read failed or could not say anything of the card.
  */
-fun bringInLine(host: String, snapshot: Snapshot, inbox: Inbox, notifications: Notifications, scope: CoroutineScope) {
+fun receive(host: String, push: Push, inbox: Inbox, notifications: Notifications, scope: CoroutineScope) {
     val inFront = inbox.inFront(host)
-    notifications.apply(host, snapshot, holdNew = inFront)
-    if (inFront) {
-        scope.launch {
-            if (!inbox.readNow(host)) withContext(Dispatchers.IO) { notifications.apply(host, snapshot) }
-        }
+    val news = notifications.apply(host, push, holdNew = inFront)
+    if (!news || !inFront) return
+    scope.launch {
+        inbox.readNow(host)
+        withContext(Dispatchers.IO) { notifications.apply(host, push) }
     }
 }
 
