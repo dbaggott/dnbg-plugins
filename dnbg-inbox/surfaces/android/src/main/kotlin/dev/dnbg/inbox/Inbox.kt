@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Whether the app is in touch with a machine. Only the cards of a [Reachable] one can be pressed. */
@@ -28,6 +29,9 @@ sealed interface Link {
     data object Reachable : Link
     data class Failed(val reason: String) : Link
 }
+
+/** What shows this action's input and presses: the agent for an agent action, and otherwise the card. */
+fun Action.shownOn(item: Item): String = if (scope == "agent") item.agent.address else item.id
 
 /** A press the operator made, and what came of it. */
 data class Press(
@@ -42,11 +46,18 @@ data class Press(
 ) {
     private val ofAgent get() = action.scope == "agent"
 
-    /** What shows the press: the agent for an agent action, and otherwise the card. */
-    val shownOn: String get() = if (ofAgent) item.agent.address else item.id
+    val shownOn: String get() = action.shownOn(item)
 
     fun covers(other: Item) = if (ofAgent) other.agent.address == item.agent.address else other.id == item.id
 }
+
+/** What the operator typed for [action] on a card or an agent, and has not sent. */
+@Serializable
+data class Draft(val agent: String, val action: String, val label: String, val text: String)
+
+/** Something that was not sent or did nothing, whose card has left the list. It stays until the operator dismisses it. */
+@Serializable
+data class Unsent(val number: Int, val agent: String, val label: String, val reason: String, val text: String? = null)
 
 data class Machine(
     val host: String,
@@ -56,6 +67,9 @@ data class Machine(
     val link: Link = Link.Waiting,
     /** The last press shown on each card and agent, by [Press.shownOn]. */
     val presses: Map<String, Press> = emptyMap(),
+    /** The text being typed on each card and agent, by the same. */
+    val drafts: Map<String, Draft> = emptyMap(),
+    val unsent: List<Unsent> = emptyList(),
 ) {
     val items: List<Item> get() = list?.items.orEmpty()
 
@@ -68,16 +82,25 @@ data class Machine(
      * The machine with [list] in place of its last one. [ended] are the
      * numbers of the presses that had ended before the list was requested:
      * one is settled once such a list no longer names its card as pressed.
+     * A card that left leaves behind what was not sent on it.
      */
     fun read(list: ItemList, at: Long, ended: Set<Long>): Machine {
         val shown = list.items.flatMap { listOf(it.id, it.agent.address) }.toSet()
+        val (kept, left) = presses
+            .mapValues { (_, p) -> if (p.number in ended && p.item.id !in list.pressed) p.copy(settled = true) else p }
+            .entries.partition { (shownOn, p) -> !p.settled || shownOn in shown }
+        val (open, closed) = drafts.entries.partition { it.key in shown }
+        val next = (unsent.maxOfOrNull { it.number } ?: 0) + 1
+        val undone = left.mapNotNull { (_, p) ->
+            undoneText(p.outcome)?.let { Unsent(0, agentTitle(p.item.agent), p.action.label, it, p.input.takeIf { p.action.input == "text" }) }
+        } + closed.map { (_, d) -> Unsent(0, d.agent, d.label, "not sent before the card left the list", d.text) }
         return copy(
             list = list,
             readAt = at,
             link = Link.Reachable,
-            presses = presses
-                .mapValues { (_, p) -> if (p.number in ended && p.item.id !in list.pressed) p.copy(settled = true) else p }
-                .filter { (shownOn, p) -> !p.settled || shownOn in shown },
+            presses = kept.associate { it.toPair() },
+            drafts = open.associate { it.toPair() },
+            unsent = unsent + undone.mapIndexed { i, u -> u.copy(number = next + i) },
         )
     }
 }
@@ -100,14 +123,14 @@ class Inbox(
     }
 
     private val connections = mutableMapOf<String, Connection>()
-    private val state = MutableStateFlow(store.load().machines.map { Machine(it.host, it.list, it.readAt) })
+    private val state = MutableStateFlow(store.load().machines.map { Machine(it.host, it.list, it.readAt, drafts = it.drafts, unsent = it.unsent) })
     private var pressed = 0L
 
     val machines: StateFlow<List<Machine>> = state.asStateFlow()
 
     init {
         scope.launch {
-            state.map { all -> Saved(all.map { SavedMachine(it.host, it.list, it.readAt) }) }
+            state.map { all -> Saved(all.map { SavedMachine(it.host, it.list, it.readAt, it.drafts, it.unsent) }) }
                 .distinctUntilChanged()
                 .conflate()
                 .map {
@@ -167,7 +190,7 @@ class Inbox(
     fun press(host: String, item: Item, action: Action, input: String? = null) {
         if (machine(host)?.pressable(item) != true) return
         val press = Press(++pressed, item, action, input)
-        change(host) { it.copy(presses = it.presses + (press.shownOn to press)) }
+        change(host) { it.copy(presses = it.presses + (press.shownOn to press), drafts = it.drafts.filterNot { (on, d) -> on == press.shownOn && d.action == action.id }) }
         val connection = connection(host)
         scope.launch {
             val outcome = connection.server.press(actRequest(item, action, input))
@@ -176,6 +199,18 @@ class Inbox(
             }
             connection.wake.trySend(Unit)
         }
+    }
+
+    /** Keeps what the operator has typed so far for [action] on [item], which a press of it takes. */
+    fun draft(host: String, item: Item, action: Action, text: String) {
+        val on = action.shownOn(item)
+        change(host) {
+            it.copy(drafts = if (text.isBlank()) it.drafts - on else it.drafts + (on to Draft(agentTitle(item.agent), action.id, action.label, text)))
+        }
+    }
+
+    fun dismiss(host: String, unsent: Unsent) {
+        change(host) { it.copy(unsent = it.unsent - unsent) }
     }
 
     private fun machine(host: String) = state.value.find { it.host == host }

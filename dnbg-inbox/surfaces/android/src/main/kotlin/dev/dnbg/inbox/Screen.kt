@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 typealias OnPress = (host: String, item: Item, action: Action, input: String?) -> Unit
+typealias OnDraft = (host: String, item: Item, action: Action, text: String) -> Unit
 
 @Composable
 fun InboxTheme(content: @Composable () -> Unit) {
@@ -88,6 +89,8 @@ fun InboxScreen(
     onAdd: (host: String) -> Unit,
     onRemove: (host: String) -> Unit,
     onPress: OnPress,
+    onDraft: OnDraft,
+    onDismiss: (host: String, unsent: Unsent) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val showMachines = editing || machines.isEmpty()
@@ -109,7 +112,7 @@ fun InboxScreen(
         },
     ) { insets ->
         Box(Modifier.padding(insets).imePadding().fillMaxSize()) {
-            if (showMachines) MachineList(machines, onAdd, onRemove) else Queue(machines, groups, onPress)
+            if (showMachines) MachineList(machines, onAdd, onRemove) else Queue(machines, groups, onPress, onDraft, onDismiss)
         }
     }
 }
@@ -157,16 +160,21 @@ private fun MachineList(machines: List<Machine>, onAdd: (String) -> Unit, onRemo
 }
 
 @Composable
-private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress) {
+private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress, onDraft: OnDraft, onDismiss: (String, Unsent) -> Unit) {
     val list = rememberLazyListState()
     val away = machines.filter { it.link != Link.Reachable }
-    val keys = away.map(::itemKey) + groups.flatMap { group -> listOf(itemKey(group)) + group.cards.map(::itemKey) }
+    val unsent = machines.flatMap { machine -> machine.unsent.map { machine.host to it } }
+    val keys = unsent.map(::unsentKey) + away.map(::itemKey) + groups.flatMap { group -> listOf(itemKey(group)) + group.cards.map(::itemKey) }
     val moves = rememberMoves(list, keys.toSet())
     LazyColumn(
         Modifier.fillMaxSize().nestedScroll(moves.scrolling),
         list,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
     ) {
+        items(unsent, key = ::unsentKey) { of ->
+            val (host, what) = of
+            UnsentLine(host, what, rememberButtonMoves(moves, unsentKey(of), setOf("dismiss"))) { onDismiss(host, what) }
+        }
         items(away, key = ::itemKey) { machine ->
             val failed = machine.link is Link.Failed
             Text(
@@ -176,7 +184,7 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (groups.isEmpty() && machines.all { it.link == Link.Reachable }) {
+        if (groups.isEmpty() && unsent.isEmpty() && machines.all { it.link == Link.Reachable }) {
             item {
                 Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { Muted("Nothing waiting") }
             }
@@ -184,18 +192,39 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
         for (group in groups) {
             val machine = machines.first { it.host == group.key.host }
             item(key = itemKey(group)) {
-                AgentBox(top = true) { GroupHeader(group, machine, moves, onPress) }
+                AgentBox(top = true) { GroupHeader(group, machine, moves, onPress, onDraft) }
             }
             items(group.cards, key = ::itemKey) {
-                AgentBox(bottom = it == group.cards.last()) { ItemCard(it, moves, onPress) }
+                AgentBox(bottom = it == group.cards.last()) { ItemCard(it, moves, onPress, onDraft) }
             }
         }
     }
 }
 
+private fun unsentKey(of: Pair<String, Unsent>) = "unsent ${of.first} ${of.second.number}"
 private fun itemKey(machine: Machine) = "machine ${machine.host}"
 private fun itemKey(group: Group) = "agent ${group.key}"
 private fun itemKey(card: Card) = "card ${card.key}"
+
+/** What was not sent, or did nothing, on a card that has left the list, with its text to copy. */
+@Composable
+private fun UnsentLine(host: String, unsent: Unsent, moves: ButtonMoves, onDismiss: () -> Unit) {
+    Card(
+        moves.itself.fillMaxWidth().padding(bottom = 12.dp),
+        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Row(Modifier.padding(start = 16.dp)) {
+            Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${unsent.agent} · ${machineName(host)}", style = MaterialTheme.typography.titleSmall)
+                Text("${unsent.label}: ${unsent.reason}", style = MaterialTheme.typography.bodySmall)
+                if (unsent.text != null) SelectionContainer { Text(unsent.text, style = MaterialTheme.typography.bodyMedium) }
+            }
+            IconButton(onDismiss, moves.button("dismiss")) {
+                Icon(painterResource(R.drawable.dismiss), "Dismiss", Modifier.size(20.dp))
+            }
+        }
+    }
+}
 
 /**
  * A part of the box that holds an agent's header and its cards. The header and
@@ -228,8 +257,8 @@ private fun AgentBox(top: Boolean = false, bottom: Boolean = false, content: @Co
 
 /** An agent: its status, title and place, with its own buttons beside them, lighter than its cards'. */
 @Composable
-private fun GroupHeader(group: Group, machine: Machine, moves: Moves, onPress: OnPress) {
-    val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, rememberButtonMoves(moves, itemKey(group), group.actions.ids()), onPress)
+private fun GroupHeader(group: Group, machine: Machine, moves: Moves, onPress: OnPress, onDraft: OnDraft) {
+    val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, group.draft, rememberButtonMoves(moves, itemKey(group), group.actions.ids()), onPress, onDraft)
     Column(buttons.moves.itself.padding(start = 8.dp, top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(statusColor(group.agent.status), CircleShape))
@@ -260,12 +289,12 @@ private fun GroupHeader(group: Group, machine: Machine, moves: Moves, onPress: O
  * corner; the subject's other facts; the buttons.
  */
 @Composable
-private fun ItemCard(card: Card, moves: Moves, onPress: OnPress) {
+private fun ItemCard(card: Card, moves: Moves, onPress: OnPress, onDraft: OnDraft) {
     val item = card.item
     val facts = item.subject?.facts.orEmpty()
     val title = facts.find { it.name == "title" }
     val open = openAction(card.actions)
-    val buttons = rememberButtons(card.key.host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, rememberButtonMoves(moves, itemKey(card), card.actions.ids()), onPress)
+    val buttons = rememberButtons(card.key.host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, card.draft, rememberButtonMoves(moves, itemKey(card), card.actions.ids()), onPress, onDraft)
     val stripe = kindColor(item.ask.kind)
     Card(buttons.moves.itself.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceBright)) {
         Column(
@@ -353,10 +382,12 @@ private class Buttons(
     val actions: List<Action>,
     val enabled: Boolean,
     val last: Press?,
+    val draft: Draft?,
     val moves: ButtonMoves,
     asking: MutableState<String?>,
     private val navigate: (Target) -> Unit,
     private val press: (Action, input: String?) -> Unit,
+    private val keep: (Action, text: String) -> Unit,
 ) {
     private var askingId by asking
 
@@ -369,12 +400,17 @@ private class Buttons(
         else -> press(action, null)
     }
 
+    fun typed(text: String) {
+        asking?.let { keep(it, text) }
+    }
+
     fun send(input: String) {
         asking?.let { press(it, input) }
-        cancel()
+        askingId = null
     }
 
     fun cancel() {
+        typed("")
         askingId = null
     }
 }
@@ -387,15 +423,18 @@ private fun rememberButtons(
     actions: List<Action>,
     enabled: Boolean,
     last: Press?,
+    draft: Draft?,
     moves: ButtonMoves,
     onPress: OnPress,
+    onDraft: OnDraft,
 ): Buttons {
     val context = LocalContext.current
     return Buttons(
-        actions, enabled, last, moves,
-        asking = rememberSaveable { mutableStateOf(null) },
+        actions, enabled, last, draft, moves,
+        asking = rememberSaveable { mutableStateOf(draft?.action) },
         navigate = { navigate(context, host, agent, it) },
         press = { action, input -> onPress(host, item, action, input) },
+        keep = { action, text -> onDraft(host, item, action, text) },
     )
 }
 
@@ -444,9 +483,11 @@ private fun Pending(buttons: Buttons) {
         // What was typed comes back when its press did not get through.
         "text" -> Column(buttons.moves.button("input")) {
             TextInput(
-                initial = last?.takeIf { it.action.id == asking.id && it.outcome !is Outcome.Done }?.input.orEmpty(),
+                initial = buttons.draft?.takeIf { it.action == asking.id }?.text
+                    ?: last?.takeIf { it.action.id == asking.id && it.outcome !is Outcome.Done }?.input.orEmpty(),
                 label = asking.label,
                 enabled = buttons.enabled,
+                onType = buttons::typed,
                 onSend = buttons::send,
                 onCancel = buttons::cancel,
             )
@@ -465,13 +506,16 @@ private fun Pending(buttons: Buttons) {
 }
 
 @Composable
-private fun TextInput(initial: String, label: String, enabled: Boolean, onSend: (String) -> Unit, onCancel: () -> Unit) {
+private fun TextInput(initial: String, label: String, enabled: Boolean, onType: (String) -> Unit, onSend: (String) -> Unit, onCancel: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     OutlinedTextField(
         value = text,
-        onValueChange = { text = it },
+        onValueChange = {
+            text = it
+            onType(it)
+        },
         modifier = Modifier.fillMaxWidth().focusRequester(focus),
         label = { Text(label) },
         maxLines = 8,
@@ -489,8 +533,7 @@ private fun PressText(press: Press) {
     val (text, good) = when (val outcome = press.outcome) {
         null -> "$label: running…" to true
         is Outcome.Done -> (outcome.message ?: "$label: done") to true
-        Outcome.Stale -> "$label: nothing was done, because the card had changed" to false
-        is Outcome.Failed -> outcome.message to false
+        Outcome.Stale, is Outcome.Failed -> "$label: ${undoneText(outcome)}" to false
         is Outcome.Lost -> "$label: no answer (${outcome.reason}). " +
             (if (press.settled) "The card is still here, so check before you press again." else "Checking whether it ran…") to false
     }

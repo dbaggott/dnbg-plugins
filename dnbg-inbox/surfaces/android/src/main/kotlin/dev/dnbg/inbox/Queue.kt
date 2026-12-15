@@ -17,6 +17,7 @@ data class Group(
     val actionItem: Item,
     val enabled: Boolean,
     val press: Press?,
+    val draft: Draft?,
 )
 
 data class Card(
@@ -25,6 +26,7 @@ data class Card(
     val actions: List<Action>,
     val enabled: Boolean,
     val press: Press?,
+    val draft: Draft?,
 )
 
 /** Every machine's cards as one queue, in the machines' order and then their lists'. */
@@ -41,12 +43,14 @@ fun queue(machines: List<Machine>): List<Group> = machines.flatMap { machine ->
                     actions = orderActions(item.actions.filter { it.scope == "item" }),
                     enabled = machine.pressable(item),
                     press = machine.presses[item.id],
+                    draft = machine.drafts[item.id],
                 )
             },
             actions = orderActions(items.first().actions.filter { it.scope == "agent" }),
             actionItem = pressable ?: items.first(),
             enabled = pressable != null,
             press = machine.presses[address],
+            draft = machine.drafts[address],
         )
     }
 }
@@ -101,3 +105,10 @@ fun machineName(host: String): String = host.substringBefore('.')
 /** Where an agent runs, its machine included. */
 fun placeLine(host: String, agent: Agent): String =
     listOf(whereLine(agent), machineName(host)).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/** Why a press did nothing, or null when it did something, may have, or still runs. */
+fun undoneText(outcome: Outcome?): String? = when (outcome) {
+    Outcome.Stale -> "nothing was done, because the card had changed"
+    is Outcome.Failed -> outcome.message
+    is Outcome.Done, is Outcome.Lost, null -> null
+}

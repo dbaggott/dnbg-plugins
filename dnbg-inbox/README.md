@@ -261,7 +261,9 @@ read and why the request failed, and with their buttons off. Jump opens the
 Herdr app and says which agent to look for, since Herdr has no link to one
 agent. The app never sends a press again by itself: when the answer is lost, it
 says so, and the card's buttons come back once the machine's list shows that the
-press did not settle it.
+press did not settle it. When a card goes before your reply on it was sent, or
+after a press on it did nothing, a line at the top says so and keeps your text to
+copy until you dismiss it.
 
 ## Develop
 

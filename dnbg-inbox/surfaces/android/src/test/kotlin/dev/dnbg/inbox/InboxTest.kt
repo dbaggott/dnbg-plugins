@@ -246,6 +246,80 @@ class InboxTest {
         assertEquals(3, after.single().items.size)
     }
 
+    private fun FakeMachine.drop(id: String) {
+        list = list!!.copy(items = list!!.items.filter { !it.id.endsWith(":$id") })
+    }
+
+    @Test
+    fun `a press that did nothing is kept, with its text, once its card left`() {
+        for ((answer, reason) in mapOf(
+            "act-result.stale.json" to "nothing was done, because the card had changed",
+            "act-result.error.json" to "reply needs --text",
+        )) following("enoki") { inbox ->
+            inbox.read()
+            server("enoki").list = Examples.list("item-list.json")
+            server("enoki").press = MockResponse.Builder().body(Examples.text(answer)).build()
+            inbox.until { all -> queue(all).flatMap { it.cards }.any { it.item.id.endsWith(":old-flag") && it.enabled } }
+            val agent = agentTitle(inbox.machines.value.card("old-flag").item.agent)
+            inbox.pressOn("old-flag", "reply", "Drop it")
+            inbox.until { it.card("old-flag").run { enabled && press != null } }
+            assertEquals("while the card stays", emptyList<Unsent>(), inbox.machines.value.single().unsent)
+            server("enoki").drop("old-flag")
+            val unsent = inbox.until { it.single().unsent.isNotEmpty() }.single().unsent.single()
+            assertEquals(Unsent(1, agent, "Reply", reason, "Drop it"), unsent)
+            inbox.dismiss("enoki", unsent)
+            assertEquals(emptyList<Unsent>(), inbox.machines.value.single().unsent)
+        }
+    }
+
+    @Test
+    fun `a press that was done or lost leaves nothing behind its card`() {
+        val list = Examples.list("item-list.json")
+        val item = list.item("old-flag")
+        for (outcome in listOf(Outcome.Done(null), Outcome.Lost("timeout"))) {
+            val press = Press(1, item, item.action("reply"), "Drop it", outcome)
+            val machine = Machine("enoki", list, 1, Link.Reachable, mapOf(press.shownOn to press))
+            val after = machine.read(list.copy(items = list.items - item), 2, ended = setOf(1))
+            assertEquals("$outcome", emptyList<Unsent>(), after.unsent)
+            assertTrue(after.presses.isEmpty())
+        }
+    }
+
+    @Test
+    fun `text not sent is kept once its card left, over a restart too`() {
+        val store = Store(folder.root.resolve("inbox.json"))
+        lateinit var unsent: Unsent
+        following("enoki") { inbox ->
+            val item = inbox.read().card("old-flag").item
+            fun type(text: String) = inbox.draft("enoki", item, item.action("reply"), text)
+            type("Drop")
+            type("")
+            assertTrue("cleared", inbox.machines.value.single().drafts.isEmpty())
+            type("Drop it, bec")
+            withTimeout(5.seconds) { while (store.load().machines.singleOrNull()?.drafts.isNullOrEmpty()) delay(10) }
+            assertEquals("Drop it, bec", inbox.machines.value.card("old-flag").draft?.text)
+            server("enoki").drop("old-flag")
+            val after = inbox.until { it.single().unsent.isNotEmpty() }.single()
+            unsent = after.unsent.single()
+            assertEquals("Drop it, bec", unsent.text)
+            assertTrue(after.drafts.isEmpty())
+            withTimeout(5.seconds) { while (store.load().machines.single().unsent.isEmpty()) delay(10) }
+        }
+        assertEquals(listOf(unsent), store.load().machines.single().unsent)
+        following { inbox -> assertEquals(listOf(unsent), inbox.read().single().unsent) }
+    }
+
+    @Test
+    fun `a sent text is no draft, and another press leaves one`() = following("enoki") { inbox ->
+        val item = inbox.read().card("old-flag").item
+        inbox.draft("enoki", item, item.action("reply"), "Drop it")
+        inbox.press("enoki", item, item.action("snooze"), "1h")
+        assertEquals("Drop it", inbox.machines.value.card("old-flag").draft?.text)
+        inbox.until { it.card("old-flag").enabled }
+        inbox.press("enoki", item, item.action("reply"), "Drop it")
+        assertTrue(inbox.machines.value.single().drafts.isEmpty())
+    }
+
     @Test
     fun `a removed machine's cards go`() = following("enoki", "cremini") { inbox ->
         inbox.read()

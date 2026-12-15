@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.click
@@ -41,6 +42,7 @@ class ScreenTest {
 
     private var machines by mutableStateOf(emptyList<Machine>())
     private val presses = mutableListOf<List<String?>>()
+    private val drafts = mutableListOf<Pair<String, String>>()
 
     /** Shows one card of an example, alone on its machine. */
     private fun show(example: String, card: String, change: (Machine) -> Machine = { it }): Item {
@@ -53,6 +55,8 @@ class ScreenTest {
                     onAdd = { machines = machines + Machine(it) },
                     onRemove = { host -> machines = machines.filter { it.host != host } },
                     onPress = { host, item, action, input -> presses += listOf(host, item.id, action.id, input) },
+                    onDraft = { _, _, action, text -> drafts += action.id to text },
+                    onDismiss = { _, unsent -> machines = machines.map { it.copy(unsent = it.unsent - unsent) } },
                 )
             }
         }
@@ -227,6 +231,32 @@ class ScreenTest {
         machines = machines.map { it.copy(presses = mapOf(press.shownOn to press)) }
         click("Reply")
         screen.onNode(hasText("Drop it") and hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `what is typed is a draft, until Cancel drops it`() {
+        show("item-list.json", "old-flag")
+        click("Reply")
+        screen.onNode(hasSetTextAction()).performTextInput("Drop it")
+        click("Cancel")
+        assertEquals(listOf("reply" to "Drop it", "reply" to ""), drafts)
+    }
+
+    @Test
+    fun `a draft's input is open with its text after a restart`() {
+        show("item-list.json", "old-flag") { it.copy(drafts = mapOf(it.items.single().id to Draft("agent", "reply", "Reply", "Drop it, bec"))) }
+        screen.onNode(hasText("Drop it, bec") and hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `what was not sent shows at the top with its text until dismissed`() {
+        show("item-list.json", "old-flag") { it.copy(unsent = listOf(Unsent(1, "plugins", "Reply", "nothing was done", "Drop the flag, please"))) }
+        fun top(text: String) = screen.onNodeWithText(text).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top("plugins · enoki") < top("Reply: nothing was done"))
+        assertTrue(top("Drop the flag, please") < top("Snooze agent"))
+        screen.onAllNodesWithContentDescription("Dismiss")[0].performClick()
+        screen.onNodeWithText("Drop the flag, please").assertDoesNotExist()
+        assertTrue(presses.isEmpty())
     }
 
     @Test
