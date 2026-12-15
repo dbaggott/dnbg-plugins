@@ -165,8 +165,9 @@ what those do, for running them by hand.
 
 Banners go through a notifier installed once per Mac, which needs Homebrew's
 `terminal-notifier` (`brew install terminal-notifier`).
-`dnbg-inbox/surfaces/herdr-mod/notifier.sh` installs `~/Applications/Herdr Inbox.app`, a copy of terminal-notifier with
-Herdr's icon, and posts a test banner, which makes macOS ask whether to allow
+`dnbg-inbox/surfaces/herdr-mod/notifier.sh` installs
+`~/Applications/Herdr Inbox.app`, a copy of terminal-notifier with Herdr's
+icon, and posts a test banner, which makes macOS ask whether to allow
 notifications from Herdr Inbox. Allow them. They then have their own entry,
 Herdr Inbox, in System Settings → Notifications. Run it again after updating
 terminal-notifier or Herdr. Without the notifier, or with its notifications

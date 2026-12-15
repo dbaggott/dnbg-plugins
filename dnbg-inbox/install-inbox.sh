@@ -15,6 +15,8 @@
 # DNBG_INBOX_BIN names the folder for the core, ~/.local/bin by default (not
 # GOBIN, which version managers set to a folder of their own). --layout is
 # the Herdr layout dock.sh docks the inbox in, herdr-inbox by default.
+# DNBG_INBOX_HERDR_APP names Herdr's app bundle, /Applications/Herdr.app by
+# default, for tests.
 # Exits 0 when every step is done, 1 when one is left for you (each says
 # what to do), 2 on a usage error.
 set -euo pipefail
@@ -68,7 +70,7 @@ esac
 PATH=$login_path command -v hc >/dev/null || todo "Herdr's hc is not on your login shell's PATH"
 PATH=$login_path command -v gh >/dev/null || todo "gh is not on your login shell's PATH; cards about pull requests need it"
 
-if [ ! -d /Applications/Herdr.app ]; then
+if [ ! -d "${DNBG_INBOX_HERDR_APP:-/Applications/Herdr.app}" ]; then
   say "Herdr is not installed here, so the core is all this machine needs"
   exit "$left"
 fi
@@ -95,7 +97,7 @@ if [ -n "$old" ] && [ "$old" != "$target" ]; then
   herdr-app "do" layout.switch '{"name":"main"}' >/dev/null 2>&1 || true
 fi
 if ! "$target/dock.sh" "$layout"; then
-  todo "docking failed; with a Herdr window open, run: $target/dock.sh $layout"
+  todo "docking failed; it needs jq and an open Herdr window; then run: $target/dock.sh $layout"
 fi
 
 # The banner notifier, once per Mac.
