@@ -77,7 +77,8 @@ type Inbox struct {
 	ReadTimeout time.Duration
 
 	// hiding is held by a press that hides, from reading the agent's one
-	// `inbox.hidden` label to writing it, so that two at once both count.
+	// `inbox.hidden` label to writing it, so that two at once in this process
+	// both count.
 	hiding sync.Mutex
 }
 

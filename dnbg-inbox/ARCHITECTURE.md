@@ -191,14 +191,14 @@ dnbg-inbox serve
   waiting on GitHub, and runs the press in a `POST /v1/act` as `act` does. It
   recomputes the list when Herdr reports a change to an agent's status, turn
   or labels or the end of a terminal, after every press, soon after a
-  recompute that failed, and once a minute for GitHub's facts. A recompute after a Reply or a picker option waits a second,
-  since the agent takes a moment to start its turn. When the last recompute
-  failed, it answers an error rather than an old list.
+  recompute that failed, and once a minute for GitHub's facts. When the last
+  recompute failed, it answers an error rather than an old list.
 - **The list `serve` answers names the cards whose press it does not reflect
   yet**, as `pressed`: from a press's start until a recompute that began after
   the press ended has succeeded. The second after a Reply or a picker option
-  counts as part of the press. An agent action's press names every card of
-  the agent. A surface keeps those cards' buttons disabled.
+  counts as part of the press, since the agent takes a moment to start its
+  turn. An agent action's press names every card of the agent. A surface keeps
+  those cards' buttons disabled.
 - **A press on `serve` runs to its end**, whether or not its client is still
   there, unless it hangs for minutes. Told to stop, the server takes no new press and finishes the running
   ones first.

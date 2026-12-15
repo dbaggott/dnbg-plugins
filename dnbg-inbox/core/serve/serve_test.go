@@ -24,11 +24,13 @@ import (
 )
 
 // fakeHC is agent t1, whose label has two asks, a and b, and agent t2, whose
-// label has one, c. Each `ls` call, so each recompute, is counted, and waits
+// label has one, c. With screen set, t1 is instead blocked on the picker that
+// screen shows. Each `ls` call, so each recompute, is counted, and waits
 // for hold when it is set.
 type fakeHC struct {
 	mu     sync.Mutex
 	hidden map[string]string
+	screen string
 	lists  int
 	fail   error
 	// hold, when set, is received from by each call of the command holding
@@ -71,6 +73,9 @@ func (f *fakeHC) Run(ctx context.Context, args ...string) ([]byte, error) {
 	case "ls":
 		return []byte(`{"terminals":[{"address":"t1"},{"address":"t2"}]}`), nil
 	case "get":
+		if args[3] == "t1" && f.screen != "" {
+			return []byte(`{"address":"t1","turn":1,"foreground":{"pid":7},"status":{"app":"claude-code","state":"blocked","kind":"question"}}`), nil
+		}
 		asks := map[string]string{
 			"t1": `{"kind":"check","text":"A","id":"a"},{"kind":"check","text":"B","id":"b"}`,
 			"t2": `{"kind":"check","text":"C","subject":"https://github.com/o/r/pull/5","id":"c"}`,
@@ -87,8 +92,10 @@ func (f *fakeHC) Run(ctx context.Context, args ...string) ([]byte, error) {
 		f.hidden[args[3]] = strings.TrimPrefix(args[4], "inbox.hidden=")
 		f.ran = append(f.ran, "label")
 		return []byte(`{}`), nil
-	case "send":
-		f.ran = append(f.ran, "send")
+	case "read":
+		return json.Marshal(map[string]string{"text": f.screen})
+	case "send", "keys":
+		f.ran = append(f.ran, args[0])
 		return []byte(`{}`), nil
 	}
 	return nil, fmt.Errorf("unexpected %q", args)
@@ -190,6 +197,25 @@ func cards(t *testing.T, s *Server) (ids, pressed []string) {
 		ids = append(ids, it.ID)
 	}
 	return ids, l.Pressed
+}
+
+// button returns the first listed card with a button labelled label, and that
+// button's action id.
+func button(t *testing.T, s *Server, label string) (card, action string) {
+	t.Helper()
+	var l inbox.ItemList
+	if err := json.Unmarshal(do(s, request("GET", "/v1/cards", "")).Body.Bytes(), &l); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range l.Items {
+		for _, a := range it.Actions {
+			if a.Label == label {
+				return it.ID, a.ID
+			}
+		}
+	}
+	t.Fatalf("no card has a button %q", label)
+	return "", ""
 }
 
 func wantCards(t *testing.T, s *Server, ids, pressed []string) {
@@ -441,32 +467,49 @@ func TestAHungPressEnds(t *testing.T) {
 	})
 }
 
-func TestAReplyWaitsForTheAgentToStart(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		hc := newHC()
-		s := newServer(t, hc)
-		start(t, s)
-		do(s, request("POST", "/v1/act", pressBody(cardA, "reply")))
-		synctest.Wait()
-		if got := hc.count(); got != 1 {
-			t.Errorf("%d recomputes right after the reply, want none yet", got-1)
-		}
+func TestAPressThatTypesWaitsForTheAgentToStart(t *testing.T) {
+	screen, err := os.ReadFile("../inbox/testdata/screen-claude-code-question.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, screen, label, effect string }{
+		{"reply", "", "Reply", "send"},
+		{"picker option", string(screen), "Banana", "keys"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				hc := newHC()
+				hc.screen = c.screen
+				s := newServer(t, hc)
+				start(t, s)
+				all, _ := cards(t, s)
+				card, action := button(t, s, c.label)
+				do(s, request("POST", "/v1/act", pressBody(card, action)))
+				synctest.Wait()
+				if got := hc.effects(); got != c.effect {
+					t.Fatalf("effects = %q, want %s", got, c.effect)
+				}
+				if got := hc.count(); got != 1 {
+					t.Errorf("%d recomputes right after the press, want none yet", got-1)
+				}
 
-		// A list read before the agent starts does not reflect the reply.
-		hc.lines <- event("labels")
-		synctest.Wait()
-		if got := hc.count(); got != 2 {
-			t.Fatalf("%d recomputes on the change, want one", got-1)
-		}
-		wantCards(t, s, []string{cardA, cardB, cardC}, []string{cardA})
+				// A list read before the agent starts does not reflect the press.
+				hc.lines <- event("labels")
+				synctest.Wait()
+				if got := hc.count(); got != 2 {
+					t.Fatalf("%d recomputes on the change, want one", got-1)
+				}
+				wantCards(t, s, all, []string{card})
 
-		time.Sleep(turnDelay)
-		synctest.Wait()
-		if got := hc.count(); got != 3 {
-			t.Errorf("%d recomputes after the agent's start, want one more", got-2)
-		}
-		wantCards(t, s, []string{cardA, cardB, cardC}, nil)
-	})
+				time.Sleep(turnDelay)
+				synctest.Wait()
+				if got := hc.count(); got != 3 {
+					t.Errorf("%d recomputes after the agent's start, want one more", got-2)
+				}
+				wantCards(t, s, all, nil)
+			})
+		})
+	}
 }
 
 func TestCardsWithoutAList(t *testing.T) {
