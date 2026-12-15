@@ -18,8 +18,6 @@ const SLOW_REFRESH_MS = 60000;
 // when a banner matters, so the agents' change is also checked on a timer.
 const AGENTS_CHECK_MS = 2000;
 const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
-// The ids of a card's corner icons, left to right.
-const CORNER = ["snooze", "dismiss"];
 // Herdr started from the Dock runs programs with the login shell's PATH, not
 // an interactive shell's.
 const NOT_STARTED_HINT = "If dnbg-inbox is not installed there, install it into a folder on that machine's login-shell PATH, as dnbg-inbox/README.md says.";
@@ -307,12 +305,11 @@ export default class Inbox extends View {
   }
 
   // The quiet buttons as an icon each, named by a tooltip, for the card's
-  // top-right corner, away from the answers: Snooze, then Dismiss at the far
-  // right, as a close button is.
+  // top-right corner, away from the answers.
   corner(key, itemId, machine, actions) {
     const t = theme();
     const { busy, onClick } = this.pressing(key, itemId, machine);
-    return h_flex().flex_none().children(CORNER.map((id) => actions.find((a) => a.id === id)).filter(Boolean)
+    return h_flex().flex_none().children(orderActions(actions).filter((a) => actionWeight(a) === "quiet")
       .map((a) => div().id(`${key}-${a.id}`).size(20).flex().items_center().justify_center().rounded(5)
         .accessibility_label(a.label).tooltip(a.label).text_color(busy ? t.dim : t.muted)
         .when(!busy, (el) => el.cursor_pointer().hover((s) => s.bg(t.selected).text_color(t.foreground)).on_click(onClick(a)))
