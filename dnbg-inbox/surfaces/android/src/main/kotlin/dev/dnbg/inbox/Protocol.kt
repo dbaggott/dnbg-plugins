@@ -85,6 +85,47 @@ data class ActRequest(
 @Serializable
 data class ActResult(val version: Int, val result: String, val message: String? = null)
 
+@Serializable
+data class RegisterRequest(
+    val phone: String,
+    val token: String,
+    /** In base64. */
+    @SerialName("public_key") val publicKey: String,
+)
+
+@Serializable
+data class UnregisterRequest(val phone: String)
+
+/** What a push holds: a machine's cards, in the order in which they first appeared. */
+@Serializable
+data class Snapshot(
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault val version: Int = PROTOCOL_VERSION,
+    val machine: String,
+    /** When it was made, in Unix milliseconds by the machine's clock. */
+    val at: Long,
+    val cards: List<SnapshotCard>,
+)
+
+/** A card, with what it shows unless the push does not say. */
+@Serializable
+data class SnapshotCard(val id: String, val content: CardContent? = null)
+
+@Serializable
+data class CardContent(
+    val title: String,
+    val where: String,
+    val text: String,
+    val command: String? = null,
+    val buttons: List<CardButton>,
+)
+
+/** One of a card's own effect actions. */
+@Serializable
+data class CardButton(val id: String, val label: String, val input: String? = null)
+
+fun parseSnapshot(json: String): Snapshot =
+    wire.decodeFromString<Snapshot>(json).also { requireVersion(it.version) }
+
 fun parseItemList(json: String): ItemList =
     wire.decodeFromString<ItemList>(json).also { requireVersion(it.version) }
 
@@ -98,9 +139,12 @@ private fun requireVersion(version: Int) {
 }
 
 /** The request for a press of [action] on [item], with what the operator typed or chose. */
-fun actRequest(item: Item, action: Action, input: String?) = ActRequest(
-    item = item.id,
-    action = action.id,
-    text = input.takeIf { action.input == "text" },
-    duration = input.takeIf { action.input == "duration" },
+fun actRequest(item: Item, action: Action, input: String?) = actRequest(item.id, action.id, action.input, input)
+
+/** The request for a press of the action [action] on the card [item], where the action takes [takes]. */
+fun actRequest(item: String, action: String, takes: String?, input: String?) = ActRequest(
+    item = item,
+    action = action,
+    text = input.takeIf { takes == "text" },
+    duration = input.takeIf { takes == "duration" },
 )

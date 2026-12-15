@@ -1,6 +1,7 @@
 package dev.dnbg.inbox
 
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -8,16 +9,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -124,8 +130,22 @@ data class Machine(
     fun type(item: Item, action: Action, text: String): Machine =
         if (text.isBlank()) copy(unsent = unsent.filterNot { it.isFor(item, action) && it.text != null }) else keep(item, action, text, reason = null)
 
+    /**
+     * The machine with a press made on a notification, which did nothing for
+     * [reason], kept. Its card may have left since the last list, which was
+     * read while the app was open.
+     */
+    fun keep(press: NotificationPress, text: String?, reason: String): Machine {
+        val on = press.card.takeIf { id -> items.any { it.id == id } }
+        val number = unsent.find { on != null && it.on == on && it.action == press.button.id }?.number ?: nextNumber()
+        val kept = Unsent(number, press.agent, press.button.id, press.button.label, text, reason, on)
+        return copy(unsent = unsent.filterNot { it.number == number } + kept)
+    }
+
+    private fun nextNumber() = (unsent.maxOfOrNull { it.number } ?: 0) + 1
+
     private fun keep(item: Item, action: Action, text: String?, reason: String?): Machine {
-        val number = unsent.find { it.isFor(item, action) }?.number ?: ((unsent.maxOfOrNull { it.number } ?: 0) + 1)
+        val number = unsent.find { it.isFor(item, action) }?.number ?: nextNumber()
         val kept = Unsent(number, agentTitle(item.agent), action.id, action.label, text, reason, action.shownOn(item))
         return copy(unsent = unsent.filterNot { it.number == number } + kept)
     }
@@ -143,6 +163,8 @@ class Inbox(
     private val now: () -> Long = System::currentTimeMillis,
     private val interval: Duration = 2.seconds,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val retry: Duration = 30.seconds,
+    private val pushes: Pushes? = null,
     private val server: (host: String) -> Server,
 ) {
     private class Connection(val server: Server) {
@@ -150,41 +172,104 @@ class Inbox(
         val wake = Channel<Unit>(Channel.CONFLATED)
     }
 
-    private val connections = mutableMapOf<String, Connection>()
-    private val state = MutableStateFlow(store.load().machines.map { Machine(it.host, it.list, it.readAt, unsent = it.unsent) })
+    private val connections = ConcurrentHashMap<String, Connection>()
+    private val state: MutableStateFlow<List<Machine>>
+    /** The removed machines that have yet to answer that they dropped this phone. */
+    private val removed: MutableStateFlow<Set<String>>
+    private val saving = Mutex()
     private var pressed = 0L
 
-    val machines: StateFlow<List<Machine>> = state.asStateFlow()
+    val machines: StateFlow<List<Machine>>
 
     init {
+        val saved = store.load()
+        state = MutableStateFlow(saved.machines.map { Machine(it.host, it.list, it.readAt, unsent = it.unsent) })
+        removed = MutableStateFlow(saved.removed)
+        machines = state.asStateFlow()
         scope.launch {
-            state.map { all -> Saved(all.map { SavedMachine(it.host, it.list, it.readAt, it.unsent) }) }
-                .distinctUntilChanged()
-                .conflate()
-                .map {
-                    try {
-                        store.save(it)
-                    } catch (_: IOException) {
-                        // Such as a full phone. Nothing on screen needs the file, and the next list read saves again.
-                    }
-                }
-                .flowOn(io)
-                .collect {}
+            combine(state, removed, ::saved).distinctUntilChanged().conflate().collect { save() }
+        }
+    }
+
+    private fun saved(machines: List<Machine>, removed: Set<String>) =
+        Saved(machines.map { SavedMachine(it.host, it.list, it.readAt, it.unsent) }, removed)
+
+    private suspend fun save() = saving.withLock {
+        withContext(io) {
+            try {
+                store.save(saved(state.value, removed.value))
+            } catch (_: IOException) {
+                // Such as a full phone. Nothing on screen needs the file, and the next list read saves again.
+            }
         }
     }
 
     fun add(host: String) {
+        removed.update { it - host }
         state.update { all -> if (all.any { it.host == host }) all else all + Machine(host) }
     }
 
     fun remove(host: String) {
+        // The phone registers only with a machine that has answered.
+        if (pushes != null && machine(host)?.list != null) removed.update { it + host }
         state.update { all -> all.filter { it.host != host } }
+        pushes?.removed(host)
     }
 
-    /** Keeps every machine's cards up to date, each on its own, until cancelled. */
-    suspend fun follow() {
-        state.map { all -> all.map { it.host } }.distinctUntilChanged().collectLatest { hosts ->
-            coroutineScope { hosts.forEach { launch { follow(it) } } }
+    /** Keeps every machine's cards up to date, each on its own, and this phone registered with each, until cancelled. */
+    suspend fun follow(): Unit = coroutineScope {
+        launch {
+            state.map { all -> all.map { it.host } }.distinctUntilChanged().collectLatest { hosts ->
+                coroutineScope {
+                    for (host in hosts) {
+                        launch { follow(host) }
+                        launch { untilAnswered { awaitReachable(host); register(host) } }
+                    }
+                }
+            }
+        }
+        if (pushes != null) {
+            launch {
+                removed.collectLatest { hosts ->
+                    coroutineScope { hosts.forEach { launch { untilAnswered { unregister(it, pushes.phone) } } } }
+                }
+            }
+        }
+    }
+
+    private suspend fun untilAnswered(ask: suspend () -> Unit) {
+        while (true) {
+            try {
+                return ask()
+            } catch (_: IOException) {
+                delay(retry)
+            }
+        }
+    }
+
+    private suspend fun awaitReachable(host: String) {
+        state.first { all -> all.any { it.host == host && it.link == Link.Reachable } }
+    }
+
+    private suspend fun register(host: String) {
+        pushes?.registration()?.let { connection(host).server.register(it) }
+    }
+
+    private suspend fun unregister(host: String, phone: String) {
+        connection(host).server.unregister(UnregisterRequest(phone))
+        removed.update { it - host }
+    }
+
+    /** Registers the phone with every machine, once, as when its push token changed. */
+    suspend fun register(): Unit = coroutineScope {
+        for (machine in state.value) {
+            launch {
+                try {
+                    register(machine.host)
+                } catch (_: IOException) {
+                    // It is registered again when the app is next opened.
+                }
+            }
         }
     }
 
@@ -205,6 +290,7 @@ class Inbox(
         try {
             val list = server.cards()
             change(host) { it.read(list, now(), ended) }
+            if (pushes != null) withContext(io) { pushes.shown(host, list.items.map { it.id }.toSet()) }
         } catch (e: IOException) {
             change(host) { it.copy(link = Link.Failed(e.text())) }
         }
@@ -227,6 +313,32 @@ class Inbox(
         }
     }
 
+    /**
+     * Sends a press made on a notification, once. The app may be closed, so
+     * unlike [press] it does not ask whether the card is pressable: the server
+     * says what came of it.
+     */
+    suspend fun send(press: NotificationPress): Outcome {
+        val connection = connection(press.host)
+        val outcome = connection.server.press(actRequest(press.card, press.button.id, press.button.input, press.input))
+        connection.wake.trySend(Unit)
+        return outcome
+    }
+
+    /**
+     * Keeps a press made on a notification that did nothing, as [press] does,
+     * and the text of one whose answer was lost, which is nowhere else. It is
+     * saved when this returns, since Android may end the app then.
+     */
+    suspend fun keep(press: NotificationPress, outcome: Outcome) {
+        val text = press.input.takeIf { press.button.input == "text" }
+        val reason = undoneText(outcome)
+            ?: (outcome as? Outcome.Lost)?.takeIf { text != null }?.let { "no answer (${it.reason}), so it may have run" }
+            ?: return
+        change(press.host) { it.keep(press, text, reason) }
+        save()
+    }
+
     /** Keeps what the operator has typed so far for [action] on [item], which a press of it takes. */
     fun draft(host: String, item: Item, action: Action, text: String) {
         change(host) { it.type(item, action, text) }
@@ -238,7 +350,7 @@ class Inbox(
 
     private fun machine(host: String) = state.value.find { it.host == host }
 
-    private fun connection(host: String) = connections.getOrPut(host) { Connection(server(host)) }
+    private fun connection(host: String) = connections.computeIfAbsent(host) { Connection(server(host)) }
 
     private fun change(host: String, to: (Machine) -> Machine) {
         state.update { all -> all.map { if (it.host == host) to(it) else it } }

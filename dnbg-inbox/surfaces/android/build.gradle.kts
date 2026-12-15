@@ -64,6 +64,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.work:work-runtime:2.12.0")
     implementation("com.google.crypto.tink:tink-android:1.24.0")
     implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")

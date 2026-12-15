@@ -31,10 +31,17 @@ class InboxTest {
     private class FakeMachine : Dispatcher() {
         @Volatile var list: ItemList? = Examples.list("item-list.json")
         @Volatile var press: MockResponse = MockResponse.Builder().body(Examples.text("act-result.json")).build()
+        @Volatile var registration: MockResponse = MockResponse.Builder().body(Examples.text("act-result.json")).build()
         val presses = CopyOnWriteArrayList<String>()
+        val registrations = CopyOnWriteArrayList<String>()
         val web = MockWebServer().also { it.dispatcher = this }.also { it.start() }
 
         override fun dispatch(request: RecordedRequest): MockResponse {
+            val path = request.url.encodedPath
+            if (path == "/v1/register" || path == "/v1/unregister") {
+                registrations += "$path ${request.body!!.utf8()}"
+                return registration
+            }
             if (request.method == "POST") {
                 presses += request.body!!.utf8()
                 return press
@@ -52,8 +59,24 @@ class InboxTest {
 
     private fun server(host: String) = servers.getOrPut(host) { FakeMachine() }
 
+    private class FakePushes : Pushes {
+        @Volatile var token = "first"
+        val shown = CopyOnWriteArrayList<String>()
+        val removed = CopyOnWriteArrayList<String>()
+        override val phone = "phone"
+        override suspend fun registration() = RegisterRequest(phone, token, "key")
+        override fun shown(host: String, ids: Set<String>) {
+            shown += ids
+        }
+        override fun removed(host: String) {
+            removed += host
+        }
+    }
+
+    private val pushes = FakePushes()
+
     private fun inbox(scope: CoroutineScope) =
-        Inbox(Store(folder.root.resolve("inbox.json")), scope, now = { clock }, interval = 50.milliseconds) { host ->
+        Inbox(Store(folder.root.resolve("inbox.json")), scope, now = { clock }, interval = 50.milliseconds, retry = 50.milliseconds, pushes = pushes) { host ->
             HttpServer(server(host).web.url("/"))
         }
 
@@ -361,6 +384,72 @@ class InboxTest {
         inbox.read()
         inbox.remove("cremini")
         assertEquals(listOf("enoki"), inbox.machines.value.map { it.host })
+    }
+
+    private suspend fun eventually(what: () -> Boolean) = withTimeout(5.seconds) { while (!what()) delay(10) }
+
+    private fun registered(token: String) = """/v1/register {"phone":"phone","token":"$token","public_key":"key"}"""
+    private val unregistered = """/v1/unregister {"phone":"phone"}"""
+
+    @Test
+    fun `the phone registers with each machine, until it is taken, and again with a new token`() = following("enoki", "cremini") { inbox ->
+        val enoki = server("enoki").registrations
+        server("enoki").registration = MockResponse.Builder().code(502).body("no server").build()
+        eventually { enoki.size >= 2 && server("cremini").registrations.size == 1 }
+        server("enoki").registration = server("cremini").registration
+        val tries = enoki.size
+        eventually { enoki.size > tries }
+        delay(200)
+        assertEquals(setOf(registered("first")), enoki.toSet())
+        assertEquals(1, server("cremini").registrations.size)
+
+        pushes.token = "second"
+        inbox.register()
+        assertEquals(registered("second"), enoki.last())
+        assertEquals(listOf(registered("first"), registered("second")), server("cremini").registrations)
+    }
+
+    @Test
+    fun `a removed machine is asked to drop the phone until it answers, over a restart too`() {
+        val enoki = server("enoki").registrations
+        val store = Store(folder.root.resolve("inbox.json"))
+        following("enoki") { inbox ->
+            eventually { enoki.size == 1 }
+            server("enoki").registration = MockResponse.Builder().code(502).body("no server").build()
+            inbox.remove("enoki")
+            assertEquals(listOf("enoki"), pushes.removed)
+            eventually { enoki.size >= 3 && store.load().removed == setOf("enoki") }
+        }
+        server("enoki").registration = MockResponse.Builder().body(Examples.text("act-result.json")).build()
+        enoki.clear()
+        following {
+            eventually { store.load().removed.isEmpty() }
+            delay(200)
+        }
+        assertEquals(listOf(unregistered), enoki)
+    }
+
+    @Test
+    fun `a machine that never answered is not asked, and one added again is not dropped`() = following("enoki") { inbox ->
+        inbox.read()
+        server("typo").list = null
+        inbox.add("typo")
+        inbox.remove("typo")
+        server("enoki").registration = MockResponse.Builder().code(502).body("no server").build()
+        inbox.remove("enoki")
+        eventually { unregistered in server("enoki").registrations }
+        inbox.add("enoki")
+        delay(100)
+        server("enoki").registrations.clear()
+        delay(200)
+        assertFalse(unregistered in server("enoki").registrations)
+        assertTrue(server("typo").registrations.isEmpty())
+    }
+
+    @Test
+    fun `the cards the open app has shown are passed on`() = following("enoki") { inbox ->
+        inbox.read()
+        eventually { pushes.shown.containsAll(Examples.list("item-list.json").items.map { it.id }) }
     }
 
     @Test

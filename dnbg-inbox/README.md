@@ -19,6 +19,9 @@ It is not a Claude Code plugin, and the marketplace does not list it.
   - `act-result.schema.json`: what `dnbg-inbox act` prints, and the server's
     answer to a press or to a request it refuses or fails.
   - `act-request.schema.json`: a press sent to the server.
+  - `register-request.schema.json` and `unregister-request.schema.json`: a
+    phone asking the server for pushes, and no longer wanting them.
+  - `push-snapshot.schema.json`: what a push to a phone holds, once opened.
   - `ask-label.schema.json`: the `inbox.ask` label an agent's workflow writes
     on its terminal to say what its turn asks.
 
@@ -111,6 +114,9 @@ running press to finish. Run it with `--serve` again after the Mac's tailnet
 name or login changes. The server logs to
 `~/Library/Logs/dnbg-inbox-server.log`. What it answers, and to whom, is in
 [`ARCHITECTURE.md`](ARCHITECTURE.md), "The press model".
+
+To notify a phone, the server also needs [a Firebase key](#notifications).
+Without one it serves the cards and sends nothing.
 
 To remove it:
 
@@ -242,7 +248,8 @@ herdr-app do layout.switch --name herdr-inbox
 
 `surfaces/android/` shows the cards of every machine that runs
 [the server](#the-server) as one queue, with the same buttons. While it is
-open, it asks each machine for its cards every two seconds. It does not notify.
+open, it asks each machine for its cards every two seconds. While it is closed,
+a card that arrives shows [a notification](#notifications).
 
 To install it, on a phone with Android 12 or later, signed in to your tailnet:
 
@@ -252,7 +259,7 @@ To install it, on a phone with Android 12 or later, signed in to your tailnet:
    browser to install apps when Android asks.
 2. Open the app, type a machine's full Tailscale name, such as
    `mac.tail1234.ts.net`, and press Add. Machines, at the top, adds and
-   removes more.
+   removes more. Allow notifications when Android asks.
 
 To update it, install the newest release the same way. It installs over the
 old one and keeps your machines.
@@ -265,6 +272,50 @@ says so, and the card's buttons come back once the machine's list shows that the
 press did not settle it. When a card goes before your reply on it was sent, or
 after a press on it did nothing, a line at the top says so and keeps your text to
 copy until you dismiss it.
+
+### Notifications
+
+A card's notification shows its agent, the agent's place and the first line of
+the ask, with up to three of the card's buttons, which ask you to unlock the
+phone. A question with more choices than fit has none of them as buttons. Snooze
+is for an hour. Tapping the notification opens the card in the app. It goes away
+when the card is settled anywhere, and one you swipe away does not come back.
+While the app is in front, cards get no notification. When a very long queue
+does not fit in one push, the oldest cards new to the phone are shown as a
+count.
+
+Notifications go through Google's Firebase Cloud Messaging, encrypted so that
+only your phone can read them. Each machine that runs the server needs a key to
+your Firebase project, in `~/.config/dnbg-inbox/firebase-key.json` (under
+`$XDG_CONFIG_HOME` when that is set):
+
+```bash
+gcloud auth login
+(umask 077 && gcloud iam service-accounts keys create ~/.config/dnbg-inbox/firebase-key.json --iam-account=<email>)
+gcloud auth revoke <Google account>
+dnbg-inbox/install-inbox.sh
+```
+
+`<email>` is the project's service account that may send messages. The last
+line restarts the server, which reads the key as it starts, and refuses one that
+other users of the machine can read. The key is a secret: make each machine its
+own rather than copy one, so that a lost machine's can be deleted alone. The
+server logs why it sends nothing.
+
+The released app belongs to this repo's Firebase project, whose keys only its
+owner can make. To get notifications from your own machines, build the app with
+a project of your own:
+
+1. Make a project in the [Firebase console](https://console.firebase.google.com),
+   on the free plan, and add two Android apps to it, `dev.dnbg.inbox` and
+   `dev.dnbg.inbox.debug`.
+2. Download its `google-services.json` over
+   `surfaces/android/google-services.json`. It is not a secret.
+3. In the same Google Cloud project, make a service account whose only right is
+   `cloudmessaging.messages.create`, through a custom role, and make each
+   machine a key as above.
+4. Build and install the app as below. Android installs no update signed with
+   another key, so remove a released app first.
 
 ## Develop
 

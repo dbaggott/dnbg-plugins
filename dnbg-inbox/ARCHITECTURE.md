@@ -37,23 +37,24 @@ https://github.com/dbaggott/dnbg-plugins/issues/266.
 - **The core**, `core/`, is the `dnbg-inbox` command on the machine the agents
   run on. It owns whether an agent gets cards and which, each card's id and
   buttons, the facts about a card's subject, hiding, the stale check, and every
-  effect a press has. It keeps no state of its own: what it needs between runs
-  is in Herdr's labels.
+  effect a press has. It keeps no state of its own, the server's phones aside:
+  what it needs between runs is in Herdr's labels.
 - **The server**, `dnbg-inbox serve` (`core/serve/`), gives a surface on
   another device what `ls` and `act` give one on this machine, over HTTP. It
   is the core's own functions behind two requests, so it decides nothing about
-  cards. It owns who may ask, when the list it holds is recomputed, and which
-  cards have a press that list does not reflect yet. The list is a copy it can
-  lose.
+  cards. It owns who may ask, when the list it holds is recomputed, which
+  cards have a press that list does not reflect yet, and whether to push the
+  cards to a phone. The list is a copy it can lose. The registered phones, each
+  with the cards it was last sent, are the one thing it stores.
 - **The merge performer** is a directory of two scripts the core runs for a
   pull request. It owns the merge command for the PR as GitHub's state stands,
   and making that merge. dnbg-workflow's `scripts/` is the one this project
   uses.
 - **The surfaces** draw the cards: `surfaces/herdr-mod/` in Herdr, and
   `surfaces/android/` on a phone, from the server of each machine.
-  A surface owns the drawing, the badge, the notifications that a card
-  arrived, when to list again, and the navigate actions, such as Jump and
-  Open. It decides no card and runs no effect.
+  A surface owns the drawing, the badge, which notifications show, when to
+  list again, and the navigate actions, such as Jump and Open. It decides no
+  card and runs no effect.
   For half a second after a button appears or moves other than by scrolling, a
   surface ignores presses on it, so that a list change does not put another
   button under a press.
@@ -228,10 +229,53 @@ dnbg-inbox serve
   gives. A program on the agents' own machine can reach the localhost port and
   forge all three, so every local user and process is trusted.
 
+- **`serve` also takes a phone's registration**, `POST /v1/register`, and its
+  end, `POST /v1/unregister`, under the same checks ("Pushes to a phone").
+
 What `ls` prints and `act` returns are `protocol/item-list.schema.json` and
 `protocol/act-result.schema.json`. `serve` answers in the same two forms, a
 request it refuses or fails included, and takes a press as
 `protocol/act-request.schema.json`.
+
+## Pushes to a phone
+
+A push is an encrypted snapshot of one machine's current cards, and the app
+brings its notifications for that machine in line with it. The server decides
+whether to push, and the app which notifications show.
+
+- **A phone registers with each machine's server**, with an id it made for
+  itself, its push token with Firebase, and the public key of a pair whose
+  private key never leaves it. It does so each time the app is opened and when
+  the token changes, and a registration replaces the earlier one with its id.
+  A machine removed from the app is asked to drop the phone until it answers,
+  and its pushes are ignored.
+- **The server pushes when a phone's cards differ from those it was last sent**,
+  by their ids and their buttons' ids, and records the new ones once Firebase
+  has taken the push (`core/push/`). It compares after every list, so a restart
+  is no special case, a failed send is tried again at the next list, and a
+  changed fact sends nothing unless it changes a button. A card that is new to
+  the phone makes the push high priority, which wakes a sleeping phone.
+- **What a list could not read counts as unchanged**: the cards of a terminal
+  that could not be read, and Merge on a card whose command could not be
+  composed because GitHub could not be read.
+- **The snapshot** (`protocol/push-snapshot.schema.json`) holds the cards in the
+  order in which they first appeared, each with its texts cut short. Only the
+  command of a card that offers Merge is whole, since the operator reads it
+  before pressing. Firebase takes at most 4096 bytes, so the oldest cards are
+  sent by their ids alone as needed, and the app shows how many of those it
+  has never shown. Should the ids alone not fit, the oldest are left out.
+- **The app posts a notification for each card not in the last snapshot**, takes
+  away those of cards that are gone, and changes a showing one in place without
+  a sound. A card that the open app has shown counts as in the last snapshot,
+  and one whose notification was swiped away is in it, so neither notifies. An
+  older snapshot than the last is ignored. None of this uses the network.
+- **A press on a notification is the press of the app's own button**, sent once,
+  with the phone unlocked. When it did nothing, the app keeps it with what
+  was typed, as it does for a press in the queue, and so it does with typed
+  text whose answer was lost.
+
+Google delivers the pushes, so it learns that something changed and when, and
+cannot read what.
 
 ## The merge performer
 

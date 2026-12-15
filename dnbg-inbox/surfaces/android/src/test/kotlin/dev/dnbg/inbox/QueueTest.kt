@@ -41,7 +41,7 @@ class QueueTest {
 
     @Test
     fun `a place drops the space that repeats the agent's title`() {
-        fun place(where: String, title: String) = whereLine(Agent("t1", where, title, "codex", "done"))
+        fun place(where: String, title: String) = whereLine(title, where)
         assertEquals("tab 1", place("api / 1", "api"))
         assertEquals("tests", place("api / tests", "api"))
         assertEquals("plugins / 2", place("plugins / 2", "api"))

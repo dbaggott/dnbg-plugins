@@ -1,5 +1,6 @@
 package dev.dnbg.inbox
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -42,7 +43,27 @@ class ProtocolTest {
     }
 
     @Test
+    fun `every push snapshot example is read whole`() {
+        val examples = Examples.of("push-snapshot")
+        assertTrue(examples.isNotEmpty())
+        for ((name, text) in examples) {
+            assertEquals(name, Json.parseToJsonElement(text), wire.encodeToJsonElement(Snapshot.serializer(), parseSnapshot(text)))
+        }
+    }
+
+    @Test
+    fun `the registration messages are written as their examples are`() {
+        fun <T> check(name: String, serializer: KSerializer<T>) {
+            val json = Examples.text(name)
+            assertEquals(name, Json.parseToJsonElement(json), wire.encodeToJsonElement(serializer, Json.decodeFromString(serializer, json)))
+        }
+        check("register-request.json", RegisterRequest.serializer())
+        check("unregister-request.json", UnregisterRequest.serializer())
+    }
+
+    @Test
     fun `another version of the protocol is refused`() {
+        assertThrows(SerializationException::class.java) { parseSnapshot("""{"version": 2, "machine": "m", "at": 1, "cards": []}""") }
         assertThrows(SerializationException::class.java) { parseItemList("""{"version": 2, "items": []}""") }
     }
 }

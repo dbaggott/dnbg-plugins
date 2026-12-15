@@ -1,22 +1,22 @@
 package dev.dnbg.inbox
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import kotlin.io.encoding.Base64
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** The first check of https://github.com/dbaggott/dnbg-plugins/issues/304: shows what a test push holds. */
+/** Firebase's way in: it starts the app for a push, or when the phone's push token changed. */
 class PushService : FirebaseMessagingService() {
+    private val app get() = application as InboxApp
+
     override fun onMessageReceived(message: RemoteMessage) {
-        val text = (application as InboxApp).phone.open(Base64.decode(message.data.getValue("snapshot"))).decodeToString()
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("cards", "Cards", NotificationManager.IMPORTANCE_HIGH))
-        manager.notify(
-            1,
-            Notification.Builder(this, "cards").setSmallIcon(R.drawable.ic_launcher_foreground)
-                .setContentTitle("Test push").setContentText(text).build(),
-        )
+        message.data["snapshot"]?.let(app::receive)
+    }
+
+    // Android lets the app run for only so long here. A machine not reached by
+    // then is told when the app is next opened.
+    override fun onNewToken(token: String) {
+        runBlocking { withTimeoutOrNull(10.seconds) { app.inbox.register() } }
     }
 }

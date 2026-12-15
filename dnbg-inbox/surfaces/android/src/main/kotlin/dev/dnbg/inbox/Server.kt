@@ -14,6 +14,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSink
 
@@ -34,6 +35,12 @@ interface Server {
 
     /** Sends [request] once. */
     suspend fun press(request: ActRequest): Outcome
+
+    /** Asks for pushes of the machine's cards. Throws [IOException] unless the server took it. */
+    suspend fun register(request: RegisterRequest)
+
+    /** Ends them. Throws [IOException] when the server gave no answer. */
+    suspend fun unregister(request: UnregisterRequest)
 }
 
 /** The port install-inbox.sh publishes the server at. */
@@ -86,6 +93,25 @@ class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient(
             "ok" -> Outcome.Done(result.message)
             "stale" -> Outcome.Stale
             else -> Outcome.Failed(result.message ?: "HTTP $status")
+        }
+    }
+
+    override suspend fun register(request: RegisterRequest) {
+        val result = post("v1/register", wire.encodeToString(RegisterRequest.serializer(), request))
+        if (result.result != "ok") throw IOException(result.message)
+    }
+
+    override suspend fun unregister(request: UnregisterRequest) {
+        post("v1/unregister", wire.encodeToString(UnregisterRequest.serializer(), request))
+    }
+
+    /** The server's own answer. Tailscale answers for a server it can't reach, and that is none. */
+    private suspend fun post(path: String, json: String): ActResult {
+        val (status, body) = listClient.newCall(request(path).post(json.toRequestBody("application/json".toMediaType())).build()).answer()
+        return try {
+            parseActResult(body)
+        } catch (e: SerializationException) {
+            throw IOException("HTTP $status", e)
         }
     }
 

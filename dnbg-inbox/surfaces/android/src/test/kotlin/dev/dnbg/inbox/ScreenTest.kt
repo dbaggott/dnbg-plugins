@@ -65,6 +65,43 @@ class ScreenTest {
         return item
     }
 
+    @Test
+    fun `the queue says when notifications are off, and offers the way to allow them`() {
+        var asked = 0
+        var off by mutableStateOf(true)
+        machines = listOf(Machine("enoki.ts.net", Examples.list("item-list.json"), readAt = 1, link = Link.Reachable))
+        screen.setContent {
+            InboxTheme {
+                InboxScreen(machines, {}, {}, { _, _, _, _ -> }, { _, _, _, _ -> }, { _, _ -> }, onAllowNotifications = if (off) ({ asked++ }) else null)
+            }
+        }
+        screen.onNodeWithText("Notifications are off", substring = true).assertIsDisplayed()
+        screen.onNodeWithText("Allow").performClick()
+        assertEquals(1, asked)
+        off = false
+        screen.onNodeWithText("Notifications are off", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp")
+    fun `a tapped notification's card is brought into view once it is listed`() {
+        val list = Examples.list("item-list.json")
+        val last = list.items.last()
+        var opened by mutableStateOf<Key?>(Key("enoki.ts.net", last.id))
+        machines = listOf(Machine("enoki.ts.net", list.copy(items = list.items - last), readAt = 1))
+        screen.setContent {
+            InboxTheme {
+                InboxScreen(machines, {}, {}, { _, _, _, _ -> }, { _, _, _, _ -> }, { _, _ -> }, opened = opened, onOpened = { opened = null })
+            }
+        }
+        screen.waitForIdle()
+        assertTrue("it waits for the machine to answer", opened != null)
+        machines = listOf(Machine("enoki.ts.net", list, readAt = 2, link = Link.Reachable))
+        screen.waitForIdle()
+        assertNull(opened)
+        screen.onNodeWithText(last.ask.text, substring = true).assertIsDisplayed()
+    }
+
     /** Waits until no card ignores presses for having just moved. */
     private fun settle() = screen.mainClock.advanceTimeBy(600)
 

@@ -93,10 +93,16 @@ fun InboxScreen(
     onPress: OnPress,
     onDraft: OnDraft,
     onDismiss: (host: String, unsent: Unsent) -> Unit,
+    /** Opens Android's settings for the app's notifications, or null when they are allowed. */
+    onAllowNotifications: (() -> Unit)? = null,
+    /** The card to bring into view, as one whose notification was tapped. */
+    opened: Key? = null,
+    onOpened: () -> Unit = {},
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val showMachines = editing || machines.isEmpty()
     val groups = queue(machines)
+    LaunchedEffect(opened) { if (opened != null) editing = false }
     BackHandler(enabled = editing) { editing = false }
     Scaffold(
         topBar = {
@@ -114,7 +120,7 @@ fun InboxScreen(
         },
     ) { insets ->
         Box(Modifier.padding(insets).imePadding().fillMaxSize()) {
-            if (showMachines) MachineList(machines, onAdd, onRemove) else Queue(machines, groups, onPress, onDraft, onDismiss)
+            if (showMachines) MachineList(machines, onAdd, onRemove) else Queue(machines, groups, onPress, onDraft, onDismiss, onAllowNotifications, opened, onOpened)
         }
     }
 }
@@ -162,18 +168,29 @@ private fun MachineList(machines: List<Machine>, onAdd: (String) -> Unit, onRemo
 }
 
 @Composable
-private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress, onDraft: OnDraft, onDismiss: (String, Unsent) -> Unit) {
+private fun Queue(
+    machines: List<Machine>,
+    groups: List<Group>,
+    onPress: OnPress,
+    onDraft: OnDraft,
+    onDismiss: (String, Unsent) -> Unit,
+    onAllowNotifications: (() -> Unit)?,
+    opened: Key?,
+    onOpened: () -> Unit,
+) {
     val list = rememberLazyListState()
     val away = machines.filter { it.link != Link.Reachable }
     val unsent = machines.flatMap { machine -> machine.left.map { machine.host to it } }
-    val keys = unsent.map(::unsentKey) + away.map(::itemKey) + groups.flatMap { group -> listOf(itemKey(group)) + group.cards.map(::itemKey) }
+    val keys = listOfNotNull(NOTIFICATIONS_OFF.takeIf { onAllowNotifications != null }) + unsent.map(::unsentKey) + away.map(::itemKey) + groups.flatMap { group -> listOf(itemKey(group)) + group.cards.map(::itemKey) }
     val moves = rememberMoves(list, keys.toSet())
     StayAtTop(list, keys.firstOrNull())
+    OpenAt(list, keys, opened, machines.find { it.host == opened?.host }?.link == Link.Reachable, onOpened)
     LazyColumn(
         Modifier.fillMaxSize().nestedScroll(moves.scrolling),
         list,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
     ) {
+        if (onAllowNotifications != null) item(key = NOTIFICATIONS_OFF) { NotificationsOff(onAllowNotifications) }
         items(unsent, key = ::unsentKey) { of ->
             val (host, what) = of
             UnsentLine(host, what, rememberButtonMoves(moves, unsentKey(of), setOf("dismiss"))) { onDismiss(host, what) }
@@ -213,6 +230,25 @@ private fun StayAtTop(list: LazyListState, first: Any?) {
     }
 }
 
+/** Scrolls to the card [opened] once it is listed, and gives up on one that is not in a list [read] since. */
+@Composable
+private fun OpenAt(list: LazyListState, keys: List<Any>, opened: Key?, read: Boolean, onOpened: () -> Unit) {
+    val at = opened?.let { keys.indexOf("card $it") } ?: return
+    LaunchedEffect(opened, at, read) {
+        if (at >= 0) list.scrollToItem(at)
+        if (at >= 0 || read) onOpened()
+    }
+}
+
+@Composable
+private fun NotificationsOff(onAllow: () -> Unit) {
+    Row(Modifier.padding(start = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Muted("Notifications are off, so a card that arrives while the app is closed goes unnoticed.", Modifier.weight(1f))
+        TextButton(onAllow) { Text("Allow") }
+    }
+}
+
+private const val NOTIFICATIONS_OFF = "notifications off"
 private fun unsentKey(of: Pair<String, Unsent>) = "unsent ${of.first} ${of.second.number}"
 private fun itemKey(machine: Machine) = "machine ${machine.host}"
 private fun itemKey(group: Group) = "agent ${group.key}"
@@ -541,14 +577,10 @@ private fun TextInput(initial: String, label: String, enabled: Boolean, onType: 
 
 @Composable
 private fun PressText(press: Press) {
-    val label = press.action.label
-    val (text, good) = when (val outcome = press.outcome) {
-        null -> "$label: running…" to true
-        is Outcome.Done -> (outcome.message ?: "$label: done") to true
-        Outcome.Stale, is Outcome.Failed -> "$label: ${undoneText(outcome)}" to false
-        is Outcome.Lost -> "$label: no answer (${outcome.reason}). " +
-            (if (press.settled) "The card is still here, so check before you press again." else "Checking whether it ran…") to false
-    }
+    val outcome = press.outcome
+    val lost = if (press.settled) " The card is still here, so check before you press again." else " Checking whether it ran…"
+    val text = pressText(press.action.label, outcome) + if (outcome is Outcome.Lost) lost else ""
+    val good = outcome == null || outcome is Outcome.Done
     Text(
         text,
         Modifier.padding(top = 4.dp),
