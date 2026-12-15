@@ -331,10 +331,3 @@ export function whereLine(where, title) {
 export function openAction(actions) {
   return actions.find((a) => a.id === "open" && a.kind === "navigate");
 }
-
-// The options a card lists as text: those no button of the card already
-// carries, so a picker's options, each a button, are not shown twice.
-export function listedOptions(options, actions) {
-  const pressable = new Set(actions.map((a) => a.label));
-  return (options ?? []).filter((o) => !pressable.has(o));
-}
