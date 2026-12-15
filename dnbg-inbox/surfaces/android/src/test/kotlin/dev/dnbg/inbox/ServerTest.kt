@@ -1,12 +1,22 @@
 package dev.dnbg.inbox
 
 import java.io.IOException
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -92,6 +102,62 @@ class ServerTest {
         cards()
     } catch (_: IOException) {
         null
+    }
+
+    /** Passes bytes between a client and [to] until [frozen], as a phone's network does until it goes. */
+    private class Network(private val to: Int) : AutoCloseable {
+        private val listening = ServerSocket(0)
+        private val sockets = CopyOnWriteArrayList<Socket>()
+        val port get() = listening.localPort
+
+        @Volatile var frozen = false
+
+        init {
+            thread(isDaemon = true) {
+                try {
+                    while (true) {
+                        val client = listening.accept().also(sockets::add)
+                        val server = Socket("localhost", to).also(sockets::add)
+                        pass(client, server)
+                        pass(server, client)
+                    }
+                } catch (_: SocketException) {
+                    // Closed.
+                }
+            }
+        }
+
+        private fun pass(from: Socket, to: Socket) = thread(isDaemon = true) {
+            try {
+                val bytes = ByteArray(8192)
+                while (true) {
+                    val n = from.getInputStream().read(bytes)
+                    if (n < 0) break
+                    if (!frozen) to.getOutputStream().write(bytes, 0, n)
+                }
+            } catch (_: SocketException) {
+                // Closed.
+            }
+        }
+
+        override fun close() {
+            listening.close()
+            sockets.forEach(Socket::close)
+        }
+    }
+
+    @Test
+    fun `a press on a connection that died is lost long before its time limit`() = runBlocking {
+        val http2 = listOf(Protocol.H2_PRIOR_KNOWLEDGE)
+        web.protocols = http2
+        Network(web.port).use { network ->
+            val server = HttpServer("http://localhost:${network.port}/".toHttpUrl(), OkHttpClient.Builder().protocols(http2).build())
+            web.enqueue(answer(200, Examples.text("item-list.json")))
+            server.cards()
+            network.frozen = true
+            val lost = withTimeout(30.seconds) { server.press(request) }
+            assertTrue("$lost", lost is Outcome.Lost)
+        }
     }
 
     @Test

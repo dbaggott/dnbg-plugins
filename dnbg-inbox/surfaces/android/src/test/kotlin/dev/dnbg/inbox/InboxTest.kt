@@ -132,6 +132,22 @@ class InboxTest {
     }
 
     @Test
+    fun `a save that fails stops nothing, and a later one succeeds`() = runBlocking {
+        val running = Job(coroutineContext[Job])
+        val scope = CoroutineScope(coroutineContext + running)
+        val missing = folder.root.resolve("missing")
+        val store = Store(missing.resolve("inbox.json"))
+        val inbox = Inbox(store, scope, now = { ++clock }, interval = 50.milliseconds) { HttpServer(server(it).web.url("/")) }
+        inbox.add("enoki")
+        scope.launch { inbox.follow() }
+        val first = inbox.read().single().readAt!!
+        inbox.until { it.single().readAt!! > first + 2 }
+        missing.mkdir()
+        withTimeout(5.seconds) { while (store.load().machines.isEmpty()) delay(10) }
+        running.cancelAndJoin()
+    }
+
+    @Test
     fun `cards are off once the app leaves the front`() = runBlocking {
         val running = Job(coroutineContext[Job])
         val inbox = inbox(CoroutineScope(coroutineContext + running))

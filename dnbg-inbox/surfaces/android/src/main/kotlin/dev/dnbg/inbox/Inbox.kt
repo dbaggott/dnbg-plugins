@@ -110,7 +110,13 @@ class Inbox(
             state.map { all -> Saved(all.map { SavedMachine(it.host, it.list, it.readAt) }) }
                 .distinctUntilChanged()
                 .conflate()
-                .map(store::save)
+                .map {
+                    try {
+                        store.save(it)
+                    } catch (_: IOException) {
+                        // Such as a full phone. Nothing on screen needs the file, and the next list read saves again.
+                    }
+                }
                 .flowOn(io)
                 .collect {}
         }

@@ -40,19 +40,22 @@ interface Server {
 const val SERVER_PORT = 8738
 
 class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient()) : Server {
+    // A connection keeps the ping interval of the client that opened it, and
+    // the two below share theirs. The ping finds a dead one long before a
+    // press's timeout does.
+    private val pinging = client.newBuilder().pingInterval(10, TimeUnit.SECONDS).build()
+
     // The shorter connect time leaves room for its own error, which tells a
     // sleeping machine from a wrong name.
-    private val listClient = client.newBuilder()
+    private val listClient = pinging.newBuilder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    // Merge waits on GitHub before it answers. The ping finds a dead
-    // connection long before the timeout does.
-    private val pressClient = client.newBuilder()
+    // Merge waits on GitHub before it answers.
+    private val pressClient = pinging.newBuilder()
         .readTimeout(PRESS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .callTimeout(PRESS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .pingInterval(10, TimeUnit.SECONDS)
         .build()
 
     override suspend fun cards(): ItemList {

@@ -258,9 +258,11 @@ export default class Inbox extends View {
     this.place();
   }
 
-  // Keeps the height of a block, or of its part above the buttons, current.
+  // Keeps the height of a block, or of its part above the buttons, current, in
+  // the pixels the gaps and the scroll area's place are in.
   measured(el, key) {
-    return el.on_size_change(({ height }) => {
+    return el.on_size_change((size) => {
+      const height = size.height / settings().zoom;
       if (this.heights.get(key) === height) return;
       this.heights.set(key, height);
       this.place();
