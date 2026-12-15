@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,7 +53,40 @@ class ScreenTest {
                 )
             }
         }
+        settle()
         return item
+    }
+
+    /** Waits until no card ignores presses for having just moved. */
+    private fun settle() = screen.mainClock.advanceTimeBy(600)
+
+    /** Shows two cards of one agent, the second below the first, and returns them. */
+    private fun showTwo(): Pair<Item, Item> {
+        val first = show("item-list.json", "old-flag")
+        val second = first.copy(
+            id = first.id + "-2",
+            ask = first.ask.copy(text = "The second question", options = emptyList()),
+            actions = first.actions.map { if (it.id == "dismiss") it.copy(label = "Dismiss 2") else it },
+        )
+        list(first, second)
+        settle()
+        return first to second
+    }
+
+    private fun list(vararg items: Item) {
+        machines = listOf(machines.first().copy(list = ItemList(items = items.toList()))) + machines.drop(1)
+        screen.waitForIdle()
+    }
+
+    /** Presses Dismiss on the second card at once, then after it settled, and returns which presses got through. */
+    private fun pressesOfSecond(): List<Boolean> {
+        val before = presses.size
+        screen.onNodeWithContentDescription("Dismiss 2").performClick()
+        val atOnce = presses.size > before
+        settle()
+        val between = presses.size
+        screen.onNodeWithContentDescription("Dismiss 2").performClick()
+        return listOf(atOnce, presses.size > between)
     }
 
     private fun click(label: String) = screen.onNodeWithText(label).performClick()
@@ -206,6 +240,43 @@ class ScreenTest {
         show("item-list.json", "90aecfa2") { it.copy(link = Link.Failed("Unable to resolve host")) }
         click("acme/api #570")
         assertEquals("https://github.com/acme/api/pull/570", shadowOf(screen.activity).nextStartedActivity.dataString)
+    }
+
+    @Test
+    fun `a card ignores a press just after a card above left, arrived or changed height`() {
+        val (first, second) = showTwo()
+        assertEquals("not moved", listOf(true, true), pressesOfSecond())
+        list(second)
+        assertEquals("left", listOf(false, true), pressesOfSecond())
+        list(first, second)
+        assertEquals("arrived", listOf(false, true), pressesOfSecond())
+        list(first.copy(ask = first.ask.copy(options = first.ask.options + "Ask again later")), second)
+        assertEquals("changed height", listOf(false, true), pressesOfSecond())
+    }
+
+    @Test
+    fun `cards and an agent's buttons ignore a press just after a status line appeared or went`() {
+        showTwo()
+        fun pressesOfAgent(): List<Boolean> = List(2) {
+            screen.onNodeWithText("Snooze agent").performClick()
+            val taken = screen.onAllNodesWithText("Snooze agent for").fetchSemanticsNodes().isNotEmpty()
+            if (taken) click("Cancel")
+            settle()
+            taken
+        }
+        machines = machines + Machine("cremini.ts.net", link = Link.Failed("timeout"))
+        screen.waitForIdle()
+        assertEquals(listOf(false, true), pressesOfAgent())
+        machines = machines.take(1)
+        screen.waitForIdle()
+        assertEquals(listOf(false, true), pressesOfSecond())
+    }
+
+    @Test
+    fun `a change below a card turns no press on it away`() {
+        val (first, second) = showTwo()
+        list(first, second, first.copy(id = first.id + "-3", ask = first.ask.copy(text = "A third question")))
+        assertEquals(listOf(true, true), pressesOfSecond())
     }
 
     @Test

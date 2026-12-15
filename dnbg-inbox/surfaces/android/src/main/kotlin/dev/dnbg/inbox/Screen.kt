@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,6 +55,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -150,12 +152,17 @@ private fun MachineList(machines: List<Machine>, onAdd: (String) -> Unit, onRemo
 
 @Composable
 private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress) {
+    val list = rememberLazyListState()
+    val away = machines.filter { it.link != Link.Reachable }
+    val keys = away.map(::itemKey) + groups.flatMap { group -> listOf(itemKey(group)) + group.cards.map(::itemKey) }
+    val moves = rememberMoves(list, keys.toSet())
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().nestedScroll(moves.scrolling),
+        list,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(machines.filter { it.link != Link.Reachable }, key = { "machine ${it.host}" }) { machine ->
+        items(away, key = ::itemKey) { machine ->
             val failed = machine.link is Link.Failed
             Text(
                 "${machineName(machine.host)}: ${linkText(machine)}",
@@ -170,11 +177,19 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
         }
         for (group in groups) {
             val machine = machines.first { it.host == group.key.host }
-            item(key = "agent ${group.key}") { GroupHeader(group, machine, onPress) }
-            items(group.cards, key = { "card ${it.key}" }) { ItemCard(it, onPress) }
+            item(key = itemKey(group)) {
+                Box(Modifier.pressedOnlyStill(moves, itemKey(group))) { GroupHeader(group, machine, onPress) }
+            }
+            items(group.cards, key = ::itemKey) {
+                Box(Modifier.pressedOnlyStill(moves, itemKey(it))) { ItemCard(it, onPress) }
+            }
         }
     }
 }
+
+private fun itemKey(machine: Machine) = "machine ${machine.host}"
+private fun itemKey(group: Group) = "agent ${group.key}"
+private fun itemKey(card: Card) = "card ${card.key}"
 
 /** An agent: its status, title and place, with its own buttons. */
 @Composable

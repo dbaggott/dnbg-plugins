@@ -335,3 +335,31 @@ export function whereLine(where, title) {
 export function openAction(actions) {
   return actions.find((a) => a.id === "open" && a.kind === "navigate");
 }
+
+// How long a card's buttons ignore presses after it moved.
+export const SETTLE_MS = 500;
+
+// Where each block of the list sits in it, from the gap above each block and
+// the blocks' heights, and how tall the list is. Null until every height is
+// known.
+export function listPlaces(blocks, heights) {
+  const tops = new Map();
+  let y = 0;
+  for (const [i, { key, gap }] of blocks.entries()) {
+    if (!heights.has(key)) return null;
+    if (i > 0) y += gap;
+    tops.set(key, y);
+    y += heights.get(key);
+  }
+  return { tops, height: y };
+}
+
+// The keys of the blocks that a change from one listPlaces to the next moved
+// on screen, new ones included. Scrolling changes no block's place in the
+// list. A list that gets shorter while scrolled to its end, though, is pulled
+// down, and every block with it. `view` is the scroll area's offset and height.
+export function movedBlocks(before, after, view) {
+  const pulled = after.height < before.height && before.height > view.height
+    && view.offset >= Math.max(0, after.height - view.height) - 1;
+  return [...after.tops].filter(([key, top]) => pulled || before.tops.get(key) !== top).map(([key]) => key);
+}

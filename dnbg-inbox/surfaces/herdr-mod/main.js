@@ -8,15 +8,18 @@
 // draw; a copy with no part does both, as a block of its own.
 
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
-import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, liveKeys, messageColor, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
+import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, listPlaces, liveKeys, messageColor, movedBlocks, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, SETTLE_MS, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
 // Herdr may stop rendering a window the operator is not looking at, which is
 // when a banner matters, so the agents' change is also checked on a timer.
 const AGENTS_CHECK_MS = 2000;
+// Between an agent's header and cards, and between agents and status lines.
+const CARD_GAP = 8;
+const GROUP_GAP = 20;
 const SNOOZE_LENGTHS = ["15m", "1h", "4h"];
 // Herdr started from the Dock runs programs with the login shell's PATH, not
 // an interactive shell's.
@@ -47,6 +50,14 @@ export default class Inbox extends View {
       this.marks = new Map();
       // The press waiting on the operator: { key, itemId, machine, action, input? }.
       this.pending = null;
+      // The list's blocks, each status line, group header and card, as
+      // { key, gap }, their heights by key, the places those give, and when
+      // each block last moved.
+      this.blocks = [];
+      this.heights = new Map();
+      this.places = listPlaces([], this.heights);
+      this.movedAt = new Map();
+      this.scroll = checking() ? null : ScrollHandle.new();
       // The published state the marks were last brought in line with.
       this.synced = undefined;
     }
@@ -228,6 +239,42 @@ export default class Inbox extends View {
     cx.notify();
   }
 
+  // Notes which blocks moved now that the list's blocks or their heights changed.
+  place() {
+    const places = listPlaces(this.blocks, this.heights);
+    if (places === null) return;
+    const view = { offset: this.scroll?.offset().y ?? 0, height: this.scroll?.viewport_size().height ?? 0 };
+    const now = Date.now();
+    for (const key of movedBlocks(this.places, places, view)) this.movedAt.set(key, now);
+    for (const key of this.movedAt.keys()) if (!this.blocks.some((b) => b.key === key)) this.movedAt.delete(key);
+    this.places = places;
+  }
+
+  // The blocks render is about to draw.
+  setBlocks(blocks) {
+    this.blocks = blocks;
+    for (const key of this.heights.keys()) if (!blocks.some((b) => b.key === key)) this.heights.delete(key);
+    this.place();
+  }
+
+  // Keeps a block's height current.
+  measured(el, key) {
+    return el.on_size_change(({ height }) => {
+      if (this.heights.get(key) === height) return;
+      this.heights.set(key, height);
+      this.place();
+    });
+  }
+
+  // A click handler that ignores a press just after its block moved, which
+  // may have been meant for what was there before.
+  ifStill(key, handler) {
+    return (e, cx) => {
+      if (Date.now() - (this.movedAt.get(key) ?? 0) < SETTLE_MS) { cx.stop_propagation(); return; }
+      handler(e, cx);
+    };
+  }
+
   submitText(cx) {
     const p = this.pending;
     const text = p.input.value();
@@ -293,7 +340,7 @@ export default class Inbox extends View {
   pressing(key, itemId, machine) {
     const m = this.marks.get(key);
     const busy = Boolean(m?.pressing) || m?.settling !== undefined;
-    return { busy, onClick: (a) => (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); } };
+    return { busy, onClick: (a) => this.ifStill(key, (_e, cx) => { cx.stop_propagation(); this.press(cx, key, itemId, machine, a); }) };
   }
 
   // The buttons of one card or group header that are not quiet, primary first.
@@ -321,16 +368,16 @@ export default class Inbox extends View {
     const t = theme();
     const p = this.pending?.key === key ? this.pending : null;
     if (!p) return null;
-    const close = this.button(`${key}-cancel`, "Cancel", (_e, cx) => { this.cancel(); cx.notify(); }, false, "quiet");
+    const close = this.button(`${key}-cancel`, "Cancel", this.ifStill(key, (_e, cx) => { this.cancel(); cx.notify(); }), false, "quiet");
     if (p.action.input === "duration") {
       return h_flex().gap(6).items_center()
         .child(div().text_size(11.5).text_color(t.muted).child(`${p.action.label} for`))
-        .children(SNOOZE_LENGTHS.map((d) => this.button(`${key}-for-${d}`, d, (_e, cx) => { this.cancel(); this.act(cx, key, itemId, machine, p.action, d); })))
+        .children(SNOOZE_LENGTHS.map((d) => this.button(`${key}-for-${d}`, d, this.ifStill(key, (_e, cx) => { this.cancel(); this.act(cx, key, itemId, machine, p.action, d); }))))
         .child(close);
     }
     return h_flex().gap(6).items_center()
       .child(Input.new(p.input).flex_1().h(26).px(8).rounded(6).border_1().border_color(t.accent).bg(t.background).text_size(12).text_color(t.foreground))
-      .child(this.button(`${key}-send`, "Send", (_e, cx) => this.submitText(cx), false, "primary"))
+      .child(this.button(`${key}-send`, "Send", this.ifStill(key, (_e, cx) => this.submitText(cx)), false, "primary"))
       .child(close);
   }
 
@@ -361,7 +408,7 @@ export default class Inbox extends View {
       .child(div().min_w_0().truncate().child(item.subject ? subjectLine(item.subject) : ""))
       .when(Boolean(open), (el) => el.flex_none().max_w_full().cursor_pointer().tooltip("Open in the browser")
         .hover((s) => s.text_color(t.accent))
-        .on_click((_e, cx) => { cx.stop_propagation(); this.press(cx, card.key, item.id, group.machine, open); })
+        .on_click(this.ifStill(card.key, (_e, cx) => { cx.stop_propagation(); this.press(cx, card.key, item.id, group.machine, open); }))
         .child(svg("mods/dnbg-inbox/open.svg").size(11).flex_none()));
     const pending = this.pendingRow(card.key, item.id, group.machine);
     const actions = card.actions.filter((a) => a !== open);
@@ -388,7 +435,7 @@ export default class Inbox extends View {
           .child(div().flex_1().min_w_0().text_color(t.muted).child(subjectRef(f.value)))))))
       .child(this.buttons(card.key, item.id, group.machine, actions))
       .when(pending !== null, (el) => el.child(pending));
-    return h_flex().id(card.key).items_stretch().rounded(8).border_1().border_color(t.input).bg(t.popover).shadow_sm().overflow_hidden()
+    return this.measured(h_flex().id(card.key), card.key).items_stretch().rounded(8).border_1().border_color(t.input).bg(t.popover).shadow_sm().overflow_hidden()
       .child(div().w(3).flex_none().bg(color))
       .child(this.message(body, card.key));
   }
@@ -398,8 +445,8 @@ export default class Inbox extends View {
   group(group) {
     const t = theme();
     const pending = this.pendingRow(group.key, group.actionItem, group.machine);
-    return v_flex().gap(8)
-      .child(this.message(v_flex().gap(6).px(2)
+    return v_flex().gap(CARD_GAP)
+      .child(this.message(this.measured(v_flex().id(group.key), group.key).gap(6).px(2)
         .child(h_flex().gap(8).flex_wrap().items_center()
           .child(div().w(8).h(8).flex_none().rounded(4).bg(statusColor(t, group.agent.status)))
           .child(v_flex().flex_1().min_w(120)
@@ -454,6 +501,14 @@ export default class Inbox extends View {
     const t = theme();
     const where = (m) => m ?? "this computer";
     const count = groups.reduce((n, g) => n + g.cards.length, 0);
+    const lines = [
+      ...failures.map((f) => ({ key: `failure-${f.machine ?? ""}`, text: `${where(f.machine)}: ${f.error}` })),
+      ...notices.map((text) => ({ key: `notice-${text}`, text })),
+    ];
+    this.setBlocks([
+      ...lines.map(({ key }) => ({ key, gap: GROUP_GAP })),
+      ...groups.flatMap((g) => [{ key: g.key, gap: GROUP_GAP }, ...g.cards.map((c) => ({ key: c.key, gap: CARD_GAP }))]),
+    ]);
     // Bare, as Herdr's panels are in its main layout: no fill of its own and a
     // 32 pt header, the count where Files shows its folder.
     const bare = props()?.bare === true;
@@ -465,9 +520,8 @@ export default class Inbox extends View {
         : h_flex().px(12).py(10).gap(6).items_center()
           .child(div().text_size(13).font_semibold().text_color(t.foreground).child("Inbox"))
           .when(count > 0, (el) => el.child(div().text_size(12).text_color(t.muted).child(String(count)))))
-      .child(v_flex().id("dnbg-inbox-list").flex_1().min_h(0).px(bare ? 14 : 10).pb(10).gap(20).overflow_y_scrollbar()
-        .children(failures.map((f) => div().text_size(11.5).text_color(t.blocked).child(`${where(f.machine)}: ${f.error}`)))
-        .children(notices.map((line) => div().text_size(11.5).text_color(t.blocked).child(line)))
+      .child(v_flex().id("dnbg-inbox-list").flex_1().min_h(0).px(bare ? 14 : 10).pb(10).gap(GROUP_GAP).overflow_y_scrollbar().when(this.scroll !== null, (el) => el.track_scroll(this.scroll))
+        .children(lines.map(({ key, text }) => this.measured(div().id(key), key).text_size(11.5).text_color(t.blocked).child(text)))
         .when(!groups.length && !failures.length, (el) => el.child(div().text_size(12).text_color(t.dim).child("Nothing waiting")))
         .children(groups.map((g) => this.group(g))));
   }
@@ -480,7 +534,10 @@ export default class Inbox extends View {
       const panels = shared("workspace.panels");
       if (Array.isArray(panels)) setShared("workspace.panels", panels.filter((p) => p !== PANEL_ID));
     }
-    if (this.draws) this.cancel();
+    if (this.draws) {
+      this.cancel();
+      this.scroll?.release();
+    }
     if (this.runs) {
       setBadge(null);
       setShared(STATE_KEY, null);
