@@ -8,7 +8,7 @@
         <package android:name="dev.herdr.app" />
     </queries>
 
-    <!-- No backup: the cards' text stays on the phone. -->
+    <!-- No backup, which would copy the cards' text to Google. -->
     <application
         android:name=".InboxApp"
         android:allowBackup="false"

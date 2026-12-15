@@ -210,7 +210,7 @@ private fun ItemCard(card: Card, group: Group, onPress: OnPress) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(kindColor(item.ask.kind)))
             Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (title != null) Text(title.value, style = MaterialTheme.typography.titleMedium)
+                if (title != null) Text(title.value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 if (item.subject != null) {
                     val target = open?.target
                     Text(
@@ -222,8 +222,10 @@ private fun ItemCard(card: Card, group: Group, onPress: OnPress) {
                         color = if (card.enabled && target != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                SelectionContainer { Text(item.ask.text, style = MaterialTheme.typography.bodyMedium) }
-                item.ask.options.forEachIndexed { i, option -> Muted("${i + 1}. $option") }
+                SelectionContainer { Text(item.ask.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+                if (item.ask.options.isNotEmpty()) {
+                    Column { item.ask.options.forEachIndexed { i, option -> Muted("${i + 1}. $option") } }
+                }
                 if (item.ask.command != null) {
                     Inset { SelectionContainer { Text(item.ask.command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) } }
                 }
@@ -361,7 +363,7 @@ private fun linkText(machine: Machine): String? {
     val read = machine.readAt?.let { "last read ${timeText(it)}" }
     return when (val link = machine.link) {
         Link.Reachable -> null
-        Link.Waiting -> listOfNotNull("connecting…", read).joinToString(" ")
+        Link.Waiting -> listOfNotNull("connecting…", read).joinToString(" · ")
         is Link.Failed -> listOfNotNull(link.reason, read).joinToString(" · ")
     }
 }

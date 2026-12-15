@@ -40,7 +40,10 @@ interface Server {
 const val SERVER_PORT = 8738
 
 class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient()) : Server {
+    // The shorter connect time leaves room for its own error, which tells a
+    // sleeping machine from a wrong name.
     private val listClient = client.newBuilder()
+        .connectTimeout(5, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
