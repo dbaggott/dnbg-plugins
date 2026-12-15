@@ -70,7 +70,7 @@ On each machine, from a checkout of this repo, with Go on `PATH`:
 dnbg-inbox/install-inbox.sh
 ```
 
-It builds the core into `~/.local/bin` (or the folder `GOBIN` names) and
+It builds the core into `~/.local/bin` (or the folder `DNBG_INBOX_BIN` names) and
 checks that the folder, Herdr's `hc` and `gh` (for the facts on pull
 requests) are on the login shell's `PATH`, which `zsh -lc 'echo $PATH'` (or
 your shell's equivalent) prints: Herdr, started from the Dock or Finder, runs

@@ -12,7 +12,8 @@
 #
 #   install-inbox.sh [--here] [--layout <name>]
 #
-# GOBIN names the folder for the core, ~/.local/bin by default. --layout is
+# DNBG_INBOX_BIN names the folder for the core, ~/.local/bin by default (not
+# GOBIN, which version managers set to a folder of their own). --layout is
 # the Herdr layout dock.sh docks the inbox in, herdr-inbox by default.
 # Exits 0 when every step is done, 1 when one is left for you (each says
 # what to do), 2 on a usage error.
@@ -43,7 +44,7 @@ todo() { echo "install-inbox.sh: TODO: $*" >&2; left=1; }
 
 # The core. Herdr, started from the Dock or Finder, runs programs with the
 # login shell's PATH, so the core and hc must be on that one.
-bin=${GOBIN:-$HOME/.local/bin}
+bin=${DNBG_INBOX_BIN:-$HOME/.local/bin}
 command -v go >/dev/null || { echo "install-inbox.sh: go is not on PATH" >&2; exit 1; }
 mkdir -p "$bin"
 (cd "$src/core" && GOBIN="$bin" go install ./cmd/dnbg-inbox)
@@ -52,7 +53,7 @@ say "installed $bin/dnbg-inbox from $src"
 login_path=$("${SHELL:-/bin/zsh}" -lc 'printf %s "$PATH"')
 case ":$login_path:" in
   *":$bin:"*) ;;
-  *) todo "$bin is not on your login shell's PATH; add it, or rerun with GOBIN set to a folder that is" ;;
+  *) todo "$bin is not on your login shell's PATH; add it, or rerun with DNBG_INBOX_BIN set to a folder that is" ;;
 esac
 PATH=$login_path command -v hc >/dev/null || todo "Herdr's hc is not on your login shell's PATH"
 PATH=$login_path command -v gh >/dev/null || todo "gh is not on your login shell's PATH; cards about pull requests need it"
