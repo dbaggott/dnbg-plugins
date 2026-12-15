@@ -26,6 +26,11 @@ func TestReadPicker(t *testing.T) {
 			[]string{"Apple", "Banana", "Cherry"}, []string{"1", "2", "3"},
 		},
 		{
+			"claude-code", "screen-claude-code-ask-form.txt",
+			"Ask  Toppings   Color   Submit\nWhich color?",
+			[]string{"Red", "Green"}, []string{"1", "2"},
+		},
+		{
 			"claude-code", "screen-claude-code-form-first.txt",
 			"←  ☐ Color  ☐ Toppings  ✔ Submit  →\nWhich color?",
 			[]string{"Red", "Green"}, []string{"1", "2"},
@@ -92,6 +97,7 @@ func TestReadPickerRecognisesNoOtherScreen(t *testing.T) {
 	cases := []struct{ name, app, screen string }{
 		// One press cannot choose a set.
 		{"multi-select", "claude-code", readScreen(t, "screen-claude-code-form-multi-select.txt")},
+		{"multi-select, from 2.1.345", "claude-code", readScreen(t, "screen-claude-code-ask-multi-select.txt")},
 		// The trust prompt's options carry no numbers.
 		{"unnumbered options", "claude-code", readScreen(t, "screen-claude-code-trust.txt")},
 		{"an idle screen", "claude-code", readScreen(t, "screen-claude-code-done.txt")},
