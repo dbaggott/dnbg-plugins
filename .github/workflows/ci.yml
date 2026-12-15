@@ -5,9 +5,9 @@ name: CI
 # calls, so a silent bash typo is high blast radius. Catching it pre-merge is
 # much nicer than catching it in someone else's terminal.
 #
-# Two working jobs and an aggregator. `lint` holds every static check as a
-# step; `hook-tests` stands alone because it runs longer than all of them
-# combined. `ci-required` aggregates both via `needs:` — the branch-protection
+# Working jobs and an aggregator. `lint` holds every static check as a step;
+# `hook-tests` stands alone because it runs longer than all of them combined.
+# `ci-required` aggregates them all via `needs:` — the branch-protection
 # config only ever names the umbrella, so it never has to learn about
 # individual jobs. A new gating check is a step in `lint` unless it is slow; a
 # new *job* also has to be added to `ci-required.needs`.
@@ -427,11 +427,31 @@ jobs:
           npx --yes @opencode/cli@2.5.1 debug agents --standalone > agents.json
           jq -e '[.[] | select(.mode == "subagent") | .id] | index("dnbg-workflow:author-orchestrated") and index("dnbg-workflow:reviewer-orchestrated")' agents.json
 
+  inbox-android:
+    # The inbox's Android app: it builds, its tests pass, and Android's linter
+    # finds no error. The runner image ships the Android SDK.
+    name: inbox-android
+    if: >-
+      github.event.pull_request.user.login != 'dnbg-plugins-dbaggott[bot]'
+      && !startsWith(github.event.head_commit.message, 'auto: release')
+    runs-on: ubuntu-latest
+    # Below the time release-pr.yml waits for CI (.github/release.conf).
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - name: Build, test and lint the app
+        run: dnbg-inbox/surfaces/android/gradlew -p dnbg-inbox/surfaces/android assembleDebug testDebugUnitTest lintDebug
+
   ci-required:
     # Single umbrella job. New fanout jobs added above gate merges by being
     # added to `needs:` here.
     if: always()
-    needs: [lint, hook-tests, opencode]
+    needs: [lint, hook-tests, opencode, inbox-android]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all required jobs succeeded

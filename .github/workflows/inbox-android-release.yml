@@ -1,0 +1,65 @@
+name: inbox-android-release
+
+# A merge to main that changes the inbox's Android app, or the protocol it
+# reads, is a release of it: this workflow builds the signed APK and publishes
+# it as the GitHub Release `inbox-android-v<n>`. <n> is the run's number, which
+# is also the app's versionCode: it only ever rises, which is what installing
+# over the previous version needs.
+#
+# The APK is signed with the key in the INBOX_ANDROID_KEYSTORE secret, base64
+# of a PKCS12 keystore whose one key is `inbox`. Android refuses to install an
+# APK signed with another key over the app, so the key is never replaced.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - dnbg-inbox/surfaces/android/**
+      - dnbg-inbox/protocol/**
+      - .github/workflows/inbox-android-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Build the signed APK
+        env:
+          INBOX_ANDROID_KEYSTORE: ${{ secrets.INBOX_ANDROID_KEYSTORE }}
+          INBOX_KEYSTORE_PASSWORD: ${{ secrets.INBOX_ANDROID_KEYSTORE_PASSWORD }}
+          INBOX_KEYSTORE: ${{ runner.temp }}/inbox.p12
+          INBOX_RELEASE_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          [ -n "$INBOX_ANDROID_KEYSTORE" ] || { echo "::error::the INBOX_ANDROID_KEYSTORE secret is not set"; exit 1; }
+          base64 -d <<<"$INBOX_ANDROID_KEYSTORE" >"$INBOX_KEYSTORE"
+          dnbg-inbox/surfaces/android/gradlew -p dnbg-inbox/surfaces/android assembleRelease
+          mv dnbg-inbox/surfaces/android/build/outputs/apk/release/*-release.apk "$RUNNER_TEMP/dnbg-inbox.apk"
+
+      - name: Verify the signature
+        run: |
+          set -euo pipefail
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$apksigner" verify --verbose --print-certs "$RUNNER_TEMP/dnbg-inbox.apk"
+
+      - name: Publish it
+        # A dispatch from a branch would publish that branch's app.
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: inbox-android-v${{ github.run_number }}
+        # Never the latest release: that mark is the plugins'.
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "$RUNNER_TEMP/dnbg-inbox.apk" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --latest=false --title "Inbox for Android ${{ github.run_number }}" \
+            --notes "Install dnbg-inbox.apk on an Android phone, over the previous version if there is one. How to set it up is in [dnbg-inbox/README.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/dnbg-inbox/README.md#the-android-app)."

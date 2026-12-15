@@ -1,0 +1,190 @@
+package dev.dnbg.inbox
+
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h4000dp")
+class ScreenTest {
+    @get:Rule
+    val screen = createAndroidComposeRule<ComponentActivity>()
+
+    private var machines by mutableStateOf(emptyList<Machine>())
+    private val presses = mutableListOf<List<String?>>()
+
+    /** Shows one card of an example, alone on its machine. */
+    private fun show(example: String, card: String, change: (Machine) -> Machine = { it }): Item {
+        val item = Examples.list(example).item(card)
+        machines = listOf(change(Machine("enoki.ts.net", ItemList(items = listOf(item)), readAt = 1, link = Link.Reachable)))
+        screen.setContent {
+            InboxTheme {
+                InboxScreen(
+                    machines,
+                    onAdd = { machines = machines + Machine(it) },
+                    onRemove = { host -> machines = machines.filter { it.host != host } },
+                    onPress = { host, item, action, input -> presses += listOf(host, item.id, action.id, input) },
+                )
+            }
+        }
+        return item
+    }
+
+    private fun click(label: String) = screen.onNodeWithText(label).performClick()
+
+    @Test
+    fun `a card shows its text, options, command, subject and facts`() {
+        show("item-list.merge.json", "92cb8ccc")
+        for (text in listOf(
+            "plugins", "tab 2 · enoki", "Cache the session lookup", "acme/api #572 · closes #569",
+            "gh pr merge 572 --repo acme/api --squash --delete-branch --auto", "approved", "+48 -12",
+        )) screen.onNodeWithText(text).assertIsDisplayed()
+        screen.onNodeWithText("merge https://github.com/acme/api/pull/572", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a question shows its options`() {
+        show("item-list.json", "old-flag")
+        screen.onNodeWithText("1. Keep it").assertIsDisplayed()
+        screen.onNodeWithText("2. Drop it").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an effect with no input is pressed at once`() {
+        val item = show("item-list.merge.json", "92cb8ccc")
+        click("Merge")
+        screen.onNodeWithContentDescription("Dismiss").performClick()
+        assertEquals(listOf(listOf("enoki.ts.net", item.id, "merge", null), listOf("enoki.ts.net", item.id, "dismiss", null)), presses)
+    }
+
+    @Test
+    fun `Reply asks for text first`() {
+        val item = show("item-list.json", "old-flag")
+        click("Reply")
+        assertTrue(presses.isEmpty())
+        screen.onNodeWithText("Send").assertIsNotEnabled()
+        screen.onNode(hasText("Reply") and hasSetTextAction()).performTextInput("Drop it")
+        click("Send")
+        assertEquals(listOf(listOf("enoki.ts.net", item.id, "reply", "Drop it")), presses)
+        screen.onNodeWithText("Send").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a snooze offers its lengths`() {
+        val item = show("item-list.json", "old-flag")
+        screen.onNodeWithContentDescription("Snooze").performClick()
+        assertTrue(presses.isEmpty())
+        screen.onNodeWithText("15 min").assertIsDisplayed()
+        screen.onNodeWithText("1 hour").assertIsDisplayed()
+        click("4 hours")
+        click("Snooze agent")
+        click("15 min")
+        assertEquals(
+            listOf(listOf("enoki.ts.net", item.id, "snooze", "4h"), listOf("enoki.ts.net", item.id, "snooze-agent", "15m")),
+            presses,
+        )
+    }
+
+    @Test
+    fun `the subject's reference opens it`() {
+        show("item-list.json", "90aecfa2")
+        click("acme/api #570")
+        val sent = shadowOf(screen.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, sent.action)
+        assertEquals("https://github.com/acme/api/pull/570", sent.dataString)
+        assertTrue(presses.isEmpty())
+    }
+
+    @Test
+    fun `Jump opens the Herdr app and says which agent to look for`() {
+        val packages = shadowOf(screen.activity.packageManager)
+        val launcher = ComponentName("dev.herdr.app", "dev.herdr.app.Main")
+        packages.addActivityIfNotPresent(launcher)
+        packages.addIntentFilterForActivity(launcher, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        show("item-list.json", "old-flag")
+        click("Jump")
+        assertEquals(launcher, shadowOf(screen.activity).nextStartedActivity.component)
+        assertEquals("Look for dnbg-plugins issue 214\nherdr & dnbg-plugins / 1 · enoki", ShadowToast.getTextOfLatestToast())
+        assertTrue(presses.isEmpty())
+    }
+
+    @Test
+    fun `Jump says when the Herdr app is not installed`() {
+        show("item-list.json", "old-flag")
+        click("Jump")
+        assertNull(shadowOf(screen.activity).nextStartedActivity)
+        assertEquals("The Herdr app is not installed on this phone", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun `each result shows on its card`() {
+        val item = show("item-list.json", "old-flag")
+        fun shows(outcome: Outcome?, settled: Boolean, text: String) {
+            val press = Press(1, item, item.action("reply"), "Drop it", outcome, settled)
+            machines = machines.map { it.copy(presses = mapOf(press.shownOn to press)) }
+            screen.onNodeWithText(text, substring = true).assertIsDisplayed()
+        }
+        shows(null, false, "Reply: running…")
+        screen.onNodeWithText("Reply").assertIsNotEnabled()
+        shows(Outcome.Done(null), true, "Reply: done")
+        screen.onNodeWithText("Reply").assertIsEnabled()
+        shows(Outcome.Done("Merged."), true, "Merged.")
+        shows(Outcome.Stale, true, "nothing was done")
+        shows(Outcome.Failed("reply needs --text"), true, "reply needs --text")
+        shows(Outcome.Lost("timeout"), false, "no answer (timeout). Checking")
+        shows(Outcome.Lost("timeout"), true, "The card is still here")
+    }
+
+    @Test
+    fun `a reply whose answer was lost can be sent again without typing it again`() {
+        val item = show("item-list.json", "old-flag")
+        val press = Press(1, item, item.action("reply"), "Drop it", Outcome.Lost("timeout"), settled = true)
+        machines = machines.map { it.copy(presses = mapOf(press.shownOn to press)) }
+        click("Reply")
+        screen.onNodeWithText("Drop it").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a machine that can't be reached shows why and when, with its buttons off`() {
+        show("item-list.json", "old-flag") { it.copy(link = Link.Failed("Unable to resolve host")) }
+        screen.onNodeWithText("enoki: Unable to resolve host · last read", substring = true).assertIsDisplayed()
+        screen.onNodeWithText("As of", substring = true).assertIsDisplayed()
+        for (label in listOf("Reply", "Jump", "Snooze agent")) screen.onNodeWithText(label).assertIsNotEnabled()
+        screen.onNodeWithContentDescription("Dismiss").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `machines are added and removed`() {
+        show("item-list.json", "old-flag")
+        click("Machines")
+        click("Remove")
+        screen.onNodeWithText("Add").assertIsNotEnabled()
+        screen.onNode(hasSetTextAction()).performTextInput("https://Cremini.ts.net:8738/")
+        click("Add")
+        assertEquals(listOf("cremini.ts.net"), machines.map { it.host })
+    }
+}
