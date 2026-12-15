@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +41,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,13 +49,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -166,13 +165,13 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
         }
         if (groups.isEmpty() && machines.all { it.link == Link.Reachable }) {
             item {
-                Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { Muted("Nothing needs you") }
+                Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { Muted("Nothing waiting") }
             }
         }
         for (group in groups) {
             val machine = machines.first { it.host == group.key.host }
             item(key = "agent ${group.key}") { GroupHeader(group, machine, onPress) }
-            items(group.cards, key = { "card ${it.key}" }) { ItemCard(it, group, onPress) }
+            items(group.cards, key = { "card ${it.key}" }) { ItemCard(it, onPress) }
         }
     }
 }
@@ -180,6 +179,7 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
 /** An agent: its status, title and place, with its own buttons. */
 @Composable
 private fun GroupHeader(group: Group, machine: Machine, onPress: OnPress) {
+    val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, onPress)
     Column(Modifier.padding(top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).background(statusColor(group.agent.status), CircleShape))
@@ -189,124 +189,205 @@ private fun GroupHeader(group: Group, machine: Machine, onPress: OnPress) {
                 if (machine.link != Link.Reachable && machine.readAt != null) Muted("As of ${timeText(machine.readAt)}")
             }
         }
-        Actions(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, onPress)
+        ButtonRow(buttons)
+        Pending(buttons)
     }
 }
 
 /**
- * A card: a stripe in the color of how much it needs; its subject's title, when
- * it has one, over the subject's reference, which opens it; the ask, with
- * Snooze and Dismiss in the corner; the subject's other facts; the buttons.
+ * A card, laid out as herdr-mod/main.js's: a stripe in the color of how much it
+ * needs; its subject's title, when it has one, over the subject's reference,
+ * which opens it, then the ask, with Snooze and Dismiss in the top-right
+ * corner; the subject's other facts; the buttons.
  */
 @Composable
-private fun ItemCard(card: Card, group: Group, onPress: OnPress) {
+private fun ItemCard(card: Card, onPress: OnPress) {
     val item = card.item
-    val host = card.key.host
-    val context = LocalContext.current
     val facts = item.subject?.facts.orEmpty()
     val title = facts.find { it.name == "title" }
     val open = openAction(card.actions)
+    val buttons = rememberButtons(card.key.host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, onPress)
+    val stripe = kindColor(item.ask.kind)
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(kindColor(item.ask.kind)))
-            Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (title != null) Text(title.value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                if (item.subject != null) {
-                    val target = open?.target
-                    Text(
-                        subjectLine(item.subject),
-                        Modifier.clickable(enabled = card.enabled && target != null, onClickLabel = open?.label) {
-                            if (target != null) navigate(context, host, item.agent, target)
-                        }.fillMaxWidth().padding(vertical = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (card.enabled && target != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .drawBehind { drawRect(stripe, size = Size(4.dp.toPx(), size.height)) }
+                .padding(start = 16.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row {
+                Column(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (item.subject != null) {
+                        Column {
+                            if (title != null) Text(title.value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Reference(item.subject, open) { buttons.run(it) }
+                        }
+                    }
+                    SelectionContainer {
+                        Text(
+                            item.ask.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (title != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
-                SelectionContainer { Text(item.ask.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+                Corner(buttons)
+            }
+            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item.ask.options.isNotEmpty()) {
-                    Column { item.ask.options.forEachIndexed { i, option -> Muted("${i + 1}. $option") } }
+                    Column {
+                        item.ask.options.forEachIndexed { i, option ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Muted("${i + 1}.")
+                                Muted(option)
+                            }
+                        }
+                    }
                 }
                 if (item.ask.command != null) {
-                    Inset { SelectionContainer { Text(item.ask.command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) } }
+                    Inset { SelectionContainer { Muted(item.ask.command, fontFamily = FontFamily.Monospace) } }
                 }
                 val shown = facts.filter { it != title && it.name != "closes" }
                 if (shown.isNotEmpty()) {
                     Inset {
                         shown.forEach { fact ->
                             Row {
-                                Text(fact.name, Modifier.width(88.dp), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                                Text(subjectRef(fact.value), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                Muted(fact.name, Modifier.width(88.dp))
+                                Muted(subjectRef(fact.value), Modifier.weight(1f))
                             }
                         }
                     }
                 }
-                Actions(host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, onPress)
+                ButtonRow(buttons)
+                Pending(buttons)
             }
         }
     }
 }
 
-// How long a snooze can be, in Go's duration syntax, and in words.
-private val SNOOZES = listOf("15m" to "15 min", "1h" to "1 hour", "4h" to "4 hours")
-
 /**
- * The buttons of a card or an agent, then the input the pressed one asks for,
- * then what the last press came to.
+ * A subject's reference, which is its Open. It needs nothing from the machine,
+ * so it works whether or not the card's buttons do.
  */
 @Composable
-private fun Actions(
+private fun Reference(subject: Subject, open: Action?, onOpen: (Action) -> Unit) {
+    Row(
+        Modifier.clickable(enabled = open != null, onClickLabel = open?.label) { if (open != null) onOpen(open) }.padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Muted(subjectLine(subject), Modifier.weight(1f, fill = false))
+        if (open != null) {
+            Icon(painterResource(R.drawable.open), contentDescription = null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// How long a snooze can be, in Go's duration syntax.
+private val SNOOZES = listOf("15m", "1h", "4h")
+
+/** The buttons of one card or agent, with the input a pressed one waits for and the last press. */
+private class Buttons(
+    val actions: List<Action>,
+    val enabled: Boolean,
+    val last: Press?,
+    asking: MutableState<String?>,
+    private val navigate: (Target) -> Unit,
+    private val press: (Action, input: String?) -> Unit,
+) {
+    private var askingId by asking
+
+    /** The action waiting for its input, if one is. */
+    val asking: Action? get() = actions.find { it.id == askingId }
+
+    fun run(action: Action) = when {
+        action.target != null -> navigate(action.target)
+        action.input != null -> askingId = action.id
+        else -> press(action, null)
+    }
+
+    fun send(input: String) {
+        asking?.let { press(it, input) }
+        cancel()
+    }
+
+    fun cancel() {
+        askingId = null
+    }
+}
+
+@Composable
+private fun rememberButtons(
     host: String,
     agent: Agent,
     item: Item,
     actions: List<Action>,
     enabled: Boolean,
-    press: Press?,
+    last: Press?,
     onPress: OnPress,
-) {
+): Buttons {
     val context = LocalContext.current
-    var askingId by rememberSaveable { mutableStateOf<String?>(null) }
-    val asking = actions.find { it.id == askingId }
-    val run = { action: Action ->
-        when {
-            action.target != null -> navigate(context, host, agent, action.target)
-            action.input != null -> askingId = action.id
-            else -> onPress(host, item, action, null)
-        }
-    }
-    val send = { input: String ->
-        if (asking != null) onPress(host, item, asking, input)
-        askingId = null
-    }
-    Column {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (action in actions) {
-                val onClick = { run(action) }
-                when (actionWeight(action)) {
-                    Weight.PRIMARY -> Button(onClick, enabled = enabled) { Text(action.label) }
-                    Weight.PLAIN -> FilledTonalButton(onClick, enabled = enabled) { Text(action.label) }
-                    Weight.QUIET -> IconButton(onClick, enabled = enabled) {
-                        Icon(painterResource(if (action.id == "dismiss") R.drawable.dismiss else R.drawable.snooze), action.label)
-                    }
-                }
+    return Buttons(
+        actions, enabled, last,
+        asking = rememberSaveable { mutableStateOf(null) },
+        navigate = { navigate(context, host, agent, it) },
+        press = { action, input -> onPress(host, item, action, input) },
+    )
+}
+
+/** The buttons that are not quiet. */
+@Composable
+private fun ButtonRow(buttons: Buttons) {
+    val shown = buttons.actions.filter { actionWeight(it) != Weight.QUIET }
+    if (shown.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (action in shown) {
+            val onClick = { buttons.run(action) }
+            if (actionWeight(action) == Weight.PRIMARY) {
+                Button(onClick, enabled = buttons.enabled) { Text(action.label) }
+            } else {
+                FilledTonalButton(onClick, enabled = buttons.enabled) { Text(action.label) }
             }
         }
-        when (asking?.input) {
-            // What was typed comes back when its press did not get through.
-            "text" -> TextInput(
-                initial = press?.takeIf { it.action.id == asking.id && it.outcome !is Outcome.Done }?.input.orEmpty(),
+    }
+}
+
+/** The quiet buttons, as an icon each, for the card's top-right corner, away from the answers. */
+@Composable
+private fun Corner(buttons: Buttons) {
+    Row {
+        for (action in buttons.actions.filter { actionWeight(it) == Weight.QUIET }) {
+            IconButton({ buttons.run(action) }, enabled = buttons.enabled) {
+                Icon(painterResource(if (action.id == "dismiss") R.drawable.dismiss else R.drawable.snooze), action.label, Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** The input a pressed button asks for, then what the last press came to. */
+@Composable
+private fun Pending(buttons: Buttons) {
+    val asking = buttons.asking
+    val last = buttons.last
+    when (asking?.input) {
+        // What was typed comes back when its press did not get through.
+        "text" -> Column {
+            TextInput(
+                initial = last?.takeIf { it.action.id == asking.id && it.outcome !is Outcome.Done }?.input.orEmpty(),
                 label = asking.label,
-                enabled = enabled,
-                onSend = send,
-                onCancel = { askingId = null },
+                enabled = buttons.enabled,
+                onSend = buttons::send,
+                onCancel = buttons::cancel,
             )
-            "duration" -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Muted("${asking.label} for")
-                SNOOZES.forEach { (length, words) -> FilledTonalButton({ send(length) }, enabled = enabled) { Text(words) } }
-                TextButton({ askingId = null }) { Text("Cancel") }
-            }
         }
-        if (press != null) PressText(press)
+        "duration" -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Muted("${asking.label} for")
+            SNOOZES.forEach { length -> FilledTonalButton({ buttons.send(length) }, enabled = buttons.enabled) { Text(length) } }
+            TextButton(buttons::cancel) { Text("Cancel") }
+        }
     }
+    if (last != null) PressText(last)
 }
 
 @Composable
@@ -348,8 +429,8 @@ private fun PressText(press: Press) {
 }
 
 @Composable
-private fun Muted(text: String) =
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Muted(text: String, modifier: Modifier = Modifier, fontFamily: FontFamily? = null) =
+    Text(text, modifier, MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = fontFamily, style = MaterialTheme.typography.bodySmall)
 
 @Composable
 private fun Inset(content: @Composable ColumnScope.() -> Unit) =

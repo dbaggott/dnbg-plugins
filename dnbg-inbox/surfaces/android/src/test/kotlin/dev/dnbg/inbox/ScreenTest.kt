@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -69,8 +70,31 @@ class ScreenTest {
     @Test
     fun `a question shows its options`() {
         show("item-list.json", "old-flag")
-        screen.onNodeWithText("1. Keep it").assertIsDisplayed()
-        screen.onNodeWithText("2. Drop it").assertIsDisplayed()
+        screen.onNodeWithText("Keep it").assertIsDisplayed()
+        screen.onNodeWithText("Drop it").assertIsDisplayed()
+    }
+
+    @Test
+    fun `every button of a card is drawn whole, however many rows they take`() {
+        val item = show("item-list.json", "old-flag")
+        val labels = listOf("Red, because it stands out", "Blue, because it is calm", "Green, because it is natural", "Yellow, because it is bright")
+        val options = labels.mapIndexed { i, label -> Action("option-${i + 1}-d1", label, "effect", "item") }
+        machines = machines.map { it.copy(list = ItemList(items = listOf(item.copy(actions = options + item.actions)))) }
+        for (label in labels + "Reply") {
+            val button = screen.onNodeWithText(label).assertIsDisplayed().fetchSemanticsNode()
+            assertEquals(label, button.size.height.toFloat(), button.boundsInRoot.height, 1f)
+        }
+    }
+
+    @Test
+    fun `Snooze and Dismiss are in the card's top-right corner`() {
+        show("item-list.merge.json", "92cb8ccc")
+        fun bounds(of: SemanticsNodeInteraction) = of.fetchSemanticsNode().boundsInRoot
+        val title = bounds(screen.onNodeWithText("Cache the session lookup"))
+        val snooze = bounds(screen.onNodeWithContentDescription("Snooze"))
+        val dismiss = bounds(screen.onNodeWithContentDescription("Dismiss"))
+        assertTrue(title.right <= snooze.left && snooze.right <= dismiss.left)
+        assertTrue(snooze.top <= title.top && dismiss.top <= title.top)
     }
 
     @Test
@@ -98,11 +122,11 @@ class ScreenTest {
         val item = show("item-list.json", "old-flag")
         screen.onNodeWithContentDescription("Snooze").performClick()
         assertTrue(presses.isEmpty())
-        screen.onNodeWithText("15 min").assertIsDisplayed()
-        screen.onNodeWithText("1 hour").assertIsDisplayed()
-        click("4 hours")
+        screen.onNodeWithText("15m").assertIsDisplayed()
+        screen.onNodeWithText("1h").assertIsDisplayed()
+        click("4h")
         click("Snooze agent")
-        click("15 min")
+        click("15m")
         assertEquals(
             listOf(listOf("enoki.ts.net", item.id, "snooze", "4h"), listOf("enoki.ts.net", item.id, "snooze-agent", "15m")),
             presses,
@@ -165,7 +189,7 @@ class ScreenTest {
         val press = Press(1, item, item.action("reply"), "Drop it", Outcome.Lost("timeout"), settled = true)
         machines = machines.map { it.copy(presses = mapOf(press.shownOn to press)) }
         click("Reply")
-        screen.onNodeWithText("Drop it").assertIsDisplayed()
+        screen.onNode(hasText("Drop it") and hasSetTextAction()).assertIsDisplayed()
     }
 
     @Test
@@ -175,6 +199,13 @@ class ScreenTest {
         screen.onNodeWithText("As of", substring = true).assertIsDisplayed()
         for (label in listOf("Reply", "Jump", "Snooze agent")) screen.onNodeWithText(label).assertIsNotEnabled()
         screen.onNodeWithContentDescription("Dismiss").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the subject's reference opens it when the machine can't be reached`() {
+        show("item-list.json", "90aecfa2") { it.copy(link = Link.Failed("Unable to resolve host")) }
+        click("acme/api #570")
+        assertEquals("https://github.com/acme/api/pull/570", shadowOf(screen.activity).nextStartedActivity.dataString)
     }
 
     @Test
