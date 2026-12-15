@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ import (
 type fakeHC struct {
 	terms   map[string]*herdr.Terminal
 	screens map[string]string
+	// redraws are the screens the agents show once a key is pressed, by key.
+	redraws map[string]string
 	calls   [][]string
 	// listed are addresses `ls` lists that `get` does not know: terminals
 	// that ended between the two calls.
@@ -44,7 +47,8 @@ func newFakeHC(terms ...herdr.Terminal) *fakeHC {
 
 func (f *fakeHC) Run(_ context.Context, args ...string) ([]byte, error) {
 	f.calls = append(f.calls, append([]string(nil), args...))
-	// Every call the client makes is `<cmd> --json -- <terminal> ...`, but ls.
+	// Every call the client makes is `<cmd> --json -- <terminal> ...`, but ls,
+	// and `send --json --force -- <terminal> <text>`.
 	if args[0] == "ls" {
 		addrs := make([]string, 0, len(f.terms))
 		for a := range f.terms {
@@ -63,6 +67,9 @@ func (f *fakeHC) Run(_ context.Context, args ...string) ([]byte, error) {
 			resp.Terminals = append(resp.Terminals, map[string]string{"address": a})
 		}
 		return json.Marshal(resp)
+	}
+	if len(args) > 2 && args[0] == "send" && args[2] == "--force" {
+		args = slices.Delete(slices.Clone(args), 2, 3)
 	}
 	if len(args) < 4 || args[1] != "--json" || args[2] != "--" {
 		return nil, fmt.Errorf("fake hc: unexpected argv %q", args)
@@ -93,6 +100,9 @@ func (f *fakeHC) Run(_ context.Context, args ...string) ([]byte, error) {
 		}
 		return json.Marshal(t)
 	case "send", "keys":
+		if next, ok := f.redraws[args[4]]; ok && args[0] == "keys" {
+			f.screens[t.Address] = next
+		}
 		return []byte(`{"started":null,"status":null,"turn":0}`), nil
 	}
 	return nil, fmt.Errorf("fake hc: unknown command %q", args[0])
