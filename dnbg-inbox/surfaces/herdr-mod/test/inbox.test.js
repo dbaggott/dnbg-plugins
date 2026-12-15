@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, machineOf, messageColor, navigation,
+  aboveKey, actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, buttonBlock, groupByAgent, kindColor, machineOf, messageColor, navigation,
   listPlaces, liveKeys, movedBlocks, notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, whereLine,
 } from "../inbox.js";
 
@@ -335,7 +335,12 @@ test("Open is found among a card's actions only as a navigate action", () => {
   assert.deepEqual(openAction([{ id: "open", kind: "navigate" }]), { id: "open", kind: "navigate" });
 });
 
-const list = (...blocks) => listPlaces(blocks.map(([key, gap]) => ({ key, gap })), new Map(blocks.map(([key, , height]) => [key, height])));
+const REPLY = { id: "reply", label: "Reply" }, MERGE = { id: "merge", label: "Merge" };
+// Each block is [key, gap, height, height above its buttons, buttons].
+const list = (...blocks) => listPlaces(
+  blocks.map(([key, gap, , , actions = [REPLY]]) => buttonBlock(key, gap, actions)),
+  new Map(blocks.flatMap(([key, , height, above = height - 40]) => [[key, height], [aboveKey(key), above]])),
+);
 const A = ["agent", 20, 40], C1 = ["c1", 8, 100], C2 = ["c2", 8, 80], C3 = ["c3", 8, 80];
 const top = { offset: 0, height: 1000 };
 
@@ -343,7 +348,7 @@ test("a list change moves the cards and headers beneath it, and none above", () 
   const before = list(A, C1, C2, C3);
   assert.deepEqual(movedBlocks(before, list(A, C1, C2, C3), top), []);
   assert.deepEqual(movedBlocks(before, list(A, C2, C3), top), ["c2", "c3"]);
-  assert.deepEqual(movedBlocks(before, list(A, C1, ["c2", 8, 95], C3), top), ["c3"]);
+  assert.deepEqual(movedBlocks(before, list(A, C1, ["c2", 8, 95], C3), top), ["c2", "c3"]);
   assert.deepEqual(movedBlocks(before, list(A, C1, ["new", 8, 50], C2, C3), top), ["new", "c2", "c3"]);
   assert.deepEqual(movedBlocks(before, list(["failure-mac", 20, 15], A, C1, C2, C3), top), ["failure-mac", "agent", "c1", "c2", "c3"]);
   assert.deepEqual(movedBlocks(list(["failure-mac", 20, 15], A, C1), list(A, C1), top), ["agent", "c1"]);
@@ -354,9 +359,20 @@ test("a card that takes another's place counts as moved, with what its height mo
   assert.deepEqual(movedBlocks(list(A, C1, C2), list(A, ["new", 8, 60], C2), top), ["new", "c2"]);
 });
 
+test("a card whose buttons change or shift while it stays put has moved buttons", () => {
+  const before = list(A, C1, C2);
+  assert.deepEqual(movedBlocks(before, list(A, ["c1", 8, 100, 60, [REPLY, MERGE]], C2), top), ["c1"]);
+  assert.deepEqual(movedBlocks(before, list(A, ["c1", 8, 100, 50], C2), top), ["c1"]);
+  // A row opened beneath its buttons makes a card taller, and moves the next.
+  assert.deepEqual(movedBlocks(before, list(A, ["c1", 8, 130, 60], C2), top), ["c2"]);
+});
+
 test("a list has no places until every height is known", () => {
-  assert.equal(listPlaces([{ key: "a", gap: 8 }], new Map()), null);
-  assert.deepEqual(listPlaces([], new Map()), { tops: new Map(), height: 0 });
+  const block = buttonBlock("a", 8, [REPLY]);
+  assert.equal(listPlaces([block], new Map()), null);
+  assert.equal(listPlaces([block], new Map([["a", 100]])), null);
+  assert.notEqual(listPlaces([block], new Map([["a", 100], [aboveKey("a"), 60]])), null);
+  assert.notEqual(listPlaces([{ key: "failure-mac", gap: 20 }], new Map([["failure-mac", 15]])), null);
 });
 
 test("a list that gets shorter at its end is pulled down with every block", () => {

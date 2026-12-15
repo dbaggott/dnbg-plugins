@@ -16,9 +16,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -270,6 +273,36 @@ class ScreenTest {
         machines = machines.take(1)
         screen.waitForIdle()
         assertEquals(listOf(false, true), pressesOfSecond())
+    }
+
+    @Test
+    fun `a card that gains Merge where Reply was ignores a press there at first`() {
+        val item = show("item-list.merge.json", "92cb8ccc")
+        val notReady = item.copy(ask = item.ask.copy(command = null), actions = item.actions.filter { it.id != "merge" })
+        // The same height, so that only the buttons change.
+        val ready = notReady.copy(actions = item.actions)
+        list(notReady)
+        settle()
+        val reply = screen.onNodeWithText("Reply").fetchSemanticsNode().boundsInRoot.center
+        fun pressThere() = screen.onRoot().performTouchInput { click(reply) }
+        list(ready)
+        pressThere()
+        click("Reply")
+        assertEquals(emptyList<Any>(), presses)
+        screen.onNodeWithText("Send").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Dismiss").performClick()
+        assertEquals("a button that did not move", listOf("dismiss"), presses.map { it[2] })
+        settle()
+        pressThere()
+        assertEquals(listOf("dismiss", "merge"), presses.map { it[2] })
+    }
+
+    @Test
+    fun `the buttons a press opens work at once`() {
+        show("item-list.json", "old-flag")
+        screen.onNodeWithContentDescription("Snooze").performClick()
+        click("1h")
+        assertEquals(listOf("1h"), presses.map { it[3] })
     }
 
     @Test

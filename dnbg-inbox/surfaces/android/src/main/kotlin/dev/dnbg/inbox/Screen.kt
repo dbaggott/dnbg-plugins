@@ -22,12 +22,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,8 +55,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -179,10 +184,10 @@ private fun Queue(machines: List<Machine>, groups: List<Group>, onPress: OnPress
         for (group in groups) {
             val machine = machines.first { it.host == group.key.host }
             item(key = itemKey(group)) {
-                AgentBox(Modifier.pressedOnlyStill(moves, itemKey(group)), top = true) { GroupHeader(group, machine, onPress) }
+                AgentBox(top = true) { GroupHeader(group, machine, moves, onPress) }
             }
             items(group.cards, key = ::itemKey) {
-                AgentBox(Modifier.pressedOnlyStill(moves, itemKey(it)), bottom = it == group.cards.last()) { ItemCard(it, onPress) }
+                AgentBox(bottom = it == group.cards.last()) { ItemCard(it, moves, onPress) }
             }
         }
     }
@@ -198,28 +203,34 @@ private fun itemKey(card: Card) = "card ${card.key}"
  * first the box's [top], the last its [bottom] and the space to the next agent.
  */
 @Composable
-private fun AgentBox(modifier: Modifier, top: Boolean = false, bottom: Boolean = false, content: @Composable () -> Unit) {
-    val round = 20.dp
-    val shape = RoundedCornerShape(
-        topStart = if (top) round else 0.dp,
-        topEnd = if (top) round else 0.dp,
-        bottomStart = if (bottom) round else 0.dp,
-        bottomEnd = if (bottom) round else 0.dp,
-    )
+private fun AgentBox(top: Boolean = false, bottom: Boolean = false, content: @Composable () -> Unit) {
+    val fill = MaterialTheme.colorScheme.surfaceContainerHigh
+    val line = MaterialTheme.colorScheme.outline
     Box(
-        modifier
+        Modifier
             .padding(bottom = if (bottom) 20.dp else 0.dp)
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .drawBehind {
+                // The whole box's outline, of which only this part is in view.
+                val round = 20.dp.toPx()
+                val width = 1.dp.toPx()
+                val above = if (top) width / 2 else -2 * round
+                val below = if (bottom) size.height - width / 2 else size.height + 2 * round
+                val box = Size(size.width - width, below - above)
+                clipRect {
+                    drawRoundRect(fill, Offset(width / 2, above), box, CornerRadius(round))
+                    drawRoundRect(line, Offset(width / 2, above), box, CornerRadius(round), Stroke(width))
+                }
+            }
             .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
     ) { content() }
 }
 
 /** An agent: its status, title and place, with its own buttons beside them, lighter than its cards'. */
 @Composable
-private fun GroupHeader(group: Group, machine: Machine, onPress: OnPress) {
-    val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, onPress)
-    Column(Modifier.padding(start = 8.dp, top = 8.dp)) {
+private fun GroupHeader(group: Group, machine: Machine, moves: Moves, onPress: OnPress) {
+    val buttons = rememberButtons(group.key.host, group.agent, group.actionItem, group.actions, group.enabled, group.press, rememberButtonMoves(moves, itemKey(group), group.actions.ids()), onPress)
+    Column(buttons.moves.itself.padding(start = 8.dp, top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(statusColor(group.agent.status), CircleShape))
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
@@ -228,8 +239,13 @@ private fun GroupHeader(group: Group, machine: Machine, onPress: OnPress) {
                 if (machine.link != Link.Reachable && machine.readAt != null) Muted("As of ${timeText(machine.readAt)}")
             }
             for (action in buttons.actions) {
-                TextButton({ buttons.run(action) }, enabled = buttons.enabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text(action.label)
+                key(action.id) {
+                    TextButton(
+                        { buttons.run(action) },
+                        buttons.moves.button(action.id),
+                        enabled = buttons.enabled,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                    ) { Text(action.label) }
                 }
             }
         }
@@ -244,14 +260,14 @@ private fun GroupHeader(group: Group, machine: Machine, onPress: OnPress) {
  * corner; the subject's other facts; the buttons.
  */
 @Composable
-private fun ItemCard(card: Card, onPress: OnPress) {
+private fun ItemCard(card: Card, moves: Moves, onPress: OnPress) {
     val item = card.item
     val facts = item.subject?.facts.orEmpty()
     val title = facts.find { it.name == "title" }
     val open = openAction(card.actions)
-    val buttons = rememberButtons(card.key.host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, onPress)
+    val buttons = rememberButtons(card.key.host, item.agent, item, card.actions.filter { it != open }, card.enabled, card.press, rememberButtonMoves(moves, itemKey(card), card.actions.ids()), onPress)
     val stripe = kindColor(item.ask.kind)
-    Card(Modifier.fillMaxWidth()) {
+    Card(buttons.moves.itself.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceBright)) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -264,7 +280,7 @@ private fun ItemCard(card: Card, onPress: OnPress) {
                     if (item.subject != null) {
                         Column {
                             if (title != null) Text(title.value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                            Reference(item.subject, open) { buttons.run(it) }
+                            Reference(item.subject, open, buttons)
                         }
                     }
                     SelectionContainer {
@@ -314,9 +330,11 @@ private fun ItemCard(card: Card, onPress: OnPress) {
  * so it works whether or not the card's buttons do.
  */
 @Composable
-private fun Reference(subject: Subject, open: Action?, onOpen: (Action) -> Unit) {
+private fun Reference(subject: Subject, open: Action?, buttons: Buttons) {
     Row(
-        Modifier.clickable(enabled = open != null, onClickLabel = open?.label) { if (open != null) onOpen(open) }.padding(vertical = 4.dp),
+        buttons.moves.button("open")
+            .clickable(enabled = open != null, onClickLabel = open?.label) { if (open != null) buttons.run(open) }
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -335,6 +353,7 @@ private class Buttons(
     val actions: List<Action>,
     val enabled: Boolean,
     val last: Press?,
+    val moves: ButtonMoves,
     asking: MutableState<String?>,
     private val navigate: (Target) -> Unit,
     private val press: (Action, input: String?) -> Unit,
@@ -368,16 +387,19 @@ private fun rememberButtons(
     actions: List<Action>,
     enabled: Boolean,
     last: Press?,
+    moves: ButtonMoves,
     onPress: OnPress,
 ): Buttons {
     val context = LocalContext.current
     return Buttons(
-        actions, enabled, last,
+        actions, enabled, last, moves,
         asking = rememberSaveable { mutableStateOf(null) },
         navigate = { navigate(context, host, agent, it) },
         press = { action, input -> onPress(host, item, action, input) },
     )
 }
+
+private fun List<Action>.ids() = map { it.id }.toSet()
 
 /** The buttons that are not quiet. */
 @Composable
@@ -386,11 +408,14 @@ private fun ButtonRow(buttons: Buttons) {
     if (shown.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (action in shown) {
-            val onClick = { buttons.run(action) }
-            if (actionWeight(action) == Weight.PRIMARY) {
-                Button(onClick, enabled = buttons.enabled) { Text(action.label) }
-            } else {
-                FilledTonalButton(onClick, enabled = buttons.enabled) { Text(action.label) }
+            key(action.id) {
+                val onClick = { buttons.run(action) }
+                val modifier = buttons.moves.button(action.id)
+                if (actionWeight(action) == Weight.PRIMARY) {
+                    Button(onClick, modifier, buttons.enabled) { Text(action.label) }
+                } else {
+                    FilledTonalButton(onClick, modifier, buttons.enabled) { Text(action.label) }
+                }
             }
         }
     }
@@ -401,8 +426,10 @@ private fun ButtonRow(buttons: Buttons) {
 private fun Corner(buttons: Buttons) {
     Row {
         for (action in buttons.actions.filter { actionWeight(it) == Weight.QUIET }) {
-            IconButton({ buttons.run(action) }, enabled = buttons.enabled) {
-                Icon(painterResource(if (action.id == "dismiss") R.drawable.dismiss else R.drawable.snooze), action.label, Modifier.size(20.dp))
+            key(action.id) {
+                IconButton({ buttons.run(action) }, buttons.moves.button(action.id), enabled = buttons.enabled) {
+                    Icon(painterResource(if (action.id == "dismiss") R.drawable.dismiss else R.drawable.snooze), action.label, Modifier.size(20.dp))
+                }
             }
         }
     }
@@ -415,7 +442,7 @@ private fun Pending(buttons: Buttons) {
     val last = buttons.last
     when (asking?.input) {
         // What was typed comes back when its press did not get through.
-        "text" -> Column {
+        "text" -> Column(buttons.moves.button("input")) {
             TextInput(
                 initial = last?.takeIf { it.action.id == asking.id && it.outcome !is Outcome.Done }?.input.orEmpty(),
                 label = asking.label,
@@ -424,7 +451,11 @@ private fun Pending(buttons: Buttons) {
                 onCancel = buttons::cancel,
             )
         }
-        "duration" -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        "duration" -> FlowRow(
+            buttons.moves.button("input"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Muted("${asking.label} for")
             SNOOZES.forEach { length -> FilledTonalButton({ buttons.send(length) }, enabled = buttons.enabled) { Text(length) } }
             TextButton(buttons::cancel) { Text("Cancel") }
@@ -477,7 +508,7 @@ private fun Muted(text: String, modifier: Modifier = Modifier, fontFamily: FontF
 
 @Composable
 private fun Inset(content: @Composable ColumnScope.() -> Unit) =
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
     }
 

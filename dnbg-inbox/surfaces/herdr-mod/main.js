@@ -10,7 +10,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
-import { actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, groupByAgent, kindColor, listPlaces, liveKeys, messageColor, movedBlocks, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, SETTLE_MS, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
+import { aboveKey, actArgs, actionWeight, actOutcome, agentMachines, agentsKey, badgeText, bannerArgs, bannerGroup, bannerPlan, buttonBlock, groupByAgent, kindColor, listPlaces, liveKeys, messageColor, movedBlocks, navigation, notifierFailure, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, SETTLE_MS, showCommand, showShellCommand, statusColor, subjectLine, subjectRef, orderActions, openAction, whereLine } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -51,8 +51,8 @@ export default class Inbox extends View {
       // The press waiting on the operator: { key, itemId, machine, action, input? }.
       this.pending = null;
       // The list's blocks, each status line, group header and card, as
-      // { key, gap }, their heights by key, the places those give, and when
-      // each block last moved.
+      // listPlaces takes them, the measured heights, the places those give,
+      // and when a button of each block last moved.
       this.blocks = [];
       this.heights = new Map();
       this.places = listPlaces([], this.heights);
@@ -239,7 +239,7 @@ export default class Inbox extends View {
     cx.notify();
   }
 
-  // Notes which blocks moved now that the list's blocks or their heights changed.
+  // Notes which blocks' buttons moved now that the list's blocks or their heights changed.
   place() {
     const places = listPlaces(this.blocks, this.heights);
     if (places === null) return;
@@ -253,11 +253,12 @@ export default class Inbox extends View {
   // The blocks render is about to draw.
   setBlocks(blocks) {
     this.blocks = blocks;
-    for (const key of this.heights.keys()) if (!blocks.some((b) => b.key === key)) this.heights.delete(key);
+    const drawn = new Set(blocks.flatMap(({ key }) => [key, aboveKey(key)]));
+    for (const key of this.heights.keys()) if (!drawn.has(key)) this.heights.delete(key);
     this.place();
   }
 
-  // Keeps a block's height current.
+  // Keeps the height of a block, or of its part above the buttons, current.
   measured(el, key) {
     return el.on_size_change(({ height }) => {
       if (this.heights.get(key) === height) return;
@@ -266,8 +267,8 @@ export default class Inbox extends View {
     });
   }
 
-  // A click handler that ignores a press just after its block moved, which
-  // may have been meant for what was there before.
+  // A click handler that ignores a press just after a button of its block
+  // moved, which may have been meant for what was there before.
   ifStill(key, handler) {
     return (e, cx) => {
       if (Date.now() - (this.movedAt.get(key) ?? 0) < SETTLE_MS) { cx.stop_propagation(); return; }
@@ -422,7 +423,7 @@ export default class Inbox extends View {
       .child(ask.text_size(title ? 12.5 : 13).text_color(title ? t.muted : t.foreground));
     // Right padding 7: a corner icon's glyph sits 3 inside its box, so the
     // glyph is 10 from the edge, as the text is from the stripe.
-    const body = v_flex().flex_1().min_w_0().gap(8).py(10).pl(10).pr(7)
+    const above = this.measured(v_flex().id(aboveKey(card.key)), aboveKey(card.key)).gap(8)
       .child(h_flex().gap(6).items_start().child(head).child(this.corner(card.key, item.id, group.machine, actions)))
       .when(Boolean(item.ask.options?.length), (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
         .children(item.ask.options.map((o, i) => h_flex().gap(6)
@@ -432,7 +433,9 @@ export default class Inbox extends View {
       .when(shown.length > 0, (el) => el.child(v_flex().gap(3).px(8).py(6).rounded(5).bg(t.canvas).text_size(11.5)
         .children(shown.map((f) => h_flex().gap(8).items_start()
           .child(div().w(64).flex_none().text_color(t.dim).child(f.name))
-          .child(div().flex_1().min_w_0().text_color(t.muted).child(subjectRef(f.value)))))))
+          .child(div().flex_1().min_w_0().text_color(t.muted).child(subjectRef(f.value)))))));
+    const body = v_flex().flex_1().min_w_0().gap(8).py(10).pl(10).pr(7)
+      .child(above)
       .child(this.buttons(card.key, item.id, group.machine, actions))
       .when(pending !== null, (el) => el.child(pending));
     return this.measured(h_flex().id(card.key), card.key).items_stretch().rounded(8).border_1().border_color(t.input).bg(t.popover).shadow_sm().overflow_hidden()
@@ -447,7 +450,7 @@ export default class Inbox extends View {
     const pending = this.pendingRow(group.key, group.actionItem, group.machine);
     return v_flex().gap(CARD_GAP)
       .child(this.message(this.measured(v_flex().id(group.key), group.key).gap(6).px(2)
-        .child(h_flex().gap(8).flex_wrap().items_center()
+        .child(this.measured(h_flex().id(aboveKey(group.key)), aboveKey(group.key)).gap(8).flex_wrap().items_center()
           .child(div().w(8).h(8).flex_none().rounded(4).bg(statusColor(t, group.agent.status)))
           .child(v_flex().flex_1().min_w(120)
             .child(div().truncate().text_size(13).font_semibold().text_color(t.foreground).child(group.agent.title || group.agent.address))
@@ -507,7 +510,7 @@ export default class Inbox extends View {
     ];
     this.setBlocks([
       ...lines.map(({ key }) => ({ key, gap: GROUP_GAP })),
-      ...groups.flatMap((g) => [{ key: g.key, gap: GROUP_GAP }, ...g.cards.map((c) => ({ key: c.key, gap: CARD_GAP }))]),
+      ...groups.flatMap((g) => [buttonBlock(g.key, GROUP_GAP, g.actions), ...g.cards.map((c) => buttonBlock(c.key, CARD_GAP, c.actions))]),
     ]);
     // Bare, as Herdr's panels are in its main layout: no fill of its own and a
     // 32 pt header, the count where Files shows its folder.

@@ -54,8 +54,8 @@ https://github.com/dbaggott/dnbg-plugins/issues/266.
   A surface owns the drawing, the badge, the notifications that a card
   arrived, when to list again, and the navigate actions, such as Jump and
   Open. It decides no card and runs no effect.
-  For half a second after a card moves other than by scrolling, a surface
-  ignores presses on it, so that a list change does not put another card's
+  For half a second after a button appears or moves other than by scrolling, a
+  surface ignores presses on it, so that a list change does not put another
   button under a press.
 
 ## The contract
