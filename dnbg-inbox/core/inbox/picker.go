@@ -19,6 +19,8 @@ type Picker struct {
 	// Typing is the number of the option whose text box is open, so that a
 	// key pressed goes into the box as text, or 0 when none is.
 	Typing int
+	// leaveBox is the key name that leaves the open text box for the options.
+	leaveBox string
 }
 
 // PickerOption is one option of a picker.
@@ -63,6 +65,8 @@ type pickerLayout struct {
 	// or that no live run has shown a typed answer to work, and then a typed
 	// option gets no button.
 	box func(label string, below []string) (open, draft bool)
+	// leaveBox is the key name that leaves an open text box for the options.
+	leaveBox string
 }
 
 // pickerScan is how far above the footer a picker's first option may be.
@@ -156,7 +160,7 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 	if l.box != nil && cursor > 0 {
 		var open bool
 		if open, draft = l.box(labels[cursor-1], lines[below:footer+1]); open {
-			p.Typing = cursor
+			p.Typing, p.leaveBox = cursor, l.leaveBox
 		}
 	}
 	for i, label := range labels {
@@ -216,13 +220,14 @@ func isLabel(labels ...string) func(string) bool {
 // from 2.1.345, "Type something else" type an answer, and "Chat about this"
 // leaves the picker.
 var claudeCodePicker = pickerLayout{
-	line:   claudeCodeLine,
-	footer: func(last string) bool { return strings.Contains(strings.ToLower(last), "esc to cancel") },
-	cursor: "❯",
-	top:    isRule,
-	typed:  claudeCodeTyped,
-	leaves: isLabel("Chat about this"),
-	box:    claudeCodeBox,
+	line:     claudeCodeLine,
+	footer:   func(last string) bool { return strings.Contains(strings.ToLower(last), "esc to cancel") },
+	cursor:   "❯",
+	top:      isRule,
+	typed:    claudeCodeTyped,
+	leaves:   isLabel("Chat about this"),
+	box:      claudeCodeBox,
+	leaveBox: "up",
 }
 
 var claudeCodeTyped = isLabel("Type something.", "Type something else")
@@ -282,11 +287,12 @@ func codexLabels(texts []string) []string {
 // antigravityPicker is the picker Antigravity CLI draws under a rule, with
 // "esc to cancel" as the screen's last line.
 var antigravityPicker = pickerLayout{
-	footer: func(last string) bool { return strings.HasPrefix(last, "esc to cancel") },
-	cursor: ">",
-	top:    isRule,
-	typed:  isLabel("Write-in..."),
-	box:    antigravityBox,
+	footer:   func(last string) bool { return strings.HasPrefix(last, "esc to cancel") },
+	cursor:   ">",
+	top:      isRule,
+	typed:    isLabel("Write-in..."),
+	box:      antigravityBox,
+	leaveBox: "esc",
 }
 
 // antigravityBox reads Antigravity CLI's text box, which it draws under the

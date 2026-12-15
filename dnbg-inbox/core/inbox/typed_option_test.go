@@ -106,6 +106,19 @@ func TestPressTypedOptionAgainAfterAFailure(t *testing.T) {
 	})
 }
 
+// Antigravity's text box is left with its own key.
+func TestPressPlainOptionWithAntigravityBoxOpen(t *testing.T) {
+	f := blockedOn(readScreen(t, "screen-antigravity-question-typing.txt"))
+	f.terms["t1"].Status.App = "antigravity"
+	f.redraws = map[string]string{"esc": readScreen(t, "screen-antigravity-question-write-in-closed.txt")}
+	if res := pressLabel(t, f, "Red", ""); res.Result != ResultOK {
+		t.Fatalf("press = %+v", res)
+	}
+	if got, want := f.writes(), [][]string{keyPress("esc"), keyPress("1")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("writes = %q, want %q", got, want)
+	}
+}
+
 func TestPressTypedOptionOfReplacedPicker(t *testing.T) {
 	f := blockedOn(onRed)
 	it := items(t, f, now)[0]

@@ -156,11 +156,11 @@ func (it *Item) option(id string) (PickerOption, bool) {
 // as text.
 func (in *Inbox) pressOption(ctx context.Context, t herdr.Terminal, p Picker, o PickerOption, text string) error {
 	if p.Typing != 0 && p.Typing != o.Number {
-		if err := in.Herdr.Keys(ctx, t.Address, "up"); err != nil {
+		if err := in.Herdr.Keys(ctx, t.Address, p.leaveBox); err != nil {
 			return err
 		}
 		if err := in.awaitPicker(ctx, t, p.Digest, func(now Picker) bool { return now.Typing == 0 }); err != nil {
-			return fmt.Errorf("%q was not pressed, since the cursor did not leave the text box in the agent's terminal: %w", o.Label, err)
+			return fmt.Errorf("%q was not pressed, since the text box in the agent's terminal stayed open: %w", o.Label, err)
 		}
 		p.Typing = 0
 	}

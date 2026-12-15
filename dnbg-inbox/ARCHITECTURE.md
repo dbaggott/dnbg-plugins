@@ -191,8 +191,8 @@ dnbg-inbox serve
   operator's own, and a picker option's key is its number.
 - **A picker option's press goes by whether a text box is open on the screen**,
   since an open box takes a number as text. With none open, it presses the
-  option's number. With one open, a plain option's press first moves the cursor
-  off it, and the press of the option whose box it is presses no number. A
+  option's number. With one open, a plain option's press first leaves it, with
+  the harness's key for that, and the press of the option whose box it is presses no number. A
   typed option's text is sent only once the screen shows the same picker with
   that option's box open and empty. When the screen does not show what the press
   waits for within `redrawTimeout` (2 s), the press is an error and sends
