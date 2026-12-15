@@ -250,27 +250,26 @@ class InboxTest {
         list = list!!.copy(items = list!!.items.filter { !it.id.endsWith(":$id") })
     }
 
-    @Test
-    fun `a press that did nothing is kept, with its text, once its card left`() {
-        for ((answer, reason) in mapOf(
-            "act-result.stale.json" to "nothing was done, because the card had changed",
-            "act-result.error.json" to "reply needs --text",
-        )) following("enoki") { inbox ->
-            inbox.read()
-            server("enoki").list = Examples.list("item-list.json")
-            server("enoki").press = MockResponse.Builder().body(Examples.text(answer)).build()
-            inbox.until { all -> queue(all).flatMap { it.cards }.any { it.item.id.endsWith(":old-flag") && it.enabled } }
-            val agent = agentTitle(inbox.machines.value.card("old-flag").item.agent)
-            inbox.pressOn("old-flag", "reply", "Drop it")
-            inbox.until { it.card("old-flag").run { enabled && press != null } }
-            assertEquals("while the card stays", emptyList<Unsent>(), inbox.machines.value.single().unsent)
-            server("enoki").drop("old-flag")
-            val unsent = inbox.until { it.single().unsent.isNotEmpty() }.single().unsent.single()
-            assertEquals(Unsent(1, agent, "Reply", reason, "Drop it"), unsent)
-            inbox.dismiss("enoki", unsent)
-            assertEquals(emptyList<Unsent>(), inbox.machines.value.single().unsent)
-        }
+    private fun keptOnceItsCardLeft(answer: String, reason: String) = following("enoki") { inbox ->
+        server("enoki").press = MockResponse.Builder().body(Examples.text(answer)).build()
+        val agent = agentTitle(inbox.read().card("old-flag").item.agent)
+        inbox.pressOn("old-flag", "reply", "Drop it")
+        inbox.until { it.card("old-flag").enabled }
+        assertEquals("while the card stays", emptyList<Unsent>(), inbox.machines.value.single().unsent)
+        server("enoki").drop("old-flag")
+        val unsent = inbox.until { it.single().unsent.isNotEmpty() }.single().unsent.single()
+        assertEquals(Unsent(1, agent, "Reply", reason, "Drop it"), unsent)
+        inbox.dismiss("enoki", unsent)
+        assertEquals(emptyList<Unsent>(), inbox.machines.value.single().unsent)
     }
+
+    @Test
+    fun `a stale press is kept, with its text, once its card left`() =
+        keptOnceItsCardLeft("act-result.stale.json", "nothing was done, because the card had changed")
+
+    @Test
+    fun `a failed press is kept, with its text, once its card left`() =
+        keptOnceItsCardLeft("act-result.error.json", "reply needs --text")
 
     @Test
     fun `a press that was done or lost leaves nothing behind its card`() {
