@@ -235,7 +235,9 @@ dnbg-inbox serve
 What `ls` prints and `act` returns are `protocol/item-list.schema.json` and
 `protocol/act-result.schema.json`. `serve` answers in the same two forms, a
 request it refuses or fails included, and takes a press as
-`protocol/act-request.schema.json`.
+`protocol/act-request.schema.json`, a registration as
+`protocol/register-request.schema.json` and its end as
+`protocol/unregister-request.schema.json`.
 
 ## Pushes to a phone
 

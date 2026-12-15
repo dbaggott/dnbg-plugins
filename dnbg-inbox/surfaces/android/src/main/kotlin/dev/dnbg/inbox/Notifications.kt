@@ -158,7 +158,7 @@ class Notifications(private val context: Context, private val file: File, privat
     fun end(host: String, card: String, label: String, outcome: Outcome) {
         val current = showing(host)[card] ?: return
         if (card !in known[host]?.ids.orEmpty()) return
-        val lost = if (outcome is Outcome.Lost) " Check whether it ran before you press again." else ""
+        val lost = if (outcome is Outcome.Lost) " Tap to see whether the card is still there." else ""
         val press = if (outcome is Outcome.Failed) Shown.State.NONE else Shown.State.ENDED
         post(current.copy(press = press, result = pressText(label, outcome) + lost, changed = now()))
     }
