@@ -15,7 +15,7 @@
 # post-tool, turn-start, turn-end), a `timeout` in seconds, and either `check`, a
 # harness-neutral check under hooks/checks/, or `run`, a hook script under
 # hooks/. A tool event's entry names the `capabilities` it fires on (shell,
-# file-edit, question, notify); an emitter leaves out an entry naming a
+# file-edit, question, fillable-question, notify); an emitter leaves out an entry naming a
 # capability its harness has no tool for. A session-start entry may name a
 # `source`.
 

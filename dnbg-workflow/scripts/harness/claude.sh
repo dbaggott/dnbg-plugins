@@ -43,7 +43,7 @@ harness_tool() {  # <capability>
   case "$1" in
     shell) echo Bash ;;
     file-edit) echo 'Edit|Write|NotebookEdit' ;;
-    question) echo AskUserQuestion ;;
+    question|fillable-question) echo AskUserQuestion ;;
     notify) echo PushNotification ;;
     *) return 1 ;;
   esac

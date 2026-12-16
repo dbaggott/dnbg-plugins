@@ -21,7 +21,10 @@
 #                                         or nothing
 #   harness_plugin_root                   the plugin's root directory
 #   harness_tool <capability>             the tool name, or names joined by `|`,
-#                                         for shell, file-edit, question, notify
+#                                         for shell, file-edit, question,
+#                                         fillable-question (a question tool
+#                                         whose prompt the inbox can fill in),
+#                                         notify
 #   harness_hook_dispatched <hook-json>   0 for the main session, 1 for a
 #                                         dispatched agent, from a hook's input
 #   harness_agent_id <id>                 0 when <id> has the shape of the
