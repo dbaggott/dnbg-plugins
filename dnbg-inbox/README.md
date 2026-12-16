@@ -328,7 +328,9 @@ dnbg-inbox/install-inbox.sh
 line restarts the server, which reads the key as it starts, and refuses one that
 other users of the machine can read. The key is a secret: make each machine its
 own rather than copy one, so that a lost machine's can be deleted alone. Without
-a key, the server serves the cards, sends nothing, and says so in its log. It
+a key, the server serves the cards, sends nothing, and says so in its log, and
+its cards change in the open app only when it is opened, after a press, and
+when you pull to refresh. It
 keeps the phones that registered in `~/.local/state/dnbg-inbox/phones.json`.
 
 The released app belongs to this repo's Firebase project, whose keys only its
