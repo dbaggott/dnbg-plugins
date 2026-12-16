@@ -13,6 +13,9 @@ type Picker struct {
 	Question string
 	// Options are the options a button can answer, in order.
 	Options []PickerOption
+	// Deadline says that the harness answers the picker itself before long,
+	// when its question counted down to that, without the time left.
+	Deadline string
 	// Digest names this exact picker: its question and every option it
 	// draws, those without a button included.
 	Digest string
@@ -44,9 +47,16 @@ type pickerLayout struct {
 	// line turns one screen line into the harness's own text, such as by
 	// dropping a frame drawn around it. Nil keeps the line.
 	line func(string) string
-	// footer reports whether the screen's last non-blank line is the hint
+	// footer reports whether the last non-blank line above any timer is the hint
 	// line the harness draws under a picker. A picker is only read there.
 	footer func(last string) bool
+	// timer matches the line the harness draws below the footer while it counts
+	// down to answering the picker itself. Nil means it draws none.
+	timer *regexp.Regexp
+	// countdown matches the sentence of a question that counts down to the same,
+	// which deadline says without the time. Nil means there is none.
+	countdown *regexp.Regexp
+	deadline  string
 	// cursor is the glyph that marks the selected option.
 	cursor string
 	// top reports whether a line is the top of the picker's question. A run
@@ -84,7 +94,8 @@ var multiSelectBox = regexp.MustCompile(`^\[.\] `)
 // read finds the picker at the bottom of a screen: numbered options 1 to n
 // above the footer, with the question above them. It reports false for any
 // other screen, including a multi-select picker, which one press cannot
-// answer.
+// answer. What counts down is in neither the question nor the digest, so the
+// picker stays the same one while the number changes.
 func (l pickerLayout) read(screen string) (Picker, bool) {
 	lines := strings.Split(screen, "\n")
 	for i, line := range lines {
@@ -93,8 +104,9 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 		}
 		lines[i] = strings.TrimRight(line, " \t")
 	}
-	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
-		lines = lines[:len(lines)-1]
+	lines = trimBlankEnd(lines)
+	if n := len(lines); n > 0 && l.timer != nil && l.timer.MatchString(strings.TrimSpace(lines[n-1])) {
+		lines = trimBlankEnd(lines[:n-1])
 	}
 	if len(lines) == 0 || !l.footer(strings.TrimSpace(lines[len(lines)-1])) {
 		return Picker{}, false
@@ -155,6 +167,10 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 	}
 
 	p := Picker{Question: strings.Join(question, "\n")}
+	if l.countdown != nil && l.countdown.MatchString(p.Question) {
+		p.Question = strings.Trim(l.countdown.ReplaceAllString(p.Question, "\n"), "\n")
+		p.Deadline = l.deadline
+	}
 	p.Digest = digest(append([]string{p.Question}, labels...)...)
 	draft := false
 	if l.box != nil && cursor > 0 {
@@ -179,6 +195,13 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 		return Picker{}, false
 	}
 	return p, true
+}
+
+func trimBlankEnd(lines []string) []string {
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
 }
 
 // option parses an option line: its number and text, and whether the cursor
@@ -218,10 +241,16 @@ func isLabel(labels ...string) func(string) bool {
 // footer says "Esc to cancel", or from 2.1.345 "esc to cancel". From 2.1.345
 // it may draw a "│" bar before a question's lines. "Type something." and,
 // from 2.1.345, "Type something else" type an answer, and "Chat about this"
-// leaves the picker.
+// leaves the picker. It can count down to blocking a permission prompt or,
+// with its askUserQuestionTimeout setting, to ending a question.
 var claudeCodePicker = pickerLayout{
-	line:     claudeCodeLine,
-	footer:   func(last string) bool { return strings.Contains(strings.ToLower(last), "esc to cancel") },
+	line:   claudeCodeLine,
+	footer: func(last string) bool { return strings.Contains(strings.ToLower(last), "esc to cancel") },
+	timer:  regexp.MustCompile(`^auto-continue in .+ · any key to stay$`),
+	// The sentence may wrap anywhere. Its time is "1:59" in Claude Code's docs.
+	countdown: regexp.MustCompile(`\s*` + strings.ReplaceAll(
+		`Claude Code will automatically block this request in [^,]+, to avoid holding up an unattended session\.?`, " ", `\s+`) + `\s*`),
+	deadline: "Claude Code will automatically block this request soon, to avoid holding up an unattended session.",
 	cursor:   "❯",
 	top:      isRule,
 	typed:    claudeCodeTyped,

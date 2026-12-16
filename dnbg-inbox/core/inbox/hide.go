@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/herdr"
 )
@@ -34,8 +35,17 @@ func hidden(t herdr.Terminal) Hidden {
 }
 
 // hides reports whether h hides item it at nowMs: a dismissal on the item's
-// own turn, or a snooze of the item or the agent that has not ended.
+// own turn, or a snooze of the item or the agent that has not ended. A blocked
+// card whose screen could not be read may be any of the agent's prompts, so a
+// snooze of one of them hides it.
 func (h Hidden) hides(it Item, nowMs int64) bool {
+	if it.screenErr != nil {
+		for key, until := range h.Snoozed {
+			if nowMs < until && strings.HasPrefix(key, KindBlocked+"-") {
+				return true
+			}
+		}
+	}
 	turn, dismissed := h.Dismissed[it.key]
 	return (dismissed && turn == it.turn) || nowMs < h.Snoozed[it.key] || nowMs < h.Agent
 }
