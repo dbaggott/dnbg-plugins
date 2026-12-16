@@ -115,12 +115,22 @@ func TestSend(t *testing.T) {
 		t.Errorf("err = %v, want ErrUnregistered", err)
 	}
 	status, answer = 503, `busy`
-	if err := f.Send(t.Context(), Message{}); err == nil || errors.Is(err, ErrUnregistered) || !strings.Contains(err.Error(), "503") {
+	if err := f.Send(t.Context(), Message{}); err == nil || errors.Is(err, ErrUnregistered) || errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "503") {
 		t.Errorf("err = %v, want one naming 503", err)
+	}
+	for _, status = range []int{400, 403} {
+		answer = `{"error":{"code":400,"message":"The registration token is not a valid FCM registration token"}}`
+		if err := f.Send(t.Context(), Message{}); !errors.Is(err, ErrRefused) {
+			t.Errorf("HTTP %d: err = %v, want ErrRefused", status, err)
+		}
+	}
+	status = 429
+	if err := f.Send(t.Context(), Message{}); errors.Is(err, ErrRefused) {
+		t.Errorf("HTTP 429: err = %v, want one to try again", err)
 	}
 
 	tokenStatus = 400
-	if err := newFirebase(key, web.URL).Send(t.Context(), Message{}); err == nil || !strings.Contains(err.Error(), "invalid_grant") || strings.Contains(err.Error(), key.PrivateKey[40:80]) {
+	if err := newFirebase(key, web.URL).Send(t.Context(), Message{}); !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "invalid_grant") || strings.Contains(err.Error(), key.PrivateKey[40:80]) {
 		t.Errorf("err = %v, want Google's refusal and nothing of the key", err)
 	}
 }

@@ -64,7 +64,7 @@ class ServerTest {
     }
 
     @Test
-    fun `a registration is refused or taken, and its end needs only an answer`() = runBlocking {
+    fun `a registration is refused or taken, and its end needs the server's ok or an older server's 404`() = runBlocking {
         val registration = wire.decodeFromString(RegisterRequest.serializer(), Examples.text("register-request.json"))
         web.enqueue(answer(200, Examples.text("act-result.json")))
         server.register(registration)
@@ -80,6 +80,8 @@ class ServerTest {
         web.takeRequest()
         assertEquals("/v2/unregister", web.takeRequest().url.encodedPath)
         web.enqueue(answer(502, "Tailscale could not reach the server"))
+        assertThrows(IOException::class.java) { runBlocking { server.unregister(end) } }
+        web.enqueue(answer(500, Examples.text("act-result.error.json")))
         assertThrows(IOException::class.java) { runBlocking { server.unregister(end) } }
         Unit
     }

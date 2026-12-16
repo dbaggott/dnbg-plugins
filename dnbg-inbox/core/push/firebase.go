@@ -112,7 +112,11 @@ func (f *Firebase) Send(ctx context.Context, m Message) error {
 			return ErrUnregistered
 		}
 	}
-	return fmt.Errorf("Firebase answered HTTP %d: %s", resp.StatusCode, failed.Error.Message)
+	err = fmt.Errorf("Firebase answered HTTP %d: %s", resp.StatusCode, failed.Error.Message)
+	if resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
+		return fmt.Errorf("%w: %w", ErrRefused, err)
+	}
+	return err
 }
 
 // sendError words a failure to reach Firebase or to get an access token
@@ -124,7 +128,7 @@ func sendError(err error) error {
 			Error string `json:"error"`
 		}
 		_ = json.Unmarshal(refused.Body, &answer)
-		return fmt.Errorf("Google refused this machine's Firebase key: HTTP %d %s", refused.Response.StatusCode, answer.Error)
+		return fmt.Errorf("%w: Google refused this machine's Firebase key: HTTP %d %s", ErrRefused, refused.Response.StatusCode, answer.Error)
 	}
 	return fmt.Errorf("could not send to Firebase: %w", err)
 }

@@ -194,7 +194,8 @@ func (p *Pusher) Run(ctx context.Context) {
 }
 
 // deliver sends d, trying again with growing pauses until it succeeds, a newer
-// event of its stream replaces it, or ctx ends. A phone that Firebase no
+// event of its stream replaces it, Firebase refuses it, its phone is dropped, or
+// ctx ends. A phone that Firebase no
 // longer has is dropped.
 func (p *Pusher) deliver(ctx context.Context, d delivery) {
 	s, err := newSealer(d.phone.PublicKey)
@@ -220,6 +221,9 @@ func (p *Pusher) deliver(ctx context.Context, d delivery) {
 		switch {
 		case err == nil:
 			return
+		case errors.Is(err, ErrRefused):
+			p.log.Warn("Firebase refused an event for a phone; not trying again", "kind", e.Kind, "error", err)
+			return
 		case errors.Is(err, ErrUnregistered):
 			p.log.Info("dropped a phone that is no longer registered with Firebase")
 			if err := p.phones.dropToken(d.phone.Token); err != nil {
@@ -238,8 +242,11 @@ func (p *Pusher) deliver(ctx context.Context, d delivery) {
 	}
 }
 
+// isLatest reports whether d is still to be sent: the latest of its stream,
+// for a phone still registered with that token.
 func (p *Pusher) isLatest(d delivery) bool {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.latest[d.stream] == d.n
+	latest := p.latest[d.stream] == d.n
+	p.mu.Unlock()
+	return latest && slices.ContainsFunc(p.phones.list(), func(ph inbox.RegisterRequest) bool { return ph.Token == d.phone.Token })
 }

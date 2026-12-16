@@ -48,3 +48,7 @@ func ReadKey(path string) (Key, error) {
 // ErrUnregistered is Firebase's answer for a phone whose token no longer
 // works, as after the app was removed from it.
 var ErrUnregistered = errors.New("the phone is no longer registered with Firebase")
+
+// ErrRefused is a send that Firebase or Google refused for a reason that
+// trying again does not change, such as a malformed token or a revoked key.
+var ErrRefused = errors.New("refused")

@@ -11,6 +11,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 
 private const val CHANNEL = "cards"
 private const val MAX_BUTTONS = 3
@@ -275,6 +276,13 @@ class Notifications(private val context: Context, private val now: () -> Long = 
         Uri.Builder().scheme("inbox").apply { parts.forEach(::appendPath) }.build()
 
     companion object {
-        fun shownIn(extras: Bundle?): Shown? = extras?.getString(EXTRA_SHOWN)?.let { wire.decodeFromString(Shown.serializer(), it) }
+        /** The notification in [extras], or null for one an earlier version of the app posted that this one can't read. */
+        fun shownIn(extras: Bundle?): Shown? = extras?.getString(EXTRA_SHOWN)?.let {
+            try {
+                wire.decodeFromString(Shown.serializer(), it)
+            } catch (_: SerializationException) {
+                null
+            }
+        }
     }
 }

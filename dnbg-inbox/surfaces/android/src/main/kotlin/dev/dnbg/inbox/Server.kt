@@ -104,14 +104,10 @@ class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient(
         if (status != 200) throw IOException(errorMessage(status, body))
     }
 
-    // A server that answers has dropped the phone, or never had it.
+    // A server too old to know the request never had the phone.
     override suspend fun unregister(request: UnregisterRequest) {
         val (status, body) = post("v2/unregister", wire.encodeToString(UnregisterRequest.serializer(), request))
-        try {
-            parseActResult(body)
-        } catch (e: SerializationException) {
-            throw IOException("HTTP $status", e)
-        }
+        if (status != 200 && status != 404) throw IOException(errorMessage(status, body))
     }
 
     private suspend fun post(path: String, json: String) =

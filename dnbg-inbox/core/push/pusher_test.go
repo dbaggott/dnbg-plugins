@@ -262,6 +262,33 @@ func TestAnUnregisteredPhoneIsDropped(t *testing.T) {
 	})
 }
 
+func TestARefusedSendOrADroppedPhoneEndsTheRetry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := start(t, newPhone(t, "p"))
+		h.list(t, nil)
+		tries := 0
+		h.fcm.setRefuse(func(Message) error { tries++; return fmt.Errorf("%w: HTTP 400", ErrRefused) })
+		h.list(t, []inbox.Item{card("t1", "w1")})
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if tries != 1 {
+			t.Errorf("a refused send was tried %d times", tries)
+		}
+
+		tries = 0
+		h.fcm.setRefuse(func(Message) error { tries++; return errors.New("Firebase is down") })
+		h.list(t, []inbox.Item{card("t1", "w2")})
+		if err := h.Unregister("p"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if tries != 1 {
+			t.Errorf("a dropped phone's send was tried %d times", tries)
+		}
+	})
+}
+
 func TestNoKeyNoSends(t *testing.T) {
 	p := NewPusher(&Phones{}, nil, machine, slog.New(slog.DiscardHandler))
 	p.Listed([]inbox.Item{card("t1", "w1")}, nil, 1)

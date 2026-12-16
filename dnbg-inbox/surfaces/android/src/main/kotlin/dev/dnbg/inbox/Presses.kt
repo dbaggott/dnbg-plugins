@@ -15,6 +15,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 
 /** A press made on a notification of [card] of [host]: [action], of the ask [ask] or of the card. */
 @Serializable
@@ -66,7 +67,13 @@ class NotificationPresses(private val folder: File, private val inbox: Inbox, pr
     suspend fun run(id: String) {
         val first = ready(id).renameTo(sent(id))
         if (!sent(id).exists()) return
-        val press = wire.decodeFromString(NotificationPress.serializer(), sent(id).readText())
+        val press = try {
+            wire.decodeFromString(NotificationPress.serializer(), sent(id).readText())
+        } catch (_: SerializationException) {
+            // Kept by an earlier version of the app, and sent or not: nothing can say which card it was on.
+            sent(id).delete()
+            return
+        }
         val outcome = if (first) {
             inbox.send(press)
         } else {

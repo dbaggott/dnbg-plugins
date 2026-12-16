@@ -299,12 +299,15 @@ func (s *Server) recompute(ctx context.Context) bool {
 	if ctx.Err() != nil {
 		return false
 	}
-	for _, u := range unread {
-		s.log.Info("could not read a terminal", "error", u)
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// While a terminal stays unreadable, the list is made again every
+	// retryDelay; it is logged once.
+	for _, u := range unread {
+		if !slices.Contains(s.unread, u.Address) {
+			s.log.Info("could not read a terminal", "error", u)
+		}
+	}
 	if err != nil && (s.listErr == nil || s.listErr.Error() != err.Error()) {
 		s.log.Warn("could not list the cards", "error", err)
 	}
