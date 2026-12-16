@@ -14,9 +14,9 @@ class PushService : FirebaseMessagingService() {
         message.data["push"]?.let(app::receive)
     }
 
-    // Firebase threw waiting pushes away, so the notifications can be missing
-    // or out of date.
-    override fun onDeletedMessages() = CatchUpWorker.start(this, app.inbox.machines.value.map { it.host })
+    // Firebase threw waiting events away, so the notifications can be missing
+    // or out of date until the app reads every list.
+    override fun onDeletedMessages() = app.notifications.missed()
 
     // Android lets the app run for only so long here. A machine not reached by
     // then is told when the app is next opened.

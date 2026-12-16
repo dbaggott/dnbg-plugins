@@ -11,20 +11,31 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
-/** A press made on a notification. */
+/** A press made on a notification of [card] of [host]: [action], of the ask [ask] or of the card. */
 @Serializable
 data class NotificationPress(
     val host: String,
-    val card: String,
-    /** The agent's title. */
-    val agent: String,
-    val button: CardButton,
-    /** What the operator typed or chose. */
-    val input: String? = null,
-)
+    val card: Item,
+    val ask: String? = null,
+    val action: Action,
+    /** The button's label. */
+    val label: String,
+    /** What the operator typed. */
+    val text: String? = null,
+    /** The option it answers with. */
+    val option: String? = null,
+) {
+    /** What the press sends. */
+    val input: Input
+        get() = when (action.input) {
+            "answers", "choices" -> Input(answers = listOf(Answer(ask!!, text?.takeIf { option == null }, option)))
+            else -> Input(text = text)
+        }
+}
 
 /**
  * The presses made on notifications, each in a file of [folder] from the press
@@ -33,13 +44,22 @@ data class NotificationPress(
  * was is never sent again.
  */
 class NotificationPresses(private val folder: File, private val inbox: Inbox, private val notifications: Notifications) {
-    /** Takes a press, and returns the id to [run] it by. */
+    /** Keeps a press, and returns the id to [run] it by. Throws IOException when it can't be kept, and then it is not sent. */
     fun accept(press: NotificationPress): String {
         val id = UUID.randomUUID().toString()
-        folder.mkdirs()
+        if (!folder.mkdirs() && !folder.isDirectory) throw IOException("could not make $folder")
         ready(id).replace(wire.encodeToString(NotificationPress.serializer(), press))
         return id
     }
+
+    /** Drops the press [id], which was kept and is not to be sent. */
+    fun drop(id: String) {
+        ready(id).delete()
+    }
+
+    /** The ids of the presses kept and not yet run, such as those of an app that Android ended. */
+    fun waiting(): List<String> =
+        folder.listFiles().orEmpty().map { it.name }.filter { it.endsWith(".ready") || it.endsWith(".sent") }.map { it.substringBeforeLast('.') }
 
     /** Sends the press [id], unless an earlier run did, and shows what came of it. */
     suspend fun run(id: String) {
@@ -49,10 +69,9 @@ class NotificationPresses(private val folder: File, private val inbox: Inbox, pr
         val outcome = if (first) {
             inbox.send(press)
         } else {
-            Outcome.Lost("Android stopped the app before the answer came")
+            Outcome.Lost("Android stopped the app before the answer came").also { inbox.ended(press, it) }
         }
-        inbox.keep(press, outcome)
-        notifications.end(press.host, press.card, press.button.label, outcome)
+        notifications.end(press.host, press.card, press.label, outcome)
         sent(id).delete()
     }
 
@@ -65,21 +84,19 @@ class PressReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as InboxApp
         val shown = Notifications.shownIn(intent.extras) ?: return
-        val button = shown.card.buttons.find { it.id == intent.getStringExtra(EXTRA_BUTTON) } ?: return
-        val input = when (button.input) {
-            "text" -> RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_TEXT)?.toString() ?: return
-            "duration" -> Notifications.SNOOZE
-            else -> null
+        val button = shown.buttons.getOrNull(intent.getIntExtra(EXTRA_BUTTON, -1)) ?: return
+        if (button.action.id == SNOOZE) return app.snooze(shown)
+        val text = if (button.typed) RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_TEXT)?.toString() ?: return else null
+        val press = NotificationPress(shown.host, shown.card, button.ask, button.action, button.label, text, button.option)
+        // Kept before the notification says it runs, so that a press that can't be kept says so.
+        val id = try {
+            app.presses.accept(press)
+        } catch (e: IOException) {
+            app.inbox.ended(press, Outcome.Failed("could not keep the press: ${e.text()}"))
+            return app.notifications.end(shown.host, shown.card, button.label, Outcome.Failed("could not keep the press: ${e.text()}"))
         }
-        if (!app.notifications.begin(shown, button)) return
-        val id = app.presses.accept(NotificationPress(shown.host, shown.card.id, shown.card.title, button, input))
-        // A receiver's own time is too short for a merge.
-        WorkManager.getInstance(context).enqueue(
-            OneTimeWorkRequestBuilder<PressWorker>()
-                .setInputData(workDataOf(PressWorker.ID to id))
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                .build(),
-        )
+        if (!app.notifications.begin(shown, button)) return app.presses.drop(id)
+        PressWorker.start(context, id)
     }
 }
 
@@ -92,5 +109,17 @@ class PressWorker(context: Context, parameters: WorkerParameters) : CoroutineWor
 
     companion object {
         const val ID = "press"
+
+        /** Runs the press [id]. A receiver's own time is too short for a merge. */
+        fun start(context: Context, id: String) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "press $id",
+                androidx.work.ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<PressWorker>()
+                    .setInputData(workDataOf(ID to id))
+                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    .build(),
+            )
+        }
     }
 }

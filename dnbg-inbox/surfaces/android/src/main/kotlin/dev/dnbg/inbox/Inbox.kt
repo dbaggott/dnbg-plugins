@@ -196,15 +196,20 @@ data class Machine(
      * what an earlier one on the same button left.
      */
     fun ended(press: NotificationPress, outcome: Outcome): Machine {
-        val text = press.text.takeIf { press.action.input == "text" }
-        val lost = outcome is Outcome.Lost && text != null
+        val typed = press.text?.takeIf { press.option == null }
+        val text = typed.takeIf { press.action.input == "text" }
+        val answers = given(press.card, press.input.answers.filter { it.text != null })
+        val lost = outcome is Outcome.Lost && typed != null
         val reason = undoneText(outcome) ?: if (lost) "no answer (${(outcome as Outcome.Lost).reason})" else null
-        val earlier = unsent.filter { it.on == press.card.id && it.ask == press.ask && it.action == press.action.id && it.reason != null }
+        // The key of the ask whose button it is, as Unsent has it: none for a button of the card.
+        val ask = press.ask.takeIf { press.card.actions.none { it.id == press.action.id } }
+        fun Unsent.onButton() = on == press.card.id && this.ask == ask && action == press.action.id
+        val earlier = unsent.filter { it.onButton() && it.reason != null }
         if (reason == null) return if (outcome is Outcome.Done) copy(unsent = unsent - earlier.toSet()) else this
         // A different text drafted in the app for the same button stays beside it.
-        val same = unsent.find { it.on == press.card.id && it.ask == press.ask && it.action == press.action.id && (it.text == text || it.reason != null) }
+        val same = unsent.find { it.onButton() && (it.reason != null || it.text == text && it.answers == answers) }
         val number = same?.number ?: ((unsent.maxOfOrNull { it.number } ?: 0) + 1)
-        val kept = Unsent(number, agentTitle(press.card.agent), press.ask, press.action.id, press.action.label, text, emptyList(), reason, press.card.id, lost)
+        val kept = Unsent(number, agentTitle(press.card.agent), ask, press.action.id, press.label, text, answers, reason, press.card.id, lost)
         return copy(unsent = unsent.filterNot { it.number == number } + kept)
     }
 
@@ -346,7 +351,10 @@ class Inbox(
                 val fresh = connection.fresh
                 connection.fresh = false
                 val wait = when (read(host, connection.server, fresh)) {
-                    false -> retry.also { retry = minOf(retry * 2, LAST_RETRY) }
+                    false -> {
+                        connection.fresh = connection.fresh || fresh
+                        retry.also { retry = minOf(retry * 2, LAST_RETRY) }
+                    }
                     true -> {
                         retry = FIRST_RETRY
                         val stillPressed = machine(host)?.list?.pressed.orEmpty().isNotEmpty()
@@ -440,11 +448,16 @@ class Inbox(
     suspend fun send(press: NotificationPress): Outcome {
         val connection = connection(press.host)
         val ask = press.card.asks.find { it.key == press.ask }
-        val outcome = connection.server.press(actRequest(press.card, ask, press.action, Input(text = press.text)))
-        change(press.host) { it.ended(press, outcome) }
+        val outcome = connection.server.press(actRequest(press.card, ask, press.action, press.input))
+        ended(press, outcome)
         connection.pressed = true
         connection.wake.trySend(Unit)
         return outcome
+    }
+
+    /** Keeps what came of [press], made on a notification. */
+    fun ended(press: NotificationPress, outcome: Outcome) {
+        change(press.host) { it.ended(press, outcome) }
     }
 
     /** Keeps what the operator has typed so far for [action] of [ask] on [item], which a press of it takes. */

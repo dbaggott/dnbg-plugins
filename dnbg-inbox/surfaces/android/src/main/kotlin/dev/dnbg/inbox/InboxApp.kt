@@ -1,28 +1,34 @@
 package dev.dnbg.inbox
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /** Holds the inbox and its notifications, so that a press outlives the screen it was made on. */
 class InboxApp : Application(), CoroutineScope by MainScope() {
     private val phone by lazy { Phone.load(File(filesDir, "phone.json")) }
 
-    val notifications by lazy { Notifications(this, File(filesDir, "notifications.json")) }
+    val notifications by lazy { Notifications(this) }
 
     val inbox by lazy {
         val http = OkHttpClient()
@@ -40,23 +46,36 @@ class InboxApp : Application(), CoroutineScope by MainScope() {
             return RegisterRequest(phone, pushToken(), Base64.encode(this@InboxApp.phone.publicKey))
         }
 
-        override fun listed(host: String, list: ItemList, seen: Boolean) = notifications.apply(host, list, seen)
+        override fun listed(host: String, list: ItemList) = notifications.listed(host, list)
 
         override fun removed(host: String) = notifications.forget(host)
     }
 
-    /** Opens a push, the base64 of a sealed [Push], and applies it to the notifications. */
+    override fun onCreate() {
+        super.onCreate()
+        // Presses that Android ended the app in the middle of.
+        presses.waiting().forEach { PressWorker.start(this, it) }
+    }
+
+    /** Opens a push, the base64 of a sealed [Event], and applies it. */
     fun receive(data: String) {
-        val push = try {
-            parsePush(phone.open(Base64.decode(data)).decodeToString())
+        val event = try {
+            parseEvent(phone.open(Base64.decode(data)).decodeToString())
         } catch (e: GeneralSecurityException) {
             return unreadable(e)
         } catch (e: IllegalArgumentException) {
-            // Not base64, not a push, or one of another version.
+            // Not base64, not an event, or one of another version.
             return unreadable(e)
         }
-        val machine = inbox.machines.value.find { it.host.equals(push.machine, ignoreCase = true) } ?: return
-        receive(machine.host, push, inbox, notifications, this)
+        val machine = inbox.machines.value.find { it.host.equals(event.machine, ignoreCase = true) } ?: return
+        receive(machine.host, event, inbox, notifications, this)
+    }
+
+    /** Snoozes the card of [shown] for an hour, from its notification. It makes no request. */
+    fun snooze(shown: Shown) {
+        notifications.remove(shown.host, shown.card.id)
+        val until = inbox.snooze(shown.host, shown.card, SNOOZE_MILLIS, shown.time)
+        SnoozeWorker.start(this, shown.host, shown.card.id, until)
     }
 
     private fun unreadable(e: Exception) {
@@ -65,18 +84,44 @@ class InboxApp : Application(), CoroutineScope by MainScope() {
 }
 
 /**
- * Applies [push] to the notifications of [host]. With the app in front, that
- * machine's list is read at once, in [scope], and a card that would notify
- * waits for it. Applied again after that read, the push is older than the list
- * unless the read failed or could not say anything of the card.
+ * Applies [event] of [host]. With the app in front, an event makes it read that
+ * machine's list at once, in [scope], and a card notifies only if that read
+ * fails.
  */
-fun receive(host: String, push: Push, inbox: Inbox, notifications: Notifications, scope: CoroutineScope) {
-    val inFront = inbox.inFront(host)
-    val news = notifications.apply(host, push, holdNew = inFront)
-    if (!news || !inFront) return
+fun receive(host: String, event: Event, inbox: Inbox, notifications: Notifications, scope: CoroutineScope) {
+    inbox.heard(host, event)
+    val snoozed = { inbox.machines.value.find { it.host == host }?.snoozes?.find { it.agent == event.about } }
+    if (!inbox.inFront(host)) return notifications.apply(host, event, snoozed())
     scope.launch {
-        inbox.readNow(host)
-        withContext(Dispatchers.IO) { notifications.apply(host, push) }
+        if (!inbox.readNow(host) && event.kind == Event.CARD) notifications.apply(host, event, snoozed())
+    }
+}
+
+/** Ends a snooze whose time is up: with the app in front, its card is back in the queue, and otherwise it notifies. */
+class SnoozeWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as InboxApp
+        val host = inputData.getString(HOST)!!
+        val snooze = app.inbox.takeSnooze(host, inputData.getString(CARD)!!) ?: return Result.success()
+        if (!app.inbox.inFront(host) && snooze.card != null) app.notifications.snoozeUp(host, snooze.card, snooze.time)
+        return Result.success()
+    }
+
+    companion object {
+        private const val HOST = "host"
+        private const val CARD = "card"
+
+        /** Ends the snooze of [card] of [host] at [until], in Unix milliseconds, without the network. */
+        fun start(context: Context, host: String, card: String, until: Long) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "snooze $host $card",
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<SnoozeWorker>()
+                    .setInputData(workDataOf(HOST to host, CARD to card))
+                    .setInitialDelay(maxOf(0, until - System.currentTimeMillis()), TimeUnit.MILLISECONDS)
+                    .build(),
+            )
+        }
     }
 }
 
