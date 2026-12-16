@@ -97,13 +97,17 @@ fun receive(host: String, event: Event, inbox: Inbox, notifications: Notificatio
     }
 }
 
+/** Ends the snooze of the card [id] of [host] if its time is up: with the app in front, the card is back in the queue, and otherwise it notifies. */
+fun snoozeUp(host: String, id: String, inbox: Inbox, notifications: Notifications) {
+    val snooze = inbox.takeSnooze(host, id) ?: return
+    if (!inbox.inFront(host) && snooze.card != null) notifications.snoozeUp(host, snooze.card, snooze.time)
+}
+
 /** Ends a snooze whose time is up: with the app in front, its card is back in the queue, and otherwise it notifies. */
 class SnoozeWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val app = applicationContext as InboxApp
-        val host = inputData.getString(HOST)!!
-        val snooze = app.inbox.takeSnooze(host, inputData.getString(CARD)!!) ?: return Result.success()
-        if (!app.inbox.inFront(host) && snooze.card != null) app.notifications.snoozeUp(host, snooze.card, snooze.time)
+        snoozeUp(inputData.getString(HOST)!!, inputData.getString(CARD)!!, app.inbox, app.notifications)
         return Result.success()
     }
 

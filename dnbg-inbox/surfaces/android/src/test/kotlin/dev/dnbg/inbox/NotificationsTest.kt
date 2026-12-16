@@ -366,17 +366,32 @@ class NotificationsTest {
     }
 
     @Test
-    fun `a snooze whose time is up notifies without the network, and not with the app in front`() {
+    fun `a snooze whose time is up notifies without the network, also for a card that never had a notification`() {
         Store(inboxFile).save(Saved(listOf(SavedMachine(HOST))))
-        process(FakeServer(Outcome.Done(null))) { inbox, _ ->
-            // Snoozed in the app, the card never had a notification.
+        val offline = object : Server by FakeServer(Outcome.Done(null)) {
+            override suspend fun cards(fresh: Boolean): ItemList = throw IOException("no network")
+        }
+        process(offline) { inbox, _ ->
             inbox.snooze(HOST, card("w1"), millis = 0, time = 5)
             delay(1)
-            val snooze = inbox.takeSnooze(HOST, card("w1").id)!!
-            notifications.snoozeUp(HOST, snooze.card!!, snooze.time)
+            snoozeUp(HOST, card("w1").id, inbox, notifications)
             assertEquals(card("w1").id, shown().card.id)
+            assertEquals(5L, shown().time)
             assertFalse(silent(showing().getValue("t1")))
-            assertNull(inbox.takeSnooze(HOST, card("w1").id))
+            assertTrue(inbox.machines.value.single().snoozes.isEmpty())
         }
+    }
+
+    @Test
+    fun `a snooze whose time is up with the app in front puts its card back in the queue and posts none`() = inFront { inbox, server ->
+        server.cards = { ItemList(items = listOf(card("w1")), time = 5) }
+        inbox.refresh()
+        inbox.machines.first { it.single().items.isNotEmpty() }
+        inbox.snooze(HOST, card("w1"), millis = 50)
+        assertTrue(inbox.machines.value.single().shown(System.currentTimeMillis()).isEmpty())
+        delay(60)
+        snoozeUp(HOST, card("w1").id, inbox, notifications)
+        assertTrue(showing().isEmpty())
+        assertEquals(listOf(card("w1").id), inbox.machines.value.single().shown(System.currentTimeMillis()).map { it.id })
     }
 }
