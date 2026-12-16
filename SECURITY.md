@@ -53,14 +53,15 @@ payload, records that the hook ran (below), and runs the script or check:
 | `checks/check-retrospectives.sh` | before every `Bash` | Reads the command string; **blocks** `write-retrospective.sh` while the `retrospectives` option is off. |
 | `checks/check-picker-notify.sh` | before every `PushNotification`, before and after every `AskUserQuestion` | Keeps a marker file saying whether a notification was called; **blocks** a main session's picker that no `PushNotification` call precedes. |
 | `checks/write-inbox-ask.sh` | at the end of every turn (`Stop`), the start of every turn (`UserPromptSubmit`), and a new or cleared session's start (`SessionStart`, `startup` and `clear`) | In a main session, whenever `hc` and `jq` are on `PATH`, whether or not the session runs under Herdr: lists every terminal of the Herdr server `hc` reaches with `hc ls`, and reads each one's foreground pid and `inbox.ask` label, other agents' included, with `hc get` until it finds the one whose foreground process group ran the hook (`ps -o pgid=` of the hook's parent). It then sets that terminal's label with `hc label`, and writes nothing when no terminal matches: at a turn's end, to what the turn's final message's closing line asks; at a turn's start, to say the turn has started; at a session's start, to an ended turn that asks nothing. Blocks nothing. |
+| `checks/write-inbox-prompt.sh` | before every `AskUserQuestion` | In a main session, whenever `hc` and `jq` are on `PATH`: finds the session's own terminal as `write-inbox-ask.sh` does, and sets its `inbox.prompt` label with `hc label` to the questions of the prompt, with their headers and their options' labels. Blocks nothing. |
 
 The `PreToolUse` and `PostToolUse` hooks see the tool payload for **every** call of those
 types, including in repos this project has nothing to do with, the `Stop`
 hook sees each turn's final message, and the `UserPromptSubmit` hook sees each
 prompt you submit, which it does not read.
 The adapter takes the event name, the tool name, the command string, the file
-path, `cwd`, `agent_id`, `session_id`, `prompt_id` and the final message out of
-it, and hands each check what it needs. The payload it gets after a picker also carries your answers, which
+path, a picker's questions, `cwd`, `agent_id`, `session_id`, `prompt_id` and the
+final message out of it, and hands each check what it needs. The payload it gets after a picker also carries your answers, which
 it does not read. None logs or forwards what it sees, and what they store is
 described below.
 
@@ -86,9 +87,9 @@ those.**
 Every binary they invoke is local text-processing, a basic file command or
 `git` — `jq`, `grep`, `sed`, `tr`, `awk` and `find` among them — and none of it reaches the network.
 The one exception is Herdr's `hc`, which talks to the Herdr server running your
-terminals: `write-inbox-ask.sh` calls it from any main session to read every
-terminal's foreground pid and `inbox.ask` label, and to set its own terminal's
-label.
+terminals: `write-inbox-ask.sh` and `write-inbox-prompt.sh` call it from any main
+session to read every terminal's foreground pid and labels, and to set its own
+terminal's label.
 Nothing in this project updates itself — what you installed is what runs until
 you update deliberately, so reviewing
 [`dnbg-workflow/hooks/`](dnbg-workflow/hooks/), with the

@@ -27,14 +27,8 @@
 # in its command, then its text; any other ask's, or a merge ask with no such
 # command, is the first PR URL in its text.
 #
-# The label goes on the live Herdr terminal whose foreground process group,
-# named by its leader's pid, is the one the process that ran this hook is in,
-# DNBG_HOOK_GROUP, and nowhere when there is none. The terminal is not read
-# from HC_TERMINAL_ID: a harness that runs every session's hooks in one shared
-# server, as Codex's background daemon does, passes on the environment of the
-# terminal that started the server, whatever session the hook belongs to. That
-# server runs in a process group of its own, so its hooks write nothing
-# (decisions 292-D2 and 292-D3).
+# The label goes on the Herdr terminal the hook's agent runs in, and nowhere when
+# there is none (lib-herdr.sh).
 #
 # Input is the hook adapters' (adapters/claude.sh): DNBG_HOOK_EVENT, turn-start,
 # turn-end or session-start; DNBG_HOOK_GROUP; at turn-end DNBG_HOOK_MESSAGE,
@@ -43,31 +37,21 @@
 # turn going, and a turn-start one refuses the prompt.
 
 [ "${DNBG_HOOK_DISPATCHED:-}" = 0 ] || exit 0
-case "${DNBG_HOOK_GROUP:-}" in ''|0*|*[!0-9]*) exit 0 ;; esac
-command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
+# shellcheck source=../lib-herdr.sh
+. "$(dirname "$0")/../lib-herdr.sh"
+herdr_terminal_of_group "${DNBG_HOOK_GROUP:-}" || exit 0
 
-# The terminal, its label's turn and whether that turn has ended, turn 0,
+# The label's turn, the next one, and whether that turn has ended: turn 0,
 # ended, when the label is not valid. A label with a pid other than the
 # terminal's foreground pid is another agent's, whose turn this agent cannot
-# end. The write carries the foreground pid, which is that group's id. The
-# terminals `hc ls` lists for each machine added to this one, as
-# `<machine>/<terminal>`, have that machine's pids, so they are left out as
-# the inbox core leaves them out.
-TERMINAL=
-while IFS= read -r address; do
-  STATE=$(hc get --json -- "$address" 2>/dev/null | jq -er --argjson group "$DNBG_HOOK_GROUP" '
-    select(.foreground.pid == $group)
-    | (.labels["inbox.ask"] // "" | fromjson? // {})
-    | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
-         and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
-         and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
-      then "\(.turn | floor) \(.turn | floor + 1) \(.ended or .pid != $group)" else "0 1 true" end') \
-    && { TERMINAL=$address; break; }
-done < <(hc ls --json 2>/dev/null | jq -r '
-  [.machines[]?.name | select(type == "string") | . + "/"] as $remote
-  | .terminals[]?.address | select(type == "string" and . != "")
-  | select(. as $a | all($remote[]; . as $p | $a | startswith($p) | not))')
-[ -n "$TERMINAL" ] || exit 0
+# end. The write carries the foreground pid, which is that group's id.
+STATE=$(jq -er --argjson group "$DNBG_HOOK_GROUP" '
+  (.labels["inbox.ask"] // "" | fromjson? // {})
+  | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
+       and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
+       and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
+    then "\(.turn | floor) \(.turn | floor + 1) \(.ended or .pid != $group)" else "0 1 true" end' \
+  <<<"$TERMINAL_STATE") || exit 0
 PID=$DNBG_HOOK_GROUP
 read -r TURN NEXT ENDED <<<"$STATE"
 

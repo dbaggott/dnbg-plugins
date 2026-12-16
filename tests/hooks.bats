@@ -690,7 +690,7 @@ prompt_payload() {  # <prompt> [agent-id]
 # that shell in a new group of its own, as Codex's daemon runs, and leaves
 # $TMP/group as the test wrote it. HC_TERMINAL_ID names t2, a terminal the hook
 # does not run in, which the writer does not read.
-run_inbox_hook() {  # <payload-file>
+run_inbox_hook() {  # <payload-file> [check]
   fake_hc
   local runner=(bash -c 'ps -o pgid= -p $$ | tr -d " " > "$1"; shift; "$@"; exit $?' _ "$TMP/group")
   [ -n "${RUNNER_OWN_GROUP:-}" ] \
@@ -699,7 +699,7 @@ run_inbox_hook() {  # <payload-file>
     env HC_TERMINAL_ID=t2 XDG_STATE_HOME="$TMP/state" HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" \
     PATH="$TMP/hc-bin:$PATH" HC_FAIL="${HC_FAIL:-}" HC_ASK="${HC_ASK-}" \
     ${HC_PID+HC_PID="$HC_PID"} ${HC_TERMS+HC_TERMS="$HC_TERMS"} \
-    "$HOOKS/adapters/claude.sh" check write-inbox-ask < "$1"
+    "$HOOKS/adapters/claude.sh" check "${2:-write-inbox-ask}" < "$1"
 }
 
 turn_end() {  # <message-file> [agent-id]
@@ -890,6 +890,50 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   done
 }
 
+# write-inbox-prompt: the question tool's pre-tool hook. payload.json under
+# tests/fixtures/inbox-prompt is what Claude Code 2.1.345 gave a hook on
+# AskUserQuestion, with its paths and ids replaced, and label.json the label
+# it writes, which the inbox core's TestDnbgPromptLabel validates.
+INBOX_PROMPT="$BATS_TEST_DIRNAME/fixtures/inbox-prompt"
+
+ask_prompt() {  # [jq filter on the payload]
+  jq -c "${1:-.}" "$INBOX_PROMPT/payload.json" > "$TMP/payload.json"
+  run_inbox_hook "$TMP/payload.json" write-inbox-prompt
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "prompt: writes the questions and the call's id of each prompt, a single one's included, in place of the last" {
+  ask_prompt
+  [[ "$(cat "$TMP/label")" == "t3 inbox.prompt="* ]]
+  jq -e --slurpfile want "$INBOX_PROMPT/label.json" '. == $want[0]' <<<"$(written_label)"
+  ask_prompt '.tool_input.questions |= .[:1] | .tool_use_id = "toolu_02"'
+  [ "$(written_label | jq -c '[.id, .questions[].text]')" = '["toolu_02","Which colour?"]' ]
+}
+
+@test "prompt: says when any of a question's options has a preview" {
+  ask_prompt '.tool_input.questions[1].options[1].preview = "+-+-+"'
+  [ "$(written_label | jq -c '[.questions[].preview]')" = '[false,true,false]' ]
+}
+
+@test "prompt: whatever fails, the question is asked and no label is written" {
+  local filter
+  for filter in 'del(.tool_input)' '.tool_input.questions = "x"' '.tool_input.questions[0].options = null' \
+    'del(.tool_use_id)' '.tool_use_id = "a:b"' '. + {agent_id: "a1", agent_type: "general-purpose"}'; do
+    ask_prompt "$filter"
+    [ ! -e "$TMP/label" ]
+  done
+  HC_FAIL=ls ask_prompt
+  HC_FAIL=get ask_prompt
+  HC_FAIL=label ask_prompt
+  HC_PID=31337 ask_prompt
+  [ ! -e "$TMP/label" ]
+}
+
+@test "only Claude Code's hook config writes the prompt label" {
+  [ "$(grep -rl write-inbox-prompt "$HOOKS/claude-hooks.json" "$HOOKS/codex-hooks.json" "$HOOKS/../hooks.json" \
+    "$BATS_TEST_DIRNAME/../opencode/hooks.json")" = "$HOOKS/claude-hooks.json" ]
+}
+
 @test "turn-end: a line saying nothing is owed has no asks" {
   local line
   for line in '**Your move:** nothing' '**Your move:** None.' '**Your move:** NOTHING!'; do
@@ -1027,6 +1071,11 @@ run_hook_without_jq() {  # <hook-script> <payload>
 
 @test "with jq missing, the turn-start hook does not refuse the prompt" {
   run_hook_without_jq write-inbox-ask.sh "$(prompt_payload next)"
+  [ "$status" -ne 2 ]
+}
+
+@test "with jq missing, the prompt hook does not block the question" {
+  run_hook_without_jq write-inbox-prompt.sh "$(cat "$INBOX_PROMPT/payload.json")"
   [ "$status" -ne 2 ]
 }
 

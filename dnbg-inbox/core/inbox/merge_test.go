@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // prProvider claims https://github.com/ URLs whose path holds /pull/ as
@@ -28,10 +26,8 @@ func (prProvider) Facts(context.Context, string) []Fact { return nil }
 type fakePerformer struct {
 	absent  bool
 	compose MergeCommand
-	// composeErr fails the composing.
-	composeErr error
-	res        ActResult
-	urls       []string
+	res     ActResult
+	urls    []string
 }
 
 func (p *fakePerformer) Installed() bool { return !p.absent }
@@ -40,7 +36,7 @@ func (p *fakePerformer) Compose(context.Context, string) (MergeCommand, error) {
 	if p.absent {
 		return MergeCommand{}, errors.New("no merge performer is installed; run setup")
 	}
-	return p.compose, p.composeErr
+	return p.compose, nil
 }
 
 func (p *fakePerformer) Merge(_ context.Context, url string) ActResult {
@@ -83,28 +79,42 @@ func TestMergeOffered(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: mergeLabel(t, c.writer, c.kind, c.subject)}))
 			p := &fakePerformer{absent: c.absent, compose: MergeCommand{Form: "plain", Command: "gh pr merge"}}
-			its, _, err := mergeInbox(f, p).Items(t.Context(), now)
-			if err != nil || len(its) != 1 {
-				t.Fatalf("items = %+v, %v", its, err)
+			its := withFacts(t, mergeInbox(f, p))
+			if len(its) != 1 {
+				t.Fatalf("items = %+v", its)
 			}
-			var merge *Action
-			for i := range its[0].Actions {
-				if its[0].Actions[i].ID == ActMerge {
-					merge = &its[0].Actions[i]
-				}
-			}
+			_, merge := its[0].button("m", ActMerge)
 			if (merge != nil) != c.want {
 				t.Fatalf("merge offered = %v, want %v", merge != nil, c.want)
 			}
-			if merge != nil && !reflect.DeepEqual(*merge, Action{ID: ActMerge, Label: "Merge", Kind: ActionEffect, Scope: ScopeItem}) {
+			if merge != nil && !reflect.DeepEqual(*merge, Action{ID: ActMerge, Label: "Merge", Kind: ActionEffect}) {
 				t.Errorf("merge = %+v", *merge)
 			}
 		})
 	}
 }
 
-// Without a performer, whether absent or never set, a merge card shows why in
-// place of its ask's command and is not offered Merge, so a press on it is
+// Merge stays on an ask whose pull request has nothing to merge yet, with the
+// reason as a fact, and pressing it gives the performer's reason.
+func TestMergeNotReady(t *testing.T) {
+	refused := ActResult{Version: ProtocolVersion, Result: ResultError, Message: "Not merged: not-approved"}
+	p := &fakePerformer{compose: MergeCommand{Form: FormNone, Reason: "not-approved"}, res: refused}
+	f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: mergeLabel(t, writer, KindMerge, mergePR)}))
+	in := mergeInbox(f, p)
+	a := withFacts(t, in)[0].Asks[0]
+	if want := []Fact{{Name: FactMerge, Value: "nothing to merge yet: not-approved"}}; !reflect.DeepEqual(a.Subject.Facts, want) || a.Command != "" {
+		t.Errorf("facts = %+v, command %q, want %+v and none", a.Subject.Facts, a.Command, want)
+	}
+	if got := actionIDs(a.Actions); !reflect.DeepEqual(got, []string{ActMerge}) {
+		t.Errorf("actions = %v, want Merge", got)
+	}
+	if res := in.Act(t.Context(), Press{ItemID: id("t1", "w7", askCardKey), Ask: "m", ActionID: ActMerge}); !reflect.DeepEqual(res, refused) {
+		t.Errorf("result = %+v, want %+v", res, refused)
+	}
+}
+
+// Without a performer, whether absent or never set, a merge ask shows why in
+// place of its command and is not offered Merge, so a press on it is
 // stale.
 func TestMergeWithoutPerformer(t *testing.T) {
 	for name, p := range map[string]Performer{"absent": &fakePerformer{absent: true}, "nil": nil} {
@@ -114,18 +124,14 @@ func TestMergeWithoutPerformer(t *testing.T) {
 			}})
 			f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: label}))
 			in := mergeInbox(f, p)
-			its, _, err := in.Items(t.Context(), now)
-			if err != nil || len(its) != 1 {
-				t.Fatalf("items = %+v, %v", its, err)
+			a := withFacts(t, in)[0].Asks[0]
+			if len(a.Actions) != 0 || a.Command != "" {
+				t.Errorf("actions %+v, command %q, want neither", a.Actions, a.Command)
 			}
-			it := its[0]
-			if it.Offers(ActMerge) || it.Ask.Command != "" {
-				t.Errorf("merge offered %v, command %q, want neither", it.Offers(ActMerge), it.Ask.Command)
-			}
-			if f := it.Subject.Facts; len(f) == 0 || f[len(f)-1].Name != FactMerge || !strings.Contains(f[len(f)-1].Value, "no merge performer is installed") {
+			if f := a.Subject.Facts; len(f) == 0 || f[len(f)-1].Name != FactMerge || !strings.Contains(f[len(f)-1].Value, "no merge performer is installed") {
 				t.Errorf("facts = %+v, want a merge fact saying no performer is installed", f)
 			}
-			if res := in.Act(t.Context(), Press{ItemID: id("t1", "w7", "m"), ActionID: ActMerge}, time.UnixMilli(now)); res.Result != ResultStale {
+			if res := in.Act(t.Context(), Press{ItemID: id("t1", "w7", askCardKey), Ask: "m", ActionID: ActMerge}); res.Result != ResultStale {
 				t.Errorf("result = %+v, want stale", res)
 			}
 		})
@@ -136,7 +142,7 @@ func TestMergePress(t *testing.T) {
 	want := ActResult{Version: ProtocolVersion, Result: ResultOK, Message: "Merged."}
 	m := &fakePerformer{res: want}
 	f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: mergeLabel(t, writer, KindMerge, mergePR)}))
-	res := mergeInbox(f, m).Act(t.Context(), Press{ItemID: id("t1", "w7", "m"), ActionID: ActMerge}, time.UnixMilli(now))
+	res := mergeInbox(f, m).Act(t.Context(), Press{ItemID: id("t1", "w7", askCardKey), Ask: "m", ActionID: ActMerge})
 	if !reflect.DeepEqual(res, want) {
 		t.Errorf("result = %+v, want the performer's %+v", res, want)
 	}
@@ -151,32 +157,8 @@ func TestMergePress(t *testing.T) {
 func TestMergeStaleRunsNothing(t *testing.T) {
 	m := &fakePerformer{}
 	f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: mergeLabel(t, writer, KindMerge, mergePR)}))
-	res := mergeInbox(f, m).Act(t.Context(), Press{ItemID: id("t1", "w6", "m"), ActionID: ActMerge}, time.UnixMilli(now))
+	res := mergeInbox(f, m).Act(t.Context(), Press{ItemID: id("t1", "w6", askCardKey), Ask: "m", ActionID: ActMerge})
 	if res.Result != ResultStale || len(m.urls) != 0 {
 		t.Errorf("result = %+v, merged %q", res, m.urls)
-	}
-}
-
-// A card is marked as having lost Merge to a failed read only when one did it.
-func TestMergeUnread(t *testing.T) {
-	for name, c := range map[string]struct {
-		p    *fakePerformer
-		want bool
-	}{
-		"composed":         {&fakePerformer{compose: MergeCommand{Form: "plain", Command: "gh pr merge"}}, false},
-		"nothing to merge": {&fakePerformer{compose: MergeCommand{Form: FormNone, Reason: "not approved"}}, false},
-		"GitHub unread":    {&fakePerformer{composeErr: context.DeadlineExceeded}, true},
-		"no performer":     {&fakePerformer{absent: true}, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: mergeLabel(t, writer, KindMerge, mergePR)}))
-			its, unread, err := mergeInbox(f, c.p).Items(t.Context(), now)
-			if err != nil || its[0].MergeUnread != c.want {
-				t.Errorf("MergeUnread = %v (%v), want %v", its[0].MergeUnread, err, c.want)
-			}
-			if named := slices.Equal(NewItemList(its, unread).Unread, []string{its[0].ID}); named != c.want {
-				t.Errorf("the list names the card as unread: %v, want %v", named, c.want)
-			}
-		})
 	}
 }

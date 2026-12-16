@@ -10,8 +10,15 @@ import (
 	"io"
 )
 
-// ProtocolVersion is the version of every JSON shape in dnbg-inbox/protocol/.
-const ProtocolVersion = 1
+// ProtocolVersion is the version of the JSON shapes in dnbg-inbox/protocol/
+// that the core and its surfaces exchange.
+const ProtocolVersion = 2
+
+// AskLabelVersion is the version of the `inbox.ask` label.
+const AskLabelVersion = 1
+
+// PromptLabelVersion is the version of the `inbox.prompt` label.
+const PromptLabelVersion = 1
 
 // ItemList is what `dnbg-inbox ls --json` prints and the server answers.
 type ItemList struct {
@@ -20,53 +27,28 @@ type ItemList struct {
 	// Pressed are the ids of the cards with a press this list does not
 	// reflect yet. Only the server sets it.
 	Pressed []string `json:"pressed,omitempty"`
-	// Revision grows with each changed list on its machine. Only the server
-	// sets it.
-	Revision int64 `json:"revision,omitempty"`
-	// Unread names what could not be read in full: a terminal by its address,
-	// and a merge card whose command could not be composed by its id.
-	Unread []string `json:"unread,omitempty"`
 }
 
-// NewItemList is the list of what Items returned.
-func NewItemList(items []Item, unread []UnreadTerminal) ItemList {
-	l := ItemList{Version: ProtocolVersion, Items: items}
-	for _, u := range unread {
-		l.Unread = append(l.Unread, u.Address)
-	}
-	for _, it := range items {
-		if it.MergeUnread {
-			l.Unread = append(l.Unread, it.ID)
-		}
-	}
-	return l
-}
-
-// Item is one ask of one agent's current turn.
+// Item is one agent's card.
 type Item struct {
 	// ID is ItemID's "<address>:<pid>:<turn>:<key>".
-	ID      string   `json:"id"`
-	Agent   Agent    `json:"agent"`
-	Ask     Ask      `json:"ask"`
-	Subject *Subject `json:"subject,omitempty"`
+	ID    string `json:"id"`
+	Agent Agent  `json:"agent"`
+	// Asks are what the card asks, at least one.
+	Asks []Ask `json:"asks"`
+	// Actions are the card's own buttons.
 	Actions []Action `json:"actions"`
 	// Source is SourceLabel or SourceStatus.
 	Source string `json:"source"`
-	// MergeUnread reports that the card would offer Merge, had its command
-	// been composed: reading GitHub failed. It says nothing about whether the
-	// pull request can be merged.
-	MergeUnread bool `json:"-"`
+	// Unread marks a blocked agent's card whose screen could not be read, so it
+	// may be any of the agent's prompts.
+	Unread bool `json:"unread,omitempty"`
 
-	// turn is the item's turn key, HerdrTurn or WriterTurn, a part of ID.
-	turn string
-	// key names what the item shows, the last part of ID.
-	key string
-	// provider is the subject provider that claimed Subject, if any.
-	provider SubjectProvider
-	// picker is the picker whose options are among Actions, if any.
+	// picker is the picker whose options are the ask's actions, if any.
 	picker *Picker
-	// screenErr is why the agent's screen could not be read, if it could not.
-	screenErr error
+	// prompt are the questions of the prompt the card answers as a whole, in
+	// the order of its asks, if it does.
+	prompt []PromptQuestion
 }
 
 // Agent is the terminal an item belongs to.
@@ -78,8 +60,8 @@ type Agent struct {
 	Status  string `json:"status"`
 }
 
-// Item sources: an ask from the agent's label, or a card made from Herdr's
-// status.
+// Item sources: a card made from the asks of the agent's label, or from
+// Herdr's status.
 const (
 	SourceLabel  = "label"
 	SourceStatus = "status"
@@ -96,13 +78,18 @@ const (
 	KindMerge    = "merge"
 )
 
-// Ask is what the operator is asked.
+// Ask is one thing the operator is asked.
 type Ask struct {
+	// Key names the ask on its card.
+	Key     string   `json:"key"`
 	Kind    string   `json:"kind"`
 	Text    string   `json:"text"`
 	Options []string `json:"options,omitempty"`
 	// Command is shown to the operator, never run.
-	Command string `json:"command,omitempty"`
+	Command string   `json:"command,omitempty"`
+	Subject *Subject `json:"subject,omitempty"`
+	// Actions are the buttons of this ask alone.
+	Actions []Action `json:"actions"`
 }
 
 // SubjectGitHubPR is the subject kind of a GitHub pull request.
@@ -129,26 +116,23 @@ const (
 	ActionEffect   = "effect"
 )
 
-// Action scopes: an item action acts on its own card, an agent action on
-// every card of the agent and is the same on each of them.
+// Inputs an effect takes from the operator at the press.
 const (
-	ScopeItem  = "item"
-	ScopeAgent = "agent"
+	// InputText is one text, passed to `act` as --text.
+	InputText = "text"
+	// InputAnswers is a text for each ask the operator answers, passed to `act`
+	// as --answer.
+	InputAnswers = "answers"
+	// InputChoices is an answer to every ask, one of its options, passed to
+	// `act` as --choose, or a text, passed as --answer.
+	InputChoices = "choices"
 )
 
-// Inputs an effect takes from the operator at the press, passed to `act` as
-// --text or --for.
-const (
-	InputText     = "text"
-	InputDuration = "duration"
-)
-
-// Action is a button on a card.
+// Action is a button of a card or of one of its asks.
 type Action struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
 	Kind  string `json:"kind"`
-	Scope string `json:"scope"`
 	// Input names what the press needs from the operator, if anything.
 	Input string `json:"input,omitempty"`
 	// Target is where a navigate action goes.
@@ -186,6 +170,31 @@ type LabelAsk struct {
 	ID string `json:"id,omitempty"`
 }
 
+// PromptLabel is the JSON an agent's workflow writes to the `inbox.prompt`
+// label just before its harness shows a prompt.
+type PromptLabel struct {
+	Version int    `json:"version"`
+	Writer  string `json:"writer"`
+	// Pid is as in AskLabel.
+	Pid int `json:"pid"`
+	// ID is the harness's id of the tool call that shows the prompt.
+	ID        string           `json:"id"`
+	Questions []PromptQuestion `json:"questions"`
+}
+
+// PromptQuestion is one question of a prompt.
+type PromptQuestion struct {
+	Text string `json:"text"`
+	// Header is the short name the harness draws for the question.
+	Header string `json:"header"`
+	// Options are the labels of the options its author gave.
+	Options []string `json:"options"`
+	// MultiSelect is whether it takes several answers.
+	MultiSelect bool `json:"multiSelect"`
+	// Preview is whether any of its options has a preview beside it.
+	Preview bool `json:"preview"`
+}
+
 // Results of `act`.
 const (
 	ResultOK    = "ok"
@@ -197,11 +206,23 @@ const (
 type ActRequest struct {
 	Item   string `json:"item"`
 	Action string `json:"action"`
+	// Ask is the key of the ask whose button it is, empty for a button of the
+	// card.
+	Ask string `json:"ask,omitempty"`
 	// Text is the text of an action whose input is InputText.
 	Text string `json:"text,omitempty"`
-	// For is a snooze's length in Go duration syntax; empty means
-	// DefaultSnooze.
-	For string `json:"for,omitempty"`
+	// Answers are those of an action whose input is InputAnswers or
+	// InputChoices.
+	Answers []Answer `json:"answers,omitempty"`
+}
+
+// Answer is the operator's answer to one ask of a card: a text or, where the
+// input is InputChoices, one of the ask's options.
+type Answer struct {
+	// Ask is the ask's key.
+	Ask    string `json:"ask"`
+	Text   string `json:"text,omitempty"`
+	Option string `json:"option,omitempty"`
 }
 
 // ActResult is what `dnbg-inbox act` prints and the server answers a press
@@ -210,54 +231,6 @@ type ActResult struct {
 	Version int    `json:"version"`
 	Result  string `json:"result"`
 	Message string `json:"message,omitempty"`
-}
-
-// RegisterRequest is a phone asking the server for this machine's cards.
-type RegisterRequest struct {
-	// Phone is the id the app made for itself.
-	Phone string `json:"phone"`
-	// Token is the phone's push token with Firebase.
-	Token string `json:"token"`
-	// PublicKey is what its pushes are sealed for, a Tink public keyset.
-	PublicKey []byte `json:"public_key"`
-}
-
-// UnregisterRequest is a phone that no longer wants this machine's cards.
-type UnregisterRequest struct {
-	Phone string `json:"phone"`
-}
-
-// Push is what a push holds: one change to a machine's cards, either Card or
-// Gone.
-type Push struct {
-	Version int `json:"version"`
-	// Machine is the machine's tailnet name.
-	Machine string `json:"machine"`
-	// Revision is that of the list the change came from.
-	Revision int64 `json:"revision"`
-	// Card is a card that is new or whose buttons changed.
-	Card *PushCard `json:"card,omitempty"`
-	// Gone are the ids of cards that are gone.
-	Gone []string `json:"gone,omitempty"`
-}
-
-// PushCard is what a card's notification shows, its texts cut short to fit
-// one.
-type PushCard struct {
-	ID string `json:"id"`
-	// Title and Where name the agent and its place, as Agent does.
-	Title   string   `json:"title"`
-	Where   string   `json:"where"`
-	Text    string   `json:"text"`
-	Command string   `json:"command,omitempty"`
-	Buttons []Button `json:"buttons"`
-}
-
-// Button is one of a card's own effect actions.
-type Button struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	Input string `json:"input,omitempty"`
 }
 
 // WriteJSON writes v as one line of JSON, as `ls --json` and `act` print it.

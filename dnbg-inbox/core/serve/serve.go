@@ -1,10 +1,9 @@
 // Package serve answers the inbox's cards and runs its presses over HTTP, for
 // a surface on another device. It decides nothing about cards: the list is
-// Inbox.Items' and a press is Inbox.Act's.
+// Inbox.Items' with Inbox.Read's facts, and a press is Inbox.Act's.
 package serve
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,7 +21,6 @@ import (
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/config"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/herdr"
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
-	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/push"
 )
 
 // Port is the localhost port the server listens on. install-inbox.sh
@@ -36,13 +34,13 @@ const (
 	ClientHeader = "Dnbg-Inbox-Client"
 )
 
+// FreshParam is the query parameter of a request for the cards that has their
+// facts read again.
+const FreshParam = "fresh"
+
 const (
-	// listInterval is how often the list is recomputed when nothing asks for
-	// it: nothing announces a change in GitHub's facts.
-	listInterval = time.Minute
 	// listTimeout bounds one recompute, so that a Herdr that hangs fails the
-	// list instead of leaving an old one served as current. It is well past
-	// inbox.FactsTimeout.
+	// list instead of leaving an old one served as current.
 	listTimeout = 30 * time.Second
 	// turnDelay is how long an agent may take to start its turn after a press
 	// that types into its terminal.
@@ -56,7 +54,7 @@ const (
 	pressTimeout = 4 * time.Minute
 	// readTimeout bounds how long a client may take to send a request.
 	readTimeout = 10 * time.Second
-	// maxBody bounds a request's JSON body.
+	// maxBody bounds a press's JSON body.
 	maxBody = 256 << 10
 )
 
@@ -65,22 +63,20 @@ type Server struct {
 	inbox  *inbox.Inbox
 	events herdr.Streamer
 	access config.Server
-	now    func() time.Time
 	log    *slog.Logger
-	// pusher is told of every list, and of each phone that registers.
-	pusher *push.Pusher
 
-	// wake holds at most one pending recompute.
-	wake chan struct{}
+	// wake holds at most one pending recompute, and read at most one pending
+	// reading of the subjects in due.
+	wake, read chan struct{}
 
-	// revised is the last list that got a revision of its own, as JSON without
-	// it, and revision that one. Only recompute uses them.
-	revised  []byte
-	revision int64
-
-	mu      sync.Mutex
-	list    inbox.ItemList
+	mu sync.Mutex
+	// items are the cards as last listed, without facts.
+	items   []inbox.Item
 	listErr error
+	// subjects are what the last good list has to read about its cards, and
+	// whether the next reading covers each. readings are what was read of them.
+	subjects map[inbox.SubjectRef]bool
+	readings map[inbox.SubjectRef]inbox.Reading
 	// presses are the ones the list does not reflect yet.
 	presses  map[*press]bool
 	stopping bool
@@ -93,17 +89,18 @@ type press struct {
 }
 
 // New returns the server for in, which follows events and answers only the
-// requests access allows. It refuses an access with a part missing. Run runs
-// pusher too.
-func New(in *inbox.Inbox, events herdr.Streamer, access config.Server, pusher *push.Pusher, now func() time.Time, log *slog.Logger) (*Server, error) {
+// requests access allows. It refuses an access with a part missing.
+func New(in *inbox.Inbox, events herdr.Streamer, access config.Server, log *slog.Logger) (*Server, error) {
 	if access.Login == "" || access.Host == "" {
 		return nil, errors.New("no operator's Tailscale login and machine name are recorded; run dnbg-inbox/install-inbox.sh --serve")
 	}
 	return &Server{
-		inbox: in, events: events, access: access, pusher: pusher, now: now, log: log,
-		wake:    make(chan struct{}, 1),
-		listErr: errors.New("the first list is not ready yet"),
-		presses: map[*press]bool{},
+		inbox: in, events: events, access: access, log: log,
+		wake:     make(chan struct{}, 1),
+		read:     make(chan struct{}, 1),
+		readings: map[inbox.SubjectRef]inbox.Reading{},
+		listErr:  errors.New("the first list is not ready yet"),
+		presses:  map[*press]bool{},
 	}, nil
 }
 
@@ -121,8 +118,8 @@ func (s *Server) Run(ctx context.Context, l net.Listener) error {
 	defer wg.Wait()
 	defer cancel()
 	wg.Go(func() { s.keepList(work) })
+	wg.Go(func() { s.keepFacts(work) })
 	wg.Go(func() { s.follow(work) })
-	wg.Go(func() { s.pusher.Run(work) })
 
 	srv := &http.Server{Handler: s, ReadTimeout: readTimeout, ErrorLog: slog.NewLogLogger(s.log.Handler(), slog.LevelInfo)}
 	served := make(chan error, 1)
@@ -138,11 +135,10 @@ func (s *Server) Run(ctx context.Context, l net.Listener) error {
 	return srv.Shutdown(context.WithoutCancel(ctx))
 }
 
-// keepList recomputes the list at start, at each wake, every listInterval, and
-// soon after a recompute that failed, until ctx ends. A wake during a recompute causes one more after it.
+// keepList recomputes the list at start, at each wake, and soon after a
+// recompute that failed, until ctx ends. A wake during a recompute causes one
+// more after it.
 func (s *Server) keepList(ctx context.Context) {
-	tick := time.NewTicker(listInterval)
-	defer tick.Stop()
 	for {
 		var retry <-chan time.Time
 		if !s.recompute(ctx) {
@@ -152,18 +148,98 @@ func (s *Server) keepList(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-s.wake:
-		case <-tick.C:
 		case <-retry:
 		}
 	}
 }
 
 // changed asks for a recompute.
-func (s *Server) changed() {
+func (s *Server) changed() { wake(s.wake) }
+
+func wake(c chan struct{}) {
 	select {
-	case s.wake <- struct{}{}:
+	case c <- struct{}{}:
 	default:
 	}
+}
+
+// keepFacts reads what is due whenever something is, apart from the list, until
+// ctx ends. What becomes due during a reading is read after it, also when that
+// reading covers it.
+func (s *Server) keepFacts(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.read:
+		}
+		s.mu.Lock()
+		var due []inbox.SubjectRef
+		for ref, is := range s.subjects {
+			if is {
+				due = append(due, ref)
+				s.subjects[ref] = false
+			}
+		}
+		s.mu.Unlock()
+		if len(due) == 0 {
+			continue
+		}
+		got := s.inbox.Read(ctx, due)
+		if ctx.Err() != nil {
+			return
+		}
+		s.mu.Lock()
+		for ref, r := range got {
+			if _, listed := s.subjects[ref]; listed {
+				s.readings[ref] = r
+			}
+		}
+		s.mu.Unlock()
+	}
+}
+
+// readAgain has the subjects that which picks read again.
+func (s *Server) readAgain(which func(inbox.SubjectRef) bool) {
+	s.mu.Lock()
+	for ref := range s.subjects {
+		if which(ref) {
+			s.subjects[ref] = true
+		}
+	}
+	s.mu.Unlock()
+	wake(s.read)
+}
+
+// readMergeAgain has every card about a pull request that card itemID asks to
+// merge read again.
+func (s *Server) readMergeAgain(itemID string) {
+	urls := map[string]bool{}
+	s.mu.Lock()
+	for ref := range s.subjects {
+		if ref.ItemID == itemID && ref.Merge {
+			urls[ref.URL] = true
+		}
+	}
+	s.mu.Unlock()
+	s.readAgain(func(ref inbox.SubjectRef) bool { return urls[ref.URL] })
+}
+
+// list takes items as the cards, and has what is new about them read. What was
+// read of the others stays. The caller holds mu.
+func (s *Server) list(items []inbox.Item) {
+	s.items = items
+	before := s.subjects
+	s.subjects = map[inbox.SubjectRef]bool{}
+	for _, ref := range inbox.Subjects(items) {
+		due, listed := before[ref]
+		s.subjects[ref] = due || !listed
+	}
+	maps.DeleteFunc(s.readings, func(ref inbox.SubjectRef, _ inbox.Reading) bool {
+		_, listed := s.subjects[ref]
+		return !listed
+	})
+	wake(s.read)
 }
 
 // follow asks for a recompute at every change Herdr reports, starting its
@@ -198,63 +274,34 @@ func (s *Server) recompute(ctx context.Context) bool {
 	}
 	s.mu.Unlock()
 
-	reading, cancel := context.WithTimeout(ctx, listTimeout)
+	list, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	items, unread, err := s.inbox.Items(reading, s.now().UnixMilli())
+	items, skipped, err := s.inbox.Items(list)
 	// Out of time, Items skips the terminals it did not reach.
 	if err == nil {
-		err = reading.Err()
+		err = list.Err()
 	}
 	if ctx.Err() != nil {
 		return false
 	}
-	for _, u := range unread {
-		s.log.Info("could not read a terminal", "error", u)
+	for _, e := range skipped {
+		s.log.Info("skipped a terminal", "error", e)
 	}
-	list := inbox.NewItemList(items, unread)
-	if err == nil {
-		s.revise(&list)
-	}
-	s.serveList(list, err, reflected)
-	// After it is served, so that a phone that a push makes read the list gets
-	// this one or a newer.
-	if err == nil && list.Revision != 0 {
-		s.pusher.Listed(list)
-	}
-	return err == nil
-}
 
-// revise gives l its revision: the last list's when the two are equal, and
-// otherwise the next. When that can't be saved, l has none.
-func (s *Server) revise(l *inbox.ItemList) {
-	data, err := json.Marshal(l)
-	if err == nil && !bytes.Equal(data, s.revised) {
-		var next int64
-		if next, err = s.pusher.NextRevision(); err == nil {
-			s.revised, s.revision = data, next
-		}
-	}
-	if err != nil {
-		s.log.Warn("could not save the list's revision, so phones are sent nothing until the next list", "error", err)
-		return
-	}
-	l.Revision = s.revision
-}
-
-// serveList makes list, or err, what the server answers. The list reflects the
-// presses reflected.
-func (s *Server) serveList(list inbox.ItemList, err error, reflected []*press) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil && (s.listErr == nil || s.listErr.Error() != err.Error()) {
 		s.log.Warn("could not list the cards", "error", err)
 	}
-	s.list, s.listErr = list, err
-	if err == nil {
-		for _, p := range reflected {
-			delete(s.presses, p)
-		}
+	s.listErr = err
+	if err != nil {
+		return false
 	}
+	s.list(items)
+	for _, p := range reflected {
+		delete(s.presses, p)
+	}
+	return true
 }
 
 // ServeHTTP answers a request from the operator's own app, and refuses any
@@ -265,14 +312,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.Method + " " + r.URL.Path {
-	case "GET /v1/cards":
+	case "GET /v2/cards":
+		// The answer is what is known now. The client's next request has what
+		// this one had read.
+		if r.URL.Query().Has(FreshParam) {
+			s.readAgain(func(inbox.SubjectRef) bool { return true })
+		}
 		s.cards(w)
-	case "POST /v1/act":
+	case "POST /v2/act":
 		s.act(w, r)
-	case "POST /v1/register":
-		s.register(w, r)
-	case "POST /v1/unregister":
-		s.unregister(w, r)
 	default:
 		fail(w, http.StatusNotFound, fmt.Errorf("no request %s %s", r.Method, r.URL.Path))
 	}
@@ -300,8 +348,7 @@ func (s *Server) allowed(r *http.Request) error {
 
 func (s *Server) cards(w http.ResponseWriter) {
 	s.mu.Lock()
-	list := s.list
-	list.Pressed = s.pressed()
+	list := inbox.ItemList{Version: inbox.ProtocolVersion, Items: inbox.WithReadings(s.items, s.readings), Pressed: s.pressed()}
 	err := s.listErr
 	s.mu.Unlock()
 	if err != nil {
@@ -312,28 +359,17 @@ func (s *Server) cards(w http.ResponseWriter) {
 }
 
 // pressed returns the ids of the cards with a press the list does not reflect
-// yet, the pressed card's own even when the list no longer has it. The caller
-// holds mu.
+// yet, also one the list no longer has. The caller holds mu.
 func (s *Server) pressed() []string {
 	ids := map[string]bool{}
 	for p := range s.presses {
 		ids[p.ItemID] = true
-		for _, it := range s.list.Items {
-			if p.Covers(it) {
-				ids[it.ID] = true
-			}
-		}
 	}
 	return slices.Sorted(maps.Keys(ids))
 }
 
 func (s *Server) act(w http.ResponseWriter, r *http.Request) {
-	var req inbox.ActRequest
-	var p inbox.Press
-	err := readBody(w, r, &req)
-	if err == nil {
-		p, err = req.Press()
-	}
+	p, err := readPress(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
@@ -347,7 +383,10 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	// A phone that loses signal must not stop a press halfway.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), pressTimeout)
 	defer cancel()
-	res := s.inbox.Act(ctx, p, s.now())
+	res := s.inbox.Act(ctx, p)
+	if p.ActionID == inbox.ActMerge {
+		s.readMergeAgain(p.ItemID)
+	}
 	status := http.StatusOK
 	if res.Result == inbox.ResultError {
 		status = http.StatusInternalServerError
@@ -383,50 +422,17 @@ func (s *Server) settle(p *press) {
 	s.changed()
 }
 
-func (s *Server) register(w http.ResponseWriter, r *http.Request) {
-	var req inbox.RegisterRequest
-	err := readBody(w, r, &req)
-	if err == nil {
-		err = push.Check(req)
-	}
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	s.registered(w, s.pusher.Register(req))
-}
-
-func (s *Server) unregister(w http.ResponseWriter, r *http.Request) {
-	var req inbox.UnregisterRequest
-	if err := readBody(w, r, &req); err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	s.registered(w, s.pusher.Unregister(req.Phone))
-}
-
-// registered answers a phone's registration or its end, which failed with err
-// if that is set.
-func (s *Server) registered(w http.ResponseWriter, err error) {
-	if err != nil {
-		s.log.Warn("could not save the registered phones", "error", err)
-		fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	answer(w, http.StatusOK, inbox.ActResult{Version: inbox.ProtocolVersion, Result: inbox.ResultOK})
-}
-
-// readBody reads r's body, one JSON value, into v.
-func readBody(w http.ResponseWriter, r *http.Request, v any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+func readPress(body io.Reader) (inbox.Press, error) {
+	var req inbox.ActRequest
+	dec := json.NewDecoder(body)
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
-		return fmt.Errorf("the request is not valid: %w", err)
+	if err := dec.Decode(&req); err != nil {
+		return inbox.Press{}, fmt.Errorf("the press is not valid: %w", err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return errors.New("the request is not valid: more than one JSON value")
+		return inbox.Press{}, errors.New("the press is not valid: more than one JSON value")
 	}
-	return nil
+	return req.Press()
 }
 
 // fail answers a request that was refused or failed, in the one form every

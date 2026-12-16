@@ -10,6 +10,19 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.55 — 2026-12-16
+
+In a Herdr terminal, a Claude Code prompt that asks several questions now tells
+the inbox all of them before it appears. `dnbg-inbox` then shows them on one
+card, and one Send answers the whole prompt. A prompt with a question that takes
+several answers, or with previews beside its options, still shows one question
+at a time.
+
+`dnbg-inbox` now shows one card for each agent, with everything its last turn
+asked. Update its command, its Herdr mod and its Android app together: an app or
+a mod and a machine on different versions say which one to update instead of
+showing cards.
+
 ## dnbg-workflow 2026.12.54 — 2026-12-14
 
 The inbox writer now labels only the Herdr terminal whose agent ran the hook. It no longer reads `HC_TERMINAL_ID`, which a process shared between sessions passes on from whichever terminal started it.

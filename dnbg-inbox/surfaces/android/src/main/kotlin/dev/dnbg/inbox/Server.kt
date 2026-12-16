@@ -14,7 +14,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSink
 
@@ -30,17 +29,14 @@ sealed interface Outcome {
 
 /** One machine's inbox server. */
 interface Server {
-    /** The machine's cards. Throws [IOException], whose message is for the operator, when they can't be read. */
-    suspend fun cards(): ItemList
+    /**
+     * The machine's cards, with their facts read again when [fresh]. Throws
+     * [IOException], whose message is for the operator, when they can't be read.
+     */
+    suspend fun cards(fresh: Boolean = false): ItemList
 
     /** Sends [request] once. */
     suspend fun press(request: ActRequest): Outcome
-
-    /** Asks for pushes of the machine's cards. Throws [IOException] unless the server took it. */
-    suspend fun register(request: RegisterRequest)
-
-    /** Ends them. Throws [IOException] when the server gave no answer. */
-    suspend fun unregister(request: UnregisterRequest)
 }
 
 /** The port install-inbox.sh publishes the server at. */
@@ -65,8 +61,8 @@ class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient(
         .callTimeout(PRESS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    override suspend fun cards(): ItemList {
-        val (status, body) = listClient.newCall(request("v1/cards").build()).answer()
+    override suspend fun cards(fresh: Boolean): ItemList {
+        val (status, body) = listClient.newCall(request("v2/cards", fresh).build()).answer()
         if (status != 200) throw IOException(errorMessage(status, body))
         return try {
             parseItemList(body)
@@ -78,7 +74,7 @@ class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient(
     override suspend fun press(request: ActRequest): Outcome {
         val body = OnceBody(wire.encodeToString(ActRequest.serializer(), request))
         val (status, answer) = try {
-            pressClient.newCall(request("v1/act").post(body).build()).answer()
+            pressClient.newCall(request("v2/act").post(body).build()).answer()
         } catch (e: IOException) {
             return Outcome.Lost(e.text())
         }
@@ -96,31 +92,14 @@ class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient(
         }
     }
 
-    override suspend fun register(request: RegisterRequest) {
-        val result = post("v1/register", wire.encodeToString(RegisterRequest.serializer(), request))
-        if (result.result != "ok") throw IOException(result.message)
-    }
-
-    override suspend fun unregister(request: UnregisterRequest) {
-        post("v1/unregister", wire.encodeToString(UnregisterRequest.serializer(), request))
-    }
-
-    /** The server's own answer. Tailscale answers for a server it can't reach, and that is none. */
-    private suspend fun post(path: String, json: String): ActResult {
-        val (status, body) = listClient.newCall(request(path).post(json.toRequestBody("application/json".toMediaType())).build()).answer()
-        return try {
-            parseActResult(body)
-        } catch (e: SerializationException) {
-            throw IOException("HTTP $status", e)
-        }
-    }
-
-    private fun request(path: String) = Request.Builder()
-        .url(base.newBuilder().addPathSegments(path).build())
+    private fun request(path: String, fresh: Boolean = false) = Request.Builder()
+        .url(base.newBuilder().addPathSegments(path).apply { if (fresh) addQueryParameter("fresh", null) }.build())
         .header("Dnbg-Inbox-Client", "android")
 
+    // An inbox of another version answers an error in its own version, which
+    // says which side to update.
     private fun errorMessage(status: Int, body: String) = try {
-        parseActResult(body).message
+        wire.decodeFromString<ActResult>(body).let { versionProblem(it.version) ?: it.message }
     } catch (_: SerializationException) {
         null
     } ?: "HTTP $status"

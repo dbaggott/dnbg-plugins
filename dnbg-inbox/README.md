@@ -1,8 +1,9 @@
 # dnbg-inbox
 
 An operator inbox for coding agents running under [Herdr](https://herdr.dev):
-a queue of cards, one per thing an agent's current turn asks of the operator,
-with buttons that act on it. Its design is
+a queue of cards, one for each agent that needs the operator, holding
+everything its current turn asks, with buttons that act on it and a box to
+answer each ask. Its design is
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 It is not a Claude Code plugin, and the marketplace does not list it.
@@ -19,11 +20,10 @@ It is not a Claude Code plugin, and the marketplace does not list it.
   - `act-result.schema.json`: what `dnbg-inbox act` prints, and the server's
     answer to a press or to a request it refuses or fails.
   - `act-request.schema.json`: a press sent to the server.
-  - `register-request.schema.json` and `unregister-request.schema.json`: a
-    phone asking the server for pushes, and no longer wanting them.
-  - `push.schema.json`: what a push to a phone holds, once opened.
   - `ask-label.schema.json`: the `inbox.ask` label an agent's workflow writes
     on its terminal to say what its turn asks.
+  - `prompt-label.schema.json`: the `inbox.prompt` label it writes before its
+    harness shows a prompt, with the prompt's questions.
 
 ## Harnesses
 
@@ -34,7 +34,8 @@ and on no terminal when none did, as for a hook run by a server shared
 between sessions in a process group of its own:
 
 - **Claude Code**: writes the contract at turn start, turn end, and a new or
-  cleared session's start. Claude Code runs `PreToolUse` on its question
+  cleared session's start, and the `inbox.prompt` label before each question
+  prompt, from `PreToolUse` on `AskUserQuestion`. Claude Code runs `PreToolUse` on its question
   tool, `AskUserQuestion`, before it shows a question, and `PermissionRequest`
   as it shows one, even with permissions bypassed, both with the questions and
   their options; at a permission prompt it runs `PermissionRequest` with the
@@ -115,9 +116,6 @@ name or login changes. The server logs to
 `~/Library/Logs/dnbg-inbox-server.log`. What it answers, and to whom, is in
 [`ARCHITECTURE.md`](ARCHITECTURE.md), "The press model".
 
-To notify a phone, the server also needs [a Firebase key](#notifications).
-Without one it serves the cards and sends nothing.
-
 To remove it:
 
 ```bash
@@ -141,19 +139,20 @@ module versions. `<dir>` is a folder on the login shell's `PATH`.
 
 ```bash
 dnbg-inbox ls [--json]
-dnbg-inbox act <item-id> <action-id> [--text <text>] [--for <duration>]
+dnbg-inbox act <item-id> <action-id> [--ask <key>] [--text <text>] [--answer <key>=<text>]... [--choose <key>=<option>]...
 dnbg-inbox serve
 ```
 
 `ls` prints the cards the agents on this machine have for you, and with
 `--json` the item list that
 [`protocol/item-list.schema.json`](protocol/item-list.schema.json) describes.
-`act` presses a card's button, named by the item and action ids `ls --json`
-prints: `--text` is the text for a button that takes some, Reply or a picker's
-"type your own answer" option, and `--for` a snooze's length in Go duration
-syntax, such as `15m` or `4h`, `1h` by default. It prints the result that
+`act` presses a button, named by the item and action ids `ls --json` prints,
+and for a button of one ask, that ask's key as `--ask`. `--text` is the text
+for a picker's "type your own answer" option. Reply takes an `--answer` for
+each ask you answer, and Answer, on a prompt with several questions, an
+`--answer` or a `--choose` with one of its options for every question. It prints the result that
 [`protocol/act-result.schema.json`](protocol/act-result.schema.json) describes,
-`"result":"stale"` when the card or the button is gone. `serve` runs
+`"result":"stale"` when the card, the ask or the button is gone. `serve` runs
 [the server](#the-server), which launchd does for you. A surface, such as the
 Herdr mod below, runs both for you.
 
@@ -162,17 +161,27 @@ An agent tells the inbox what it needs from you by writing the inbox contract,
 each card shows and which buttons it has, and how cards are named, hidden and
 pressed are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
+Answering several asks on a card sends the agent one message, in which each
+answer follows the whole text of the ask it answers, quoted. A card for a
+Claude Code prompt with several questions shows them all, each with its
+options to choose from and a box for another answer, and one Send fills in the
+whole prompt in the agent's terminal, from whichever question it is at. If
+the prompt is not where Send expects, because someone is answering it at the
+terminal, Send stops, says which questions it answered, and does not submit.
+A prompt with a question that takes several answers or shows previews still
+shows one question at a time.
+
 A card whose subject is a GitHub pull request shows the PR's title, state,
 review decision, checks, mergeable state, diff size and the issues it closes,
 read with your own `gh` login, and its reference opens it in the browser. A
 second press of a picker option before the agent redraws its screen types the
 option's number into the agent's input.
 
-A `merge` card about a GitHub pull request, from any agent, offers Merge when
-a merge performer is installed. When the inbox is listed, the card shows the
-merge command the performer composes from GitHub's state right then, in place
-of the one the agent wrote, or, when there is nothing to merge yet, why, with
-no Merge. With no performer installed, the card shows no command, and says to
+A `merge` ask about a GitHub pull request, from any agent, offers Merge
+whenever a merge performer is installed. When the inbox is listed, the ask
+shows the merge command the performer composes from GitHub's state right then,
+in place of the one the agent wrote, or, when there is nothing to merge yet,
+why. With no performer installed, the card shows no command, and says to
 run dnbg-workflow's setup. Pressing Merge runs the performer's `merge-pr.sh` with the PR's URL,
 under your own `gh` login, and it merges only when that composed merge works
 now; otherwise it merges nothing, and the result says why. What a performer is
@@ -189,9 +198,10 @@ convention enforces it in GitHub's allowed merge methods.
 
 ## The Herdr mod
 
-`surfaces/herdr-mod/` draws the queue in Herdr: one group per agent, with
-Jump and Snooze agent on its header, and the agent's cards beneath it, each
-with its buttons. Jump focuses the agent's pane, or, for an agent with none,
+`surfaces/herdr-mod/` draws the queue in Herdr: one card per agent, with
+Jump, Snooze and Dismiss beside the agent's name, then each ask with its own
+buttons and answer box, then Send. A snooze keeps the card away on this Mac
+until its time is up or the agent moves on. Jump focuses the agent's pane, or, for an agent with none,
 such as a sub-agent, peeks at it, where Keep gives it a tab. It runs
 `dnbg-inbox ls --json` on every machine that has an agent, and each machine's
 core reports only its own agents, leaving out those of any machine added to
@@ -247,9 +257,12 @@ herdr-app do layout.switch --name herdr-inbox
 ## The Android app
 
 `surfaces/android/` shows the cards of every machine that runs
-[the server](#the-server) as one queue, with the same buttons. While it is
-open, it asks each machine for its cards every two seconds. While it is closed,
-a card that arrives shows [a notification](#notifications).
+[the server](#the-server) as one queue, drawn as the mod draws them. A snooze
+there keeps the card away on the phone alone. While it is open, it asks each
+machine for its cards every two seconds, and has their facts read again when
+it comes to the front. It does not notify. The app and each machine's inbox
+are updated together: when their versions differ, the app says which to
+update instead of showing that machine's cards.
 
 To install it, on a phone with Android 12 or later, signed in to your tailnet:
 
@@ -259,7 +272,7 @@ To install it, on a phone with Android 12 or later, signed in to your tailnet:
    browser to install apps when Android asks.
 2. Open the app, type a machine's full Tailscale name, such as
    `mac.tail1234.ts.net`, and press Add. Machines, at the top, adds and
-   removes more. Allow notifications when Android asks.
+   removes more.
 
 To update it, install the newest release the same way. It installs over the
 old one and keeps your machines.
@@ -269,58 +282,10 @@ read and why the request failed, and with their buttons off. Jump opens the
 Herdr app and says which agent to look for, since Herdr has no link to one
 agent. The app never sends a press again by itself: when the answer is lost, it
 says so, and the card's buttons come back once the machine's list shows that the
-press did not settle it. When a card goes before your reply on it was sent, or
-after a press on it did nothing, a line at the top says so and keeps your text to
-copy until you dismiss it.
-
-### Notifications
-
-A card's notification shows its agent, the agent's place and the ask, which you
-expand to read beyond its start, with up to three of the card's buttons, which ask you to unlock the
-phone. A question with more choices than fit has none of them as buttons. Snooze
-is for an hour. Tapping the notification opens the card in the app. It goes away
-when the card is settled anywhere, and one you swipe away does not come back.
-While the app is in front, a card gets one only if the app cannot read its
-machine's list. Android shows about ten lines of an expanded notification, and
-the rest of a longer ask is in the app. When a pull request becomes ready to
-merge, its notification gains Merge, with the command above the ask. After a
-long time offline, Google can throw waiting notifications away. The app then
-reads the cards from each machine itself, so until it reaches a machine, that
-machine's notifications can be missing or out of date. A reply typed on a notification that got no answer is kept in the app,
-which warns that it may already have reached the agent.
-
-Notifications go through Google's Firebase Cloud Messaging, encrypted so that
-only your phone can read them. Each machine that runs the server needs a key to
-your Firebase project, in `~/.config/dnbg-inbox/firebase-key.json` (under
-`$XDG_CONFIG_HOME` when that is set):
-
-```bash
-gcloud auth login
-(umask 077 && gcloud iam service-accounts keys create ~/.config/dnbg-inbox/firebase-key.json --iam-account=<email>)
-gcloud auth revoke <Google account>
-dnbg-inbox/install-inbox.sh
-```
-
-`<email>` is the project's service account that may send messages. The last
-line restarts the server, which reads the key as it starts, and refuses one that
-other users of the machine can read. The key is a secret: make each machine its
-own rather than copy one, so that a lost machine's can be deleted alone. The
-server logs why it sends nothing.
-
-The released app belongs to this repo's Firebase project, whose keys only its
-owner can make. To get notifications from your own machines, build the app with
-a project of your own:
-
-1. Make a project in the [Firebase console](https://console.firebase.google.com),
-   on the free plan, and add two Android apps to it, `dev.dnbg.inbox` and
-   `dev.dnbg.inbox.debug`.
-2. Download its `google-services.json` over
-   `surfaces/android/google-services.json`. It is not a secret.
-3. In the same Google Cloud project, make a service account whose only right is
-   `cloudmessaging.messages.create`, through a custom role, and make each
-   machine a key as above.
-4. Build and install the app as below. Android installs no update signed with
-   another key, so remove a released app first.
+press did not settle it. A press that answered the agent takes its card away at
+once. When a card goes before your answers on it were sent, or after a press on
+it did nothing, a line at the top says so and keeps your answers to copy until
+you dismiss it.
 
 ## Develop
 
