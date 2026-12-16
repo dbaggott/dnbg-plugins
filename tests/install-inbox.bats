@@ -18,7 +18,7 @@ setup() {
   export HERDR_APP_HOME="$T/herdr-app" DNBG_INBOX_HERDR_APP="$T/Herdr.app"
   export DNBG_INBOX_BIN="$T/bin"
   mkdir -p "$DNBG_INBOX_HERDR_APP"
-  unset XDG_CONFIG_HOME GOBIN
+  unset XDG_CONFIG_HOME XDG_STATE_HOME GOBIN
 
   STUB="$T/stub"; mkdir -p "$STUB"
   cat > "$STUB/go" <<'SH'
