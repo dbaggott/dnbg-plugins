@@ -53,8 +53,8 @@ func ParseAskLabel(value string) (AskLabel, error) {
 	if err != nil {
 		return l, err
 	}
-	if version.Cmp(big.NewRat(ProtocolVersion, 1)) != 0 {
-		return l, fmt.Errorf("version %s, want %d", wire.Version, ProtocolVersion)
+	if version.Cmp(big.NewRat(AskLabelVersion, 1)) != 0 {
+		return l, fmt.Errorf("version %s, want %d", wire.Version, AskLabelVersion)
 	}
 	pid, err := number("pid", wire.Pid)
 	if err != nil {
@@ -77,7 +77,7 @@ func ParseAskLabel(value string) (AskLabel, error) {
 	if err := json.Unmarshal(wire.Ended, &ended); err != nil || string(wire.Ended) == "null" {
 		return l, fmt.Errorf("ended %s is not true or false", wire.Ended)
 	}
-	l = AskLabel{Version: ProtocolVersion, Writer: wire.Writer, Pid: int(pid.Num().Int64()), Turn: turn.Num().Uint64(), Ended: ended}
+	l = AskLabel{Version: AskLabelVersion, Writer: wire.Writer, Pid: int(pid.Num().Int64()), Turn: turn.Num().Uint64(), Ended: ended}
 	if l.Writer == "" {
 		return l, errors.New("writer is empty")
 	}

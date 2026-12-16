@@ -106,8 +106,8 @@ func TestPickerExample(t *testing.T) {
 	if err := json.Unmarshal(data, &example); err != nil {
 		t.Fatal(err)
 	}
-	it := items(t, blockedOn(readScreen(t, "screen-claude-code-ask.txt")), now)[0]
-	if got := example.Items[0]; !reflect.DeepEqual(got.Ask, it.Ask) || !reflect.DeepEqual(got.Actions[:4], it.Actions[:4]) {
+	it := items(t, blockedOn(readScreen(t, "screen-claude-code-ask.txt")))[0]
+	if got := example.Items[0]; !reflect.DeepEqual(got.Asks, it.Asks) {
 		t.Errorf("the example has\n%+v\nand the core answers\n%+v", got, it)
 	}
 }
@@ -124,15 +124,16 @@ func TestLsOutputValidates(t *testing.T) {
 		agent("t6", StateBlocked, 4, nil),
 		agent("t7", StateWorking, 4, map[string]string{AskLabelKey: writerLabel(t, 9, true)}),
 	)
+	f.unreadable["t4"] = "unavailable"
 	f.screens["t2"] = "done\n"
 	f.screens["t5"] = "failed\n"
 	f.screens["t6"] = readScreen(t, "screen-claude-code-question.txt")
-	its := items(t, f, now)
-	if len(its) != 9 {
-		t.Fatalf("got %d items, want 9", len(its))
+	its := items(t, f)
+	if len(its) != 7 {
+		t.Fatalf("got %d items, want 7", len(its))
 	}
 	options, typed := 0, 0
-	for _, a := range its[6].Actions {
+	for _, a := range its[5].Asks[0].Actions {
 		if strings.HasPrefix(a.ID, "option-") {
 			options++
 			if a.Input == InputText {

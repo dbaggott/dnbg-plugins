@@ -140,13 +140,23 @@ func agent(address, state string, turn uint64, labels map[string]string) herdr.T
 	}
 }
 
-func items(t *testing.T, f *fakeHC, nowMs int64) []Item {
+func items(t *testing.T, f *fakeHC) []Item {
 	t.Helper()
-	its, errs, err := f.inbox().Items(context.Background(), nowMs)
+	its, errs, err := f.inbox().Items(context.Background())
 	if err != nil || len(errs) != 0 {
 		t.Fatalf("Items: %v %v", err, errs)
 	}
 	return its
+}
+
+// withFacts lists the cards of in as `ls --json` does, with their facts.
+func withFacts(t *testing.T, in *Inbox) []Item {
+	t.Helper()
+	its, errs, err := in.Items(t.Context())
+	if err != nil || len(errs) != 0 {
+		t.Fatalf("Items: %v %v", err, errs)
+	}
+	return WithReadings(its, in.Read(t.Context(), Subjects(its)))
 }
 
 func ids(its []Item) []string {
