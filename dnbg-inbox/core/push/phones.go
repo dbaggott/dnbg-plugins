@@ -5,12 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
-	"time"
 
 	"github.com/dbaggott/dnbg-plugins/dnbg-inbox/core/inbox"
 )
@@ -24,38 +22,19 @@ func Check(r inbox.RegisterRequest) error {
 	return err
 }
 
-// sentCard is a card a phone was sent.
-type sentCard struct {
-	// Brought reports that a send of the card succeeded.
-	Brought bool `json:"brought"`
-	// Unanswered reports that a send of the card began and has not succeeded,
-	// so the phone may have it, with other buttons than Buttons.
-	Unanswered bool `json:"unanswered"`
-	// Buttons are the ids of its buttons at the last send that succeeded.
-	Buttons []string `json:"buttons"`
-}
-
-// phone is a registered phone and the cards it was sent that are not known to
-// be gone from it, by id.
-type phone struct {
-	inbox.RegisterRequest
-	Cards map[string]sentCard `json:"cards"`
-}
-
-// Phones are the registered phones and the last revision of this machine's
-// list, kept in a file that only this user can read.
+// Phones are the registered phones, kept in a file that only this user can
+// read. They are all that the server stores.
 type Phones struct {
 	path string
 
-	mu       sync.Mutex
-	all      []phone
-	revision int64
+	mu  sync.Mutex
+	all []inbox.RegisterRequest
 }
 
-// phonesFile is the file's form.
+// phonesFile is the file's form. A file of the branch's earlier design has
+// more fields, which are ignored.
 type phonesFile struct {
-	Phones   []phone `json:"phones"`
-	Revision int64   `json:"revision"`
+	Phones []inbox.RegisterRequest `json:"phones"`
 }
 
 // OpenPhones returns the phones kept in the file at path, none when there is
@@ -74,95 +53,66 @@ func OpenPhones(path string) (*Phones, error) {
 	if err := json.Unmarshal(data, &f); err != nil {
 		return p, fmt.Errorf("%s: %w", path, err)
 	}
-	p.all, p.revision = f.Phones, f.Revision
+	p.all = f.Phones
 	return p, nil
 }
 
-// Register adds r's phone, or replaces it. A phone that keeps its key still
-// has the cards it was sent.
+// Register adds r's phone, or replaces it. On an error nothing changes.
 func (p *Phones) Register(r inbox.RegisterRequest) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	i := p.find(r.Phone)
-	switch {
+	next := slices.Clone(p.all)
+	switch i := slices.IndexFunc(next, func(ph inbox.RegisterRequest) bool { return ph.Phone == r.Phone }); {
 	case i < 0:
-		p.all = append(p.all, phone{RegisterRequest: r})
-	case !slices.Equal(p.all[i].PublicKey, r.PublicKey):
-		p.all[i] = phone{RegisterRequest: r}
-	case p.all[i].Token == r.Token:
+		next = append(next, r)
+	case next[i].Token == r.Token && slices.Equal(next[i].PublicKey, r.PublicKey):
 		return nil
 	default:
-		p.all[i].Token = r.Token
+		next[i] = r
 	}
-	return p.save()
+	return p.replace(next)
 }
 
 // Unregister drops the phone with this id, if there is one.
 func (p *Phones) Unregister(id string) error {
-	return p.drop(func(ph phone) bool { return ph.Phone == id })
+	return p.drop(func(ph inbox.RegisterRequest) bool { return ph.Phone == id })
 }
 
 // dropToken drops the phone with this push token, unless it has registered
 // with another since.
 func (p *Phones) dropToken(token string) error {
-	return p.drop(func(ph phone) bool { return ph.Token == token })
+	return p.drop(func(ph inbox.RegisterRequest) bool { return ph.Token == token })
 }
 
-func (p *Phones) drop(which func(phone) bool) error {
+func (p *Phones) drop(which func(inbox.RegisterRequest) bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	before := len(p.all)
-	p.all = slices.DeleteFunc(p.all, which)
-	if len(p.all) == before {
+	next := slices.DeleteFunc(slices.Clone(p.all), which)
+	if len(next) == len(p.all) {
 		return nil
 	}
-	return p.save()
+	return p.replace(next)
 }
 
-// update changes the record of the cards that r's phone was sent, unless its
-// key has changed since.
-func (p *Phones) update(r inbox.RegisterRequest, change func(cards map[string]sentCard)) error {
+func (p *Phones) list() []inbox.RegisterRequest {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	i := p.find(r.Phone)
-	if i < 0 || !slices.Equal(p.all[i].PublicKey, r.PublicKey) {
-		return nil
+	return slices.Clone(p.all)
+}
+
+// replace saves next as the phones, and keeps them once that worked. The
+// caller holds mu.
+func (p *Phones) replace(next []inbox.RegisterRequest) error {
+	if err := p.save(next); err != nil {
+		return err
 	}
-	if p.all[i].Cards == nil {
-		p.all[i].Cards = map[string]sentCard{}
-	}
-	change(p.all[i].Cards)
-	return p.save()
+	p.all = next
+	return nil
 }
 
-// nextRevision returns a revision larger than every earlier one, once it is
-// saved. The time keeps it growing when the file was lost, and the last one
-// when the clock was set back.
-func (p *Phones) nextRevision(now time.Time) (int64, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.revision = max(p.revision+1, now.UnixMilli())
-	return p.revision, p.save()
-}
-
-func (p *Phones) list() []phone {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	all := slices.Clone(p.all)
-	for i := range all {
-		all[i].Cards = maps.Clone(all[i].Cards)
-	}
-	return all
-}
-
-// find returns the index of the phone with this id, or -1. The caller holds mu.
-func (p *Phones) find(id string) int {
-	return slices.IndexFunc(p.all, func(ph phone) bool { return ph.Phone == id })
-}
-
-// save replaces the file whole. The caller holds mu.
-func (p *Phones) save() error {
-	data, err := json.Marshal(phonesFile{p.all, p.revision})
+// save replaces the file whole with all.
+func (p *Phones) save(all []inbox.RegisterRequest) error {
+	data, err := json.Marshal(phonesFile{all})
 	if err != nil {
 		return err
 	}
