@@ -2,7 +2,7 @@
   "version": 2,
   "items": [
     {
-      "id": "t12:48810:w9:blocked-cfafa731",
+      "id": "t12:48810:w9:blocked-toolu_01Ji5ffsJxUe6PiJp8jKwGQg",
       "agent": { "address": "t12", "where": "orchard / 2", "title": "orchard", "harness": "claude-code", "status": "blocked" },
       "asks": [
         {
