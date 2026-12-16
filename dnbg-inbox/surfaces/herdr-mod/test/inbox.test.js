@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  aboveKey, actArgs, actionWeight, actOutcome, agentMachines, badgeText, bannerArgs, bannerGroup, bannerPlan, buttonBlock, groupByAgent, kindColor, machineOf, messageColor, navigation,
-  listPlaces, liveKeys, movedBlocks, notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, statusColor, subjectRef, whereLine,
+  aboveKey, actArgs, actionWeight, actOutcome, agentMachines, askKey, awake, badgeText, bannerArgs, bannerGroup, bannerPlan, boxPlan, buttonBlock, kindColor, listPlaces, liveSnoozes, machineOf, messageColor, movedBlocks, navigation, nextBox,
+  notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, SNOOZE_LENGTHS, snoozeFor, statusColor, subjectRef, toCards, whereLine,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -20,48 +20,107 @@ test("the protocol has examples to test against", () => {
 });
 
 for (const file of itemLists) {
-  test(`${file}: every item lands on one card under its agent`, () => {
+  test(`${file}: every agent has one card, with its asks`, () => {
     const items = parseItemList(read(file));
-    const groups = groupByAgent([{ machine: null, items }]);
-    assert.equal(groups.flatMap((g) => g.cards).length, items.length);
-    assert.equal(new Set(groups.map((g) => g.key)).size, groups.length);
-    for (const g of groups) {
-      for (const c of g.cards) assert.equal(c.item.agent.address, g.agent.address);
-    }
-  });
-
-  test(`${file}: agent actions once on the group, item actions on the card`, () => {
-    const items = parseItemList(read(file));
-    for (const g of groupByAgent([{ machine: null, items }])) {
-      const own = items.filter((i) => i.agent.address === g.agent.address);
-      assert.deepEqual(g.actions, own[0].actions.filter((a) => a.scope === "agent"));
-      assert.ok(g.actions.every((a) => a.scope === "agent"));
-      assert.equal(g.cards.length, own.length);
-      for (const c of g.cards) {
-        assert.deepEqual(c.actions, c.item.actions.filter((a) => a.scope === "item"));
-      }
+    const cards = toCards([{ machine: null, items }]);
+    assert.deepEqual(cards.map((c) => c.item), items);
+    assert.equal(new Set(cards.map((c) => c.agentKey)).size, cards.length);
+    for (const c of cards) {
+      assert.ok(c.item.asks.length > 0);
+      assert.ok(!c.item.actions.some((a) => a.id.startsWith("snooze")));
     }
   });
 }
 
-test("an agent's several asks are several cards under one group", () => {
-  const items = parseItemList(read("item-list.json"));
-  const g = groupByAgent([{ machine: null, items }]).find((g) => g.agent.address === "t12");
-  assert.deepEqual(g.cards.map((c) => c.item.id), ["t12:48810:w9:90aecfa2", "t12:48810:w9:old-flag"]);
-  assert.deepEqual(g.actions.map((a) => a.id), ["jump", "snooze-agent"]);
-  assert.equal(g.actionItem, "t12:48810:w9:90aecfa2");
+test("an agent's several asks are on its one card, each with its own buttons", () => {
+  const c = toCards([{ machine: "vps", items: parseItemList(read("item-list.json")) }]).find((c) => c.agentKey === "vps/t12");
+  assert.equal(c.key, "vps/t12:48810:w9:turn");
+  assert.deepEqual(c.item.asks.map((a) => askKey(c, a)), ["vps/t12:48810:w9:turn/90aecfa2", "vps/t12:48810:w9:turn/old-flag"]);
+  assert.deepEqual(c.item.asks.map((a) => a.actions.map((b) => b.id)), [["open", "merge"], []]);
 });
 
 test("the same terminal id on two machines is two agents", () => {
   const items = parseItemList(read("item-list.json")).filter((i) => i.agent.address === "t8");
-  const groups = groupByAgent([{ machine: null, items }, { machine: "vps", items }]);
-  assert.deepEqual(groups.map((g) => g.key), ["t8", "vps/t8"]);
-  assert.deepEqual(groups.map((g) => g.cards[0].key), ["t8:51234:22:blocked-b8140e27", "vps/t8:51234:22:blocked-b8140e27"]);
+  const cards = toCards([{ machine: null, items }, { machine: "vps", items }]);
+  assert.deepEqual(cards.map((c) => c.agentKey), ["t8", "vps/t8"]);
+  assert.deepEqual(cards.map((c) => c.key), ["t8:51234:22:blocked-b8140e27", "vps/t8:51234:22:blocked-b8140e27"]);
 });
 
-test("a list of another protocol version is refused", () => {
-  assert.throws(() => parseItemList(JSON.stringify({ version: 2, items: [] })), /version 1/);
+test("a list of another protocol version says which side to update", () => {
+  assert.throws(() => parseItemList(JSON.stringify({ version: 1, items: [] })), /older than this mod. Update dnbg-inbox there/);
+  assert.throws(() => parseItemList(JSON.stringify({ version: 3, items: [] })), /newer than this mod. Update the mod/);
+  assert.throws(() => parseItemList("{}"), /not an item list/);
   assert.throws(() => parseItemList("not json"));
+});
+
+// A card of agent t1: turn is its id's turn and key, blocked or unread as given.
+const cardOf = (turn, { blocked = false, unread, agent = "t1" } = {}) => toCards([{ machine: null, items: [{
+  id: `${agent}:7:${turn}`, agent: { address: agent }, asks: [{ key: "k", kind: blocked ? "blocked" : "question", text: "?" }], actions: [], ...(unread && { unread }),
+}] }])[0];
+const keys = (cards) => cards.map((c) => c.key);
+
+test("a snoozed card is away until its time is up, and no other card is", () => {
+  const card = cardOf("w1:turn"), other = cardOf("w1:turn", { agent: "t2" });
+  for (const [length, ms] of Object.entries(SNOOZE_LENGTHS)) {
+    const s = [snoozeFor(card, length, 1000)];
+    assert.deepEqual(keys(awake([card, other], liveSnoozes(s, [card, other], 1000 + ms - 1))), [other.key]);
+    assert.deepEqual(keys(awake([card, other], liveSnoozes(s, [card, other], 1000 + ms))), [card.key, other.key]);
+  }
+});
+
+test("a snooze ends when the agent has moved on", () => {
+  const card = cardOf("w1:turn"), next = cardOf("w2:turn");
+  const s = [snoozeFor(card, "4h", 0)];
+  assert.deepEqual(keys(awake([next], s)), [next.key]);
+  assert.deepEqual(liveSnoozes(s, [next], 1), []);
+});
+
+test("a snooze outlasts a list without its agent", () => {
+  const s = [snoozeFor(cardOf("w1:turn"), "4h", 0)];
+  assert.deepEqual(liveSnoozes(s, [], 1), s);
+  assert.deepEqual(liveSnoozes(s, [cardOf("w1:turn", { agent: "t2" })], 1), s);
+});
+
+test("a blocked card's snooze outlasts and hides an unread card of its agent alone", () => {
+  const unread = cardOf("3:blocked-b", { blocked: true, unread: true });
+  const s = [snoozeFor(cardOf("3:blocked-a", { blocked: true }), "4h", 0)];
+  assert.deepEqual(liveSnoozes(s, [unread], 1), s);
+  assert.deepEqual(awake([unread], s), []);
+  const elsewhere = cardOf("3:blocked-b", { blocked: true, unread: true, agent: "t2" });
+  assert.deepEqual(awake([elsewhere], s), [elsewhere]);
+  assert.deepEqual(liveSnoozes(s, [cardOf("3:blocked-c", { blocked: true })], 1), []);
+  assert.deepEqual(liveSnoozes([snoozeFor(cardOf("w1:turn"), "4h", 0)], [unread], 1), []);
+});
+
+test("a snoozed card loses its banner and gets one when the snooze ends", () => {
+  const card = cardOf("w1:turn"), s = [snoozeFor(card, "15m", 0)];
+  const p = bannerPlan({ delivered: new Set([bannerGroup(card.key)]), seen: new Set([card.key]), keys: keys(awake([card], s)), seed: new Set(), active: false });
+  assert.deepEqual(p.remove, [bannerGroup(card.key)]);
+  const ended = liveSnoozes(s, [card], SNOOZE_LENGTHS["15m"]);
+  assert.deepEqual(bannerPlan({ delivered: new Set(), seen: p.seen, keys: keys(awake([card], ended)), seed: new Set(), active: false }).post, [card.key]);
+});
+
+test("an answer box stays through a change of the list for as long as its ask is there", () => {
+  const items = parseItemList(read("item-list.json"));
+  const of = (items) => toCards([{ machine: null, items }]);
+  const first = boxPlan(new Map(), of(items));
+  assert.deepEqual(first.make.map((b) => b.key), ["t12:48810:w9:turn/90aecfa2", "t12:48810:w9:turn/old-flag"]);
+  const have = new Map(first.make.map((b) => [b.key, "typed"]));
+  assert.deepEqual(boxPlan(have, of([items[2], { ...items[2], id: "t9:1:w1:turn" }])), {
+    make: [{ key: "t9:1:w1:turn/90aecfa2", card: of([{ ...items[2], id: "t9:1:w1:turn" }])[0], ask: items[2].asks[0] },
+      { key: "t9:1:w1:turn/old-flag", card: of([{ ...items[2], id: "t9:1:w1:turn" }])[0], ask: items[2].asks[1] }],
+    free: [],
+  });
+  assert.deepEqual(boxPlan(have, of([{ ...items[2], asks: [items[2].asks[1]] }])), { make: [], free: ["t12:48810:w9:turn/90aecfa2"] });
+  assert.deepEqual(boxPlan(have, []).free, [...have.keys()]);
+});
+
+test("Enter goes to the next box without an answer, and sends when there is none", () => {
+  assert.equal(nextBox(["yes"], 0), -1);
+  assert.equal(nextBox(["yes", "", ""], 0), 1);
+  assert.equal(nextBox([" ", "", "no"], 2), 0);
+  assert.equal(nextBox(["", "b"], 1), 0);
+  assert.equal(nextBox(["a", "b"], 0), -1);
 });
 
 test("machines are those with an agent, by address", () => {
@@ -78,10 +137,10 @@ test("machines are those with an agent, by address", () => {
 });
 
 test("Jump goes to the terminal as Herdr here names it; Open to the URL", () => {
-  const jump = { id: "jump", kind: "navigate", scope: "agent", target: { terminal: "t2" } };
+  const jump = { id: "jump", kind: "navigate", target: { terminal: "t2" } };
   assert.deepEqual(navigation(null, jump), { terminal: "t2" });
   assert.deepEqual(navigation("vps", jump), { terminal: "vps/t2" });
-  const open = { id: "open", kind: "navigate", scope: "item", target: { url: "https://github.com/acme/api/pull/570" } };
+  const open = { id: "open", kind: "navigate", target: { url: "https://github.com/acme/api/pull/570" } };
   assert.deepEqual(navigation("vps", open), { url: "https://github.com/acme/api/pull/570" });
 });
 
@@ -93,10 +152,13 @@ test("Jump focuses an agent a pane shows and peeks at one no pane shows", () => 
   assert.equal(showCommand("t9", shown), "terminal.peek");
 });
 
-test("a press passes text as --text and a duration as --for", () => {
-  assert.deepEqual(actArgs("t2:6120:4:stopped-90686715", { id: "dismiss" }, null), ["act", "t2:6120:4:stopped-90686715", "dismiss"]);
-  assert.deepEqual(actArgs("t2:6120:4:stopped-90686715", { id: "reply", input: "text" }, "go on"), ["act", "t2:6120:4:stopped-90686715", "reply", "--text", "go on"]);
-  assert.deepEqual(actArgs("t2:6120:4:stopped-90686715", { id: "snooze", input: "duration" }, "15m"), ["act", "t2:6120:4:stopped-90686715", "snooze", "--for", "15m"]);
+test("a press names its ask, its text and its answers", () => {
+  const id = "t12:48810:w9:turn";
+  assert.deepEqual(actArgs(id, { action: { id: "dismiss" } }), ["act", id, "dismiss"]);
+  assert.deepEqual(actArgs(id, { ask: "a", action: { id: "merge" } }), ["act", id, "merge", "--ask", "a"]);
+  assert.deepEqual(actArgs(id, { ask: "p", action: { id: "option-4-x", input: "text" }, text: "a pear" }), ["act", id, "option-4-x", "--ask", "p", "--text", "a pear"]);
+  assert.deepEqual(actArgs(id, { action: { id: "reply", input: "answers" }, answers: [["a", "x=1"], ["b", "go on"]] }),
+    ["act", id, "reply", "--answer", "a=x=1", "--answer", "b=go on"]);
 });
 
 for (const file of actResults) {
@@ -145,8 +207,6 @@ test("the badge is the item count up to nine, 9+ past it, and null at zero", () 
   assert.equal(badgeText(9), "9");
   assert.equal(badgeText(10), "9+");
   assert.equal(badgeText(120), "9+");
-  const items = parseItemList(read("item-list.json"));
-  assert.equal(badgeText(groupByAgent([{ machine: null, items }]).flatMap((g) => g.cards).length), String(items.length));
 });
 
 test("an agent's status picks its theme color, error taking blocked's", () => {
@@ -220,19 +280,20 @@ test("a value starting with a property-list character is escaped, and nothing el
   assert.equal(notifierValue("plain [x]"), "plain [x]");
 });
 
-test("a banner shows the agent, where it runs and the ask's first line, under the card's group", () => {
-  const items = parseItemList(read("item-list.json"));
-  const g = groupByAgent([{ machine: "vps", items }])[0];
-  const c = g.cards[0];
-  const args = bannerArgs({ ...g, agent: { ...g.agent, title: "[bot] fix" } }, { ...c, item: { ...c.item, ask: { kind: "question", text: "Merge?\nmore" } } }, "click");
-  const opt = (name) => args[args.indexOf(name) + 1];
-  assert.equal(opt("-title"), "\\[bot] fix");
-  assert.equal(opt("-message"), "Merge?");
-  assert.equal(opt("-subtitle"), g.agent.where);
-  assert.equal(opt("-group"), bannerGroup(c.key));
-  assert.equal(opt("-activate"), "dev.herdr.app");
-  assert.equal(opt("-execute"), "click");
-  assert.ok(!bannerArgs(g, c, null).includes("-execute"));
+test("a banner shows the agent, where it runs and the first ask's first line, under the card's group", () => {
+  const c = toCards([{ machine: "vps", items: parseItemList(read("item-list.json")) }])[0];
+  const ask = { kind: "question", text: "Merge?\nmore" };
+  const withAsks = (asks) => ({ ...c, item: { ...c.item, agent: { ...c.item.agent, title: "[bot] fix" }, asks } });
+  const opt = (args, name) => args[args.indexOf(name) + 1];
+  const args = bannerArgs(withAsks([ask]), "click");
+  assert.equal(opt(args, "-title"), "\\[bot] fix");
+  assert.equal(opt(args, "-message"), "Merge?");
+  assert.equal(opt(bannerArgs(withAsks([ask, ask, ask]), null), "-message"), "Merge? (+2 more)");
+  assert.equal(opt(args, "-subtitle"), c.item.agent.where);
+  assert.equal(opt(args, "-group"), bannerGroup(c.key));
+  assert.equal(opt(args, "-activate"), "dev.herdr.app");
+  assert.equal(opt(args, "-execute"), "click");
+  assert.ok(!bannerArgs(c, null).includes("-execute"));
 });
 
 test("a banner's click shows the terminal through herdr-app, quoted for the shell", () => {
@@ -270,11 +331,6 @@ test("a copy's part is its props' button or panel, and whole otherwise", () => {
   assert.equal(part(undefined), "whole");
 });
 
-test("a published inbox's live keys are its groups' and their cards'", () => {
-  const groups = [{ key: "g1", cards: [{ key: "c1" }, { key: "c2" }] }, { key: "g2", cards: [] }];
-  assert.deepEqual([...liveKeys(groups)].sort(), ["c1", "c2", "g1", "g2"]);
-});
-
 test("a press settles once a fetch after its refresh request is published", () => {
   const marks = new Map([
     ["waiting", { settling: 3 }],
@@ -299,17 +355,10 @@ test("a GitHub subject reads as owner/repo #n, any other URL as itself", () => {
   assert.equal(subjectRef("https://github.com/acme/api/pull/570 is open"), "https://github.com/acme/api/pull/570 is open");
 });
 
-test("Merge is the primary button, Dismiss and Snooze quiet", () => {
+test("Merge is the primary button and comes first, the rest in the core's order", () => {
   assert.equal(actionWeight({ id: "merge" }), "primary");
-  assert.equal(actionWeight({ id: "dismiss" }), "quiet");
-  assert.equal(actionWeight({ id: "snooze" }), "quiet");
-  assert.equal(actionWeight({ id: "reply" }), "plain");
-});
-
-test("Merge comes first and the quiet buttons last, Snooze then Dismiss, the rest in the core's order", () => {
-  const ids = (xs) => orderActions(xs.map((id) => ({ id }))).map((a) => a.id);
-  assert.deepEqual(ids(["reply", "dismiss", "snooze", "open", "merge"]), ["merge", "reply", "open", "snooze", "dismiss"]);
-  assert.deepEqual(ids(["snooze", "reply", "dismiss"]), ["reply", "snooze", "dismiss"]);
+  assert.equal(actionWeight({ id: "option-1-x" }), "plain");
+  assert.deepEqual(orderActions([{ id: "b" }, { id: "a" }, { id: "merge" }]).map((a) => a.id), ["merge", "b", "a"]);
 });
 
 test("a subject's line names the issues it closes, by number in its own repository", () => {
