@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  aboveKey, actArgs, actionWeight, actOutcome, agentMachines, askKey, awake, badgeText, bannerArgs, bannerGroup, bannerPlan, boxPlan, buttonBlock, kindColor, listPlaces, liveSnoozes, machineOf, messageColor, movedBlocks, navigation, nextBox,
-  notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, showShellCommand, SNOOZE_LENGTHS, snoozeFor, statusColor, subjectRef, toCards, whereLine,
+  aboveKey, actArgs, actionWeight, actOutcome, agentMachines, askKey, awake, badgeText, bannerArgs, bannerGroup, bannerPlan, boxPlan, buttonBlock, canSend, filledIn, kindColor, listPlaces, liveSettled, liveSnoozes, machineOf, messageColor, movedBlocks, navigation, nextAsk,
+  notifierFailure, notifierValue, openAction, orderActions, part, pruneMarks, subjectLine, panelState, panelsWithInbox, parseBannerList, parseItemList, showCommand, settledBy, settledDue, settles, showShellCommand, SNOOZE_LENGTHS, snoozeFor, statusColor, subjectRef, takesChoices, toCards, TURN_DELAY_MS, unsettled, whereLine,
 } from "../inbox.js";
 
 const examples = fileURLToPath(new URL("../../../protocol/examples/", import.meta.url));
@@ -115,12 +115,83 @@ test("an answer box stays through a change of the list for as long as its ask is
   assert.deepEqual(boxPlan(have, []).free, [...have.keys()]);
 });
 
-test("Enter goes to the next box without an answer, and sends when there is none", () => {
-  assert.equal(nextBox(["yes"], 0), -1);
-  assert.equal(nextBox(["yes", "", ""], 0), 1);
-  assert.equal(nextBox([" ", "", "no"], 2), 0);
-  assert.equal(nextBox(["", "b"], 1), 0);
-  assert.equal(nextBox(["a", "b"], 0), -1);
+const card = (file) => toCards([{ machine: "vps", items: parseItemList(read(file)) }])[0];
+const asksOf = (c) => c.item.asks.map((a) => askKey(c, a));
+
+test("a reply sends the answers given, each with its ask, and needs one", () => {
+  const c = toCards([{ machine: "vps", items: parseItemList(read("item-list.json")) }]).find((c) => c.agentKey === "vps/t12");
+  const [first, second] = asksOf(c);
+  assert.equal(takesChoices(c), false);
+  assert.equal(canSend(c, filledIn(c, new Map(), new Map([[first, " \n"]]))), false);
+  const given = filledIn(c, new Map(), new Map([[first, ""], [second, "Drop it"]]));
+  assert.deepEqual(given, [{ ask: "old-flag", text: "Drop it" }]);
+  assert.equal(canSend(c, given), true);
+});
+
+test("a prompt takes an option or a text for each question, and is not sent while one is missing", () => {
+  const c = card("item-list.prompt.json");
+  const [colour, size] = asksOf(c);
+  assert.equal(takesChoices(c), true);
+  assert.deepEqual(boxPlan(new Map(), [c]).make.map((b) => b.key), [colour, size]);
+  assert.equal(canSend(c, filledIn(c, new Map([[colour, "Red"]]), new Map([[size, " "]]))), false);
+  const given = filledIn(c, new Map([[colour, "Red"]]), new Map([[size, "2 metres"]]));
+  assert.equal(canSend(c, given), true);
+  assert.deepEqual(actArgs(c.item.id, { action: sendAction(c), answers: given }),
+    ["act", c.item.id, "answer", "--choose", `${c.item.asks[0].key}=Red`, "--answer", `${c.item.asks[1].key}=2 metres`]);
+});
+const sendAction = (c) => c.item.actions.find((a) => a.input === "choices");
+
+test("Enter goes to the next ask without an answer, and sends when there is none", () => {
+  const c = { item: { asks: [{ key: "a" }, { key: "b" }, { key: "c" }] } };
+  const next = (given, from) => nextAsk(c, given.map((ask) => ({ ask, text: "x" })), from)?.key;
+  assert.equal(next(["a"], "a"), "b");
+  assert.equal(next(["a", "b"], "a"), "c");
+  assert.equal(next(["b", "c"], "c"), "a");
+  assert.equal(next(["a"], undefined), "b");
+  assert.equal(next(["a", "b", "c"], "a"), undefined);
+});
+
+test("every press but Merge settles its card", () => {
+  for (const id of ["reply", "answer", "dismiss", "option-1-x"]) assert.equal(settles({ id }), true);
+  assert.equal(settles({ id: "merge" }), false);
+});
+
+test("a settled card is off before any new list, and an older list does not bring it back", () => {
+  const c = cardOf("w1:turn"), other = cardOf("w1:turn", { agent: "t2" });
+  const s = [settledBy(c, 5000)];
+  assert.deepEqual(keys(unsettled([c, other], s, {})), [other.key]);
+  // Fetches that began before the press ended, and before the agent had time to start its turn.
+  for (const began of [4000, 5000, 5000 + TURN_DELAY_MS - 1]) {
+    assert.deepEqual(keys(unsettled([c, other], s, { "": began })), [other.key]);
+    assert.deepEqual(liveSettled(s, { "": began }), s);
+  }
+});
+
+test("the first list that reflects the press decides about its card, also when it still has it", () => {
+  const c = cardOf("w1:turn"), s = [settledBy(c, 5000)], read = { "": 5000 + TURN_DELAY_MS };
+  assert.deepEqual(keys(unsettled([c], s, read)), [c.key]);
+  assert.deepEqual(liveSettled(s, read), []);
+});
+
+test("a settled card waits for a good fetch of its own machine", () => {
+  const s = [settledBy({ key: "vps/t1:7:w1:turn", machine: "vps" }, 5000)];
+  assert.deepEqual(liveSettled(s, { "": 9000, lab: 9000 }), s);
+  assert.deepEqual(liveSettled(s, { vps: 9000 }), []);
+});
+
+test("a settled card asks for one fetch, once that can reflect the press", () => {
+  const s = [settledBy(cardOf("w1:turn"), 5000)], from = 5000 + TURN_DELAY_MS;
+  assert.equal(settledDue([], 0, 9000), false);
+  assert.equal(settledDue(s, 4000, from - 1), false);
+  assert.equal(settledDue(s, 5500, from), true);
+  assert.equal(settledDue(s, from, from + 2000), false);
+});
+
+test("a card that returns after it was settled gets a banner", () => {
+  const c = cardOf("w1:turn"), s = [settledBy(c, 0)];
+  const off = bannerPlan({ delivered: new Set(), seen: new Set([c.key]), keys: keys(unsettled([c], s, {})), seed: new Set(), active: false });
+  const back = keys(unsettled([c], s, { "": TURN_DELAY_MS }));
+  assert.deepEqual(bannerPlan({ delivered: new Set(), seen: off.seen, keys: back, seed: new Set(), active: false }).post, [c.key]);
 });
 
 test("machines are those with an agent, by address", () => {
@@ -157,21 +228,16 @@ test("a press names its ask, its text and its answers", () => {
   assert.deepEqual(actArgs(id, { action: { id: "dismiss" } }), ["act", id, "dismiss"]);
   assert.deepEqual(actArgs(id, { ask: "a", action: { id: "merge" } }), ["act", id, "merge", "--ask", "a"]);
   assert.deepEqual(actArgs(id, { ask: "p", action: { id: "option-4-x", input: "text" }, text: "a pear" }), ["act", id, "option-4-x", "--ask", "p", "--text", "a pear"]);
-  assert.deepEqual(actArgs(id, { action: { id: "reply", input: "answers" }, answers: [["a", "x=1"], ["b", "go on"]] }),
+  assert.deepEqual(actArgs(id, { action: { id: "reply", input: "answers" }, answers: [{ ask: "a", text: "x=1" }, { ask: "b", text: "go on" }] }),
     ["act", id, "reply", "--answer", "a=x=1", "--answer", "b=go on"]);
 });
 
 for (const file of actResults) {
-  test(`${file}: stale refetches; any other result's message goes on the card with its result`, () => {
+  test(`${file}: its message goes on the card with its result, and stale refetches`, () => {
     const stdout = read(file);
     const { result, message } = JSON.parse(stdout);
     const outcome = actOutcome({ code: result === "error" ? 1 : 0, stdout, stderr: "" });
-    if (result === "stale") {
-      assert.deepEqual(outcome, { result: "stale", refetch: true, message: null });
-    } else {
-      assert.equal(outcome.result, result);
-      assert.equal(outcome.message, message ?? null);
-    }
+    assert.deepEqual(outcome, { result, refetch: result !== "error", message: message ?? null });
   });
 }
 

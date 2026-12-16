@@ -10,7 +10,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, run, panes, terminals, theme, setBadge, checking, home, window, props, layout, shared, setShared, settings } from "herdr";
-import { aboveKey, actArgs, actionWeight, actOutcome, agentMachines, agentsKey, askKey, awake, badgeText, bannerArgs, bannerGroup, bannerPlan, boxPlan, buttonBlock, kindColor, listPlaces, liveSnoozes, messageColor, movedBlocks, navigation, nextBox, notifierFailure, openAction, orderActions, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, replyOf, SETTLE_MS, showCommand, showShellCommand, SNOOZE_LENGTHS, snoozeFor, statusColor, subjectLine, subjectRef, toCards, whereLine } from "./inbox.js";
+import { aboveKey, actArgs, actionWeight, actOutcome, agentMachines, agentsKey, askKey, awake, badgeText, bannerArgs, bannerGroup, bannerPlan, boxPlan, buttonBlock, canSend, filledIn, kindColor, listPlaces, liveSettled, liveSnoozes, machineKey, messageColor, movedBlocks, navigation, nextAsk, notifierFailure, openAction, orderActions, PANEL_ID, panelState, panelsWithInbox, parseBannerList, parseItemList, part, pruneMarks, sendOf, SETTLE_MS, settledBy, settledDue, settles, showCommand, showShellCommand, SNOOZE_LENGTHS, snoozeFor, statusColor, subjectLine, subjectRef, takesChoices, toCards, unsettled, whereLine } from "./inbox.js";
 
 // For the facts the core reads from GitHub, which no terminal change announces.
 const SLOW_REFRESH_MS = 60000;
@@ -28,7 +28,8 @@ const NOT_STARTED_HINT = "If dnbg-inbox is not installed there, install it into 
 const NOTIFIER_MISSING = "No banners: the notifier is not installed. Run dnbg-inbox/surfaces/herdr-mod/notifier.sh, as dnbg-inbox/README.md says.";
 const HERDR_APP_MISSING = "Banners can't show their agent: herdr-app is not on the login-shell PATH.";
 // The running copy's last fetch, for the drawing copies: { cards, failures,
-// notices, asked }, where asked is the refresh request the fetch started after.
+// notices, asked, read }, where asked is the refresh request the fetch started
+// after, and read when the last good one of each machine began, by machineKey.
 const STATE_KEY = "dnbg-inbox.state";
 // A drawing copy's request for a fetch, a number it counts up.
 const REFRESH_KEY = "dnbg-inbox.refresh";
@@ -36,7 +37,14 @@ const REFRESH_KEY = "dnbg-inbox.refresh";
 // running copy takes out those that ended, so they end in every copy at once.
 const SNOOZES_KEY = "dnbg-inbox.snoozes";
 
+// The cards a press settled, as settledBy makes them, kept as the snoozes are.
+const SETTLED_KEY = "dnbg-inbox.settled";
+
 const snoozes = () => shared(SNOOZES_KEY) ?? [];
+const settled = () => shared(SETTLED_KEY) ?? [];
+
+// The cards to show and count.
+const shown = (cards, read) => awake(unsettled(cards, settled(), read), snoozes());
 
 // The pending action of a card whose Snooze was pressed.
 const SNOOZE = { id: "snooze" };
@@ -58,13 +66,15 @@ export default class Inbox extends View {
       // { ask?, message?, result?, pressing?, settling? }. ask is the key of
       // the ask it was pressed on, missing for the card's own buttons; pressing
       // is a press whose act has not returned; settling is the refresh request
-      // a press that succeeded made, whose buttons stay disabled until a fetch
-      // started after it is published. pruneMarks drops an entry once its card
-      // is gone and it is idle.
+      // made by a press that may have changed the list and left the card, whose
+      // buttons stay disabled until a fetch started after it is published.
+      // pruneMarks drops an entry once its card is gone and it is idle.
       this.marks = new Map();
       // The answer boxes' text states, by askKey, kept for as long as the ask
       // is in the list.
       this.boxes = new Map();
+      // The option chosen for an ask, by askKey, kept as long as its box.
+      this.choices = new Map();
       // The button waiting on the operator: { card, ask?, action, input? }, a
       // picker's option that takes text, with its box, or the card's Snooze.
       this.pending = null;
@@ -85,7 +95,7 @@ export default class Inbox extends View {
 
   startRunning(cx) {
     // Shared values persist; a state left by an earlier run is stale.
-    if (!checking()) setShared(STATE_KEY, null);
+    if (!checking()) { setShared(STATE_KEY, null); setShared(SETTLED_KEY, []); }
     this.published = null;
     this.requested = shared(REFRESH_KEY) ?? 0;
     // Each machine's last good answer, kept while a fetch of it fails.
@@ -93,10 +103,13 @@ export default class Inbox extends View {
     this.cards = [];
     this.failures = [];
     this.asked = 0;
+    this.read = {};
+    // When the last fetch began.
+    this.fetchedAt = 0;
     this.badge = undefined;
-    // The snoozes the badge and the banners last went by, or null before the
-    // first fetch.
-    this.snoozed = null;
+    // The snoozes and the settled cards that the badge and the banners last
+    // went by, or null before the first fetch.
+    this.away = null;
     this.seen = null;
     this.fetching = false;
     this.again = false;
@@ -112,37 +125,40 @@ export default class Inbox extends View {
     this.herdrApp = undefined;
     if (checking()) return;
     cx.timer.every(SLOW_REFRESH_MS, (cx) => this.refresh(cx));
-    cx.timer.every(AGENTS_CHECK_MS, (cx) => { this.check(cx); this.checkSnoozes(cx); });
+    cx.timer.every(AGENTS_CHECK_MS, (cx) => { this.check(cx); this.checkAway(cx); });
   }
 
-  // Fetches again when the agents changed or a drawing copy asked.
+  // Fetches again when the agents changed, a drawing copy asked, or a settled
+  // card waits for it.
   check(cx) {
     const key = agentsKey(terminals());
     const requested = shared(REFRESH_KEY) ?? 0;
-    if (key === this.seen && requested === this.requested) return;
+    if (key === this.seen && requested === this.requested && !settledDue(settled(), this.fetchedAt, Date.now())) return;
     this.seen = key;
     this.requested = requested;
     this.refresh(cx);
   }
 
-  // Takes out the snoozes that are over.
-  endSnoozes() {
-    const all = snoozes();
-    const live = liveSnoozes(all, this.cards, Date.now());
-    if (live.length !== all.length) setShared(SNOOZES_KEY, live);
+  // Takes out the snoozes that are over, and the settled cards that the list
+  // now decides about.
+  endAway() {
+    const keep = (key, all, live) => { if (live.length !== all.length) setShared(key, live); };
+    keep(SNOOZES_KEY, snoozes(), liveSnoozes(snoozes(), this.cards, Date.now()));
+    keep(SETTLED_KEY, settled(), liveSettled(settled(), this.read));
   }
 
-  // Brings the badge and the banners in line when a snooze began or ended.
-  checkSnoozes(cx) {
-    if (this.snoozed === null) return;
-    this.endSnoozes();
-    if (JSON.stringify(snoozes()) !== this.snoozed) this.announce(cx, new Set());
+  // Brings the badge and the banners in line when a card went away or came
+  // back without a fetch.
+  checkAway(cx) {
+    if (this.away === null) return;
+    this.endAway();
+    if (JSON.stringify([snoozes(), settled()]) !== this.away) this.announce(cx, new Set());
   }
 
-  // Sets the badge and the banners to the cards that are not snoozed.
+  // Sets the badge and the banners to the cards shown.
   announce(cx, seeding) {
-    this.snoozed = JSON.stringify(snoozes());
-    const cards = awake(this.cards, snoozes());
+    this.away = JSON.stringify([snoozes(), settled()]);
+    const cards = shown(this.cards, this.read);
     const badge = badgeText(cards.length);
     if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
     this.banners(cx, cards, seeding, window()?.active ?? false);
@@ -153,6 +169,7 @@ export default class Inbox extends View {
     if (this.fetching) { this.again = true; return; }
     this.fetching = true;
     const asked = shared(REFRESH_KEY) ?? 0;
+    const began = this.fetchedAt = Date.now();
     const machines = agentMachines(terminals());
     cx.spawn(async (cx) => {
       try {
@@ -176,8 +193,9 @@ export default class Inbox extends View {
         this.cards = toCards(answers);
         this.failures = answers.filter((a) => a.error).map(({ machine, error }) => ({ machine, error }));
         this.asked = asked;
+        for (const a of answers) if (!a.error) this.read[machineKey(a.machine)] = began;
         this.publish();
-        this.endSnoozes();
+        this.endAway();
         this.announce(cx, new Set(answers.filter((a) => a.first).map((a) => a.machine)));
       } finally {
         this.fetching = false;
@@ -219,7 +237,7 @@ export default class Inbox extends View {
   // it re-renders every copy.
   publish() {
     const notices = [this.notifierError, this.herdrApp === null ? HERDR_APP_MISSING : null].filter(Boolean);
-    const state = { cards: this.cards, failures: this.failures, notices, asked: this.asked };
+    const state = { cards: this.cards, failures: this.failures, notices, asked: this.asked, read: { ...this.read } };
     const json = JSON.stringify(state);
     if (json === this.published) return;
     this.published = json;
@@ -290,32 +308,47 @@ export default class Inbox extends View {
   // render leaves it to this.
   keepBoxes(cx) {
     const { make, free } = boxPlan(this.boxes, this.listed);
-    for (const key of free) { this.boxes.get(key).release(); this.boxes.delete(key); }
+    for (const key of free) { this.boxes.get(key).release(); this.boxes.delete(key); this.choices.delete(key); }
     for (const { key, card, ask } of make) {
       const box = InputState.new({ placeholder: "Answer" });
       box.on("submit", (_e, cx) => this.enter(cx, card.key, ask.key));
+      box.on("change", (_e, cx) => { if (box.value().trim()) this.choices.delete(key); cx.notify(); });
       this.boxes.set(key, box);
     }
+    cx.notify();
+  }
+
+  // What is filled in on a card, by filledIn.
+  given(card) {
+    const texts = new Map([...this.boxes].map(([key, box]) => [key, box.value()]));
+    return filledIn(card, this.choices, texts);
+  }
+
+  // Chooses an option of an ask, or takes the choice back, instead of what is
+  // typed for it.
+  choose(cx, card, ask, option) {
+    const key = askKey(card, ask);
+    if (this.choices.get(key) === option) this.choices.delete(key);
+    else { this.choices.set(key, option); this.boxes.get(key)?.set_value(""); }
     cx.notify();
   }
 
   // Enter in an answer box: to the next one without an answer, or Send.
   enter(cx, cardKey, from) {
     const card = this.listed.find((c) => c.key === cardKey);
-    const boxes = card?.item.asks.map((a) => this.boxes.get(askKey(card, a))) ?? [];
-    if (!boxes.length || boxes.includes(undefined)) return;
-    const next = nextBox(boxes.map((b) => b.value()), card.item.asks.findIndex((a) => a.key === from));
-    if (next < 0) this.send(cx, card);
-    else boxes[next].focus();
+    if (!card) return;
+    const next = nextAsk(card, this.given(card), from);
+    if (next) this.boxes.get(askKey(card, next))?.focus();
+    else this.send(cx, card);
   }
 
-  // Sends the answers given on a card, and keeps them in their boxes until
-  // they have reached the agent.
+  // Sends the answers given on a card, and keeps them until they have reached
+  // the agent.
   send(cx, card) {
     if (this.busy(card)) return;
-    const answers = card.item.asks.map((a) => [a.key, this.boxes.get(askKey(card, a))?.value() ?? ""]).filter(([, text]) => text.trim());
-    if (!answers.length) { this.boxes.get(askKey(card, card.item.asks[0]))?.focus(); return; }
-    this.act(cx, card, { action: replyOf(card), answers });
+    const answers = this.given(card);
+    if (!canSend(card, answers)) { this.boxes.get(askKey(card, nextAsk(card, answers)))?.focus(); return; }
+    this.act(cx, card, { action: sendOf(card), answers });
   }
 
   // Notes which blocks' buttons moved now that the list's blocks or their heights changed.
@@ -385,6 +418,13 @@ export default class Inbox extends View {
       } catch (e) {
         outcome = { result: "error", refetch: false, message: String(e?.message ?? e) };
       }
+      if (outcome.result === "ok" && settles(press.action)) {
+        this.marks.delete(card.key);
+        this.empty(card, press.answers ?? []);
+        setShared(SETTLED_KEY, [...settled().filter((s) => s.key !== card.key), settledBy(card, Date.now())]);
+        cx.notify();
+        return;
+      }
       const m = this.mark(card.key);
       delete m.pressing;
       if (outcome.message) {
@@ -395,14 +435,18 @@ export default class Inbox extends View {
         m.settling = (shared(REFRESH_KEY) ?? 0) + 1;
         setShared(REFRESH_KEY, m.settling);
       }
-      if (outcome.result === "ok") {
-        for (const [key, text] of press.answers ?? []) {
-          const box = this.boxes.get(askKey(card, { key }));
-          if (box?.value() === text) box.set_value("");
-        }
-      }
       cx.notify();
     });
+  }
+
+  // Takes the answers that were sent off a card, since the same prompt asked
+  // again is the same card.
+  empty(card, answers) {
+    for (const { ask, text, option } of answers) {
+      const key = askKey(card, { key: ask }), box = this.boxes.get(key);
+      if (option !== undefined && this.choices.get(key) === option) this.choices.delete(key);
+      if (text !== undefined && box?.value() === text) box.set_value("");
+    }
   }
 
   // A primary button is solid, a quiet one bare until
@@ -515,7 +559,7 @@ export default class Inbox extends View {
         .when(several, (el) => el.child(div().size(18).flex_none().flex().items_center().justify_center().rounded(9).bg(t.selected)
           .text_size(11).font_medium().text_color(t.foreground).child(String(card.item.asks.indexOf(ask) + 1))))
         .child(head))
-      .when(Boolean(ask.options?.length), (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
+      .when(Boolean(ask.options?.length) && !takesChoices(card), (el) => el.child(v_flex().gap(2).text_size(12).text_color(t.muted)
         .children(ask.options.map((o) => h_flex().gap(6)
           .child(div().flex_none().text_color(t.dim).child("•")).child(div().min_w_0().child(o))))))
       .when(Boolean(ask.command), (el) => el.child(div().px(8).py(6).rounded(5).bg(t.canvas)
@@ -530,8 +574,24 @@ export default class Inbox extends View {
     return this.message(this.measured(v_flex().id(key), key).gap(8)
       .child(above)
       .when(actions.length > 0, (el) => el.child(this.buttons(key, card, ask, actions)))
+      .when(takesChoices(card), (el) => el.child(this.options(key, card, ask)))
       .when(pending !== null, (el) => el.child(pending))
       .when(box !== undefined, (el) => el.child(h_flex().child(this.box(box)))), card, ask);
+  }
+
+  // The options of a prompt's question to choose from, the chosen one marked.
+  options(key, card, ask) {
+    const t = theme();
+    const busy = this.busy(card);
+    return v_flex().gap(2).children((ask.options ?? []).map((o, i) => {
+      const chosen = this.choices.get(key) === o;
+      return h_flex().id(`${key}-option-${i}`).gap(8).px(8).py(4).items_start().rounded(6).text_size(12)
+        .accessibility_label(o).text_color(busy ? t.dim : t.foreground).when(chosen, (el) => el.bg(t.selected))
+        .when(!busy, (el) => el.cursor_pointer().hover((s) => s.bg(t.selected))
+          .on_click(this.ifStill(key, (_e, cx) => { cx.stop_propagation(); this.choose(cx, card, ask, o); })))
+        .child(div().size(12).mt(2).flex_none().rounded(6).border_1().border_color(chosen ? t.accent : t.muted).when(chosen, (el) => el.bg(t.accent)))
+        .child(div().flex_1().min_w_0().child(o));
+    }));
   }
 
   // An agent's card: a stripe down its left edge in the color of how much it
@@ -551,14 +611,15 @@ export default class Inbox extends View {
         .child(div().flex_none().child(this.buttons(card.key, card, undefined, jump)))
         .child(this.corner(card)))
       .when(pending !== null, (el) => el.child(pending));
-    const reply = replyOf(card);
+    const send = sendOf(card);
+    const ready = !takesChoices(card) || canSend(card, this.given(card));
     // Right padding 7: a corner icon's glyph sits 3 inside its box, so the
     // glyph is 10 from the edge, as the text is from the stripe.
     const body = v_flex().flex_1().min_w_0().gap(BLOCK_GAP).py(CARD_PAD).pl(10).pr(7)
       .child(header)
       .children(asks.map((a) => this.ask(card, a)))
-      .when(Boolean(reply), (el) => el.child(this.measured(h_flex().id(sendKey(card)), sendKey(card)).justify_end()
-        .child(this.button(`${card.key}-reply`, "Send", this.ifStill(sendKey(card), (_e, cx) => { cx.stop_propagation(); this.send(cx, card); }), this.busy(card), "primary"))));
+      .when(Boolean(send), (el) => el.child(this.measured(h_flex().id(sendKey(card)), sendKey(card)).justify_end()
+        .child(this.button(`${card.key}-${send?.id}`, "Send", this.ifStill(sendKey(card), (_e, cx) => { cx.stop_propagation(); this.send(cx, card); }), this.busy(card) || !ready, "primary"))));
     return h_flex().id(`${card.key}-card`).items_stretch().rounded(8).border_1().border_color(t.input).bg(t.popover).shadow_sm().overflow_hidden()
       .child(div().w(3).flex_none().bg(kindColor(t, asks[0].kind)))
       .child(this.message(body, card, undefined));
@@ -569,7 +630,7 @@ export default class Inbox extends View {
   renderButton() {
     const t = theme();
     const { present, open } = panelState(layout());
-    const count = badgeText(awake(this.cards, snoozes()).length);
+    const count = badgeText(shown(this.cards, this.read).length);
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       if (open) { run("layout.hide", { id: "panel" }); return; }
@@ -590,7 +651,7 @@ export default class Inbox extends View {
   // The published state, with the marks, the answer boxes and any pending
   // button brought in line with it when it changed.
   sync(cx) {
-    const state = shared(STATE_KEY) ?? { cards: [], failures: [], notices: [], asked: 0 };
+    const state = shared(STATE_KEY) ?? { cards: [], failures: [], notices: [], asked: 0, read: {} };
     const json = JSON.stringify(state);
     if (json !== this.synced) {
       this.synced = json;
@@ -606,8 +667,8 @@ export default class Inbox extends View {
   render(cx) {
     if (this.runs) this.check(cx);
     if (this.part === "button") return this.renderButton();
-    const { cards: all, failures, notices } = this.sync(cx);
-    const cards = awake(all, snoozes());
+    const { cards: all, failures, notices, read } = this.sync(cx);
+    const cards = shown(all, read);
     const t = theme();
     const where = (m) => m ?? "this computer";
     const count = cards.length;
@@ -621,7 +682,7 @@ export default class Inbox extends View {
         // The gap also holds what is under the card before it, and both borders.
         buttonBlock(c.key, CARD_GAP + 2 * CARD_PAD + 2, c.item.actions),
         ...c.item.asks.map((a) => buttonBlock(askKey(c, a), BLOCK_GAP, a.actions)),
-        ...(replyOf(c) ? [{ key: sendKey(c), gap: BLOCK_GAP }] : []),
+        ...(sendOf(c) ? [{ key: sendKey(c), gap: BLOCK_GAP }] : []),
       ]),
     ]);
     // Bare, as Herdr's panels are in its main layout: no fill of its own and a

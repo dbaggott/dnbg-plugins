@@ -1,6 +1,6 @@
 // What the mod makes of the core's output, kept free of `herdr` imports so
-// `node --test` can load it: the item list's parsing, the snoozes, the argv of
-// a press, what an `act` result means for the view, an agent's status color,
+// `node --test` can load it: the item list's parsing, the snoozes, the cards a
+// press settled, the answers on a card, the argv of a press, what an `act` result means for the view, an agent's status color,
 // and the badge's text.
 // The protocol is dnbg-inbox/protocol/; nothing here decides what an agent
 // needs.
@@ -85,24 +85,77 @@ export function awake(cards, snoozes) {
   return cards.filter((c) => !snoozes.some((s) => covers(s, c)));
 }
 
-// The card's button that sends the answers to its asks, or undefined.
-export const replyOf = (card) => card.item.actions.find((a) => a.input === "answers");
+// How long after a press the agent may take to start its turn, the server's
+// turnDelay: until then a list can still have the card as it was.
+export const TURN_DELAY_MS = 1000;
+
+// Whether a press that went through settles its card. Merge does not, since the
+// agent has not been answered.
+export const settles = (action) => action.id !== "merge";
+
+// The name of a machine in `read`, the time the last good fetch of each began.
+export const machineKey = (machine) => machine ?? "";
+
+// A card that a press which ended at `now` settled, with the time from which a
+// fetch that begins reflects the press.
+export function settledBy(card, now) {
+  return { key: card.key, machine: machineKey(card.machine), from: now + TURN_DELAY_MS };
+}
+
+// The settled cards that no fetch reflects yet. Once one does, its list decides
+// about the card, also when it still has it.
+export function liveSettled(settled, read) {
+  return settled.filter((s) => !(read[s.machine] >= s.from));
+}
+
+// The cards that no press has settled.
+export function unsettled(cards, settled, read) {
+  const away = new Set(liveSettled(settled, read).map((s) => s.key));
+  return cards.filter((c) => !away.has(c.key));
+}
+
+// Whether a settled card waits for a fetch that can begin now: none has since
+// the press could show, `last` being when the last one began.
+export function settledDue(settled, last, now) {
+  return settled.some((s) => s.from <= now && last < s.from);
+}
+
+// The card's button that sends what the operator filled in, or undefined.
+export const sendOf = (card) => card.item.actions.find((a) => a.input === "answers" || a.input === "choices");
+
+// Whether the card's asks have options to choose from, and need an answer each.
+export const takesChoices = (card) => sendOf(card)?.input === "choices";
+
+// What is filled in on a card, an answer for each ask that has one, from the
+// options chosen and the texts typed, by askKey.
+export function filledIn(card, choices, texts) {
+  return card.item.asks.flatMap((ask) => {
+    const key = askKey(card, ask), option = choices.get(key), text = texts.get(key) ?? "";
+    if (option !== undefined) return [{ ask: ask.key, option }];
+    return text.trim() ? [{ ask: ask.key, text }] : [];
+  });
+}
+
+// Whether Send can send these answers: a prompt takes all of them at once.
+export function canSend(card, answers) {
+  return answers.length >= (takesChoices(card) ? card.item.asks.length : 1);
+}
 
 // Which answer boxes to make, and which of those there are, `have` by askKey,
-// to free: there is one for each ask that Reply answers, for as long as the ask
+// to free: there is one for each ask that Send answers, for as long as the ask
 // is in the list, so that what is typed in it outlives any other change.
 export function boxPlan(have, cards) {
-  const asks = cards.filter(replyOf).flatMap((card) => card.item.asks.map((ask) => ({ key: askKey(card, ask), card, ask })));
+  const asks = cards.filter(sendOf).flatMap((card) => card.item.asks.map((ask) => ({ key: askKey(card, ask), card, ask })));
   const now = new Set(asks.map((a) => a.key));
   return { make: asks.filter((a) => !have.has(a.key)), free: [...have.keys()].filter((key) => !now.has(key)) };
 }
 
-// The box that Enter goes to from a card's answer boxes: the first one after
-// `from` without an answer, round to the start, or -1 when every one has an
-// answer and Enter sends them.
-export function nextBox(values, from) {
-  const order = values.map((_, i) => (from + 1 + i) % values.length);
-  return order.find((i) => !values[i].trim()) ?? -1;
+// The ask whose box Enter goes to from that of ask `from`: the first one after
+// it without an answer, round to the start, or undefined when every ask has one
+// and Enter sends them.
+export function nextAsk(card, answers, from) {
+  const asks = card.item.asks, at = asks.findIndex((a) => a.key === from);
+  return [...asks.slice(at + 1), ...asks.slice(0, at + 1)].find((a) => !answers.some((b) => b.ask === a.key));
 }
 
 // Where a navigate action goes, as Herdr here names it.
@@ -121,12 +174,15 @@ export function showCommand(terminal, panes) {
 
 // The argv for `dnbg-inbox act`. A press is { ask?, action, text?, answers? }:
 // the key of the ask whose button it is, what the operator typed for a button
-// that takes text, and [ask key, text] for each ask that Reply answers.
+// that takes text, and the answers Send delivers, as filledIn has them.
 export function actArgs(itemId, { ask, action, text, answers }) {
   const args = ["act", itemId, action.id];
   if (ask !== undefined) args.push("--ask", ask);
   if (text !== undefined) args.push("--text", text);
-  for (const [key, answer] of answers ?? []) args.push("--answer", `${key}=${answer}`);
+  for (const { ask: key, text: answer, option } of answers ?? []) {
+    if (option !== undefined) args.push("--choose", `${key}=${option}`);
+    else args.push("--answer", `${key}=${answer}`);
+  }
   return args;
 }
 
@@ -145,7 +201,7 @@ export function actOutcome({ code, stdout, stderr }) {
   if (typeof result !== "object" || result === null) {
     return { result: "error", refetch: false, message: stderr.trim() || `dnbg-inbox act exited ${code}` };
   }
-  if (result.result === "stale") return { result: "stale", refetch: true, message: null };
+  if (result.result === "stale") return { result: "stale", refetch: true, message: result.message ?? null };
   const ok = result.result === "ok";
   return { result: ok ? "ok" : "error", refetch: ok, message: result.message ?? null };
 }
