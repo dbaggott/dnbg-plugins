@@ -16,13 +16,13 @@ class PhoneTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val example = Json.parseToJsonElement(Examples.text("sealed/push.json")).jsonObject
+    private val example = Json.parseToJsonElement(Examples.text("sealed/event.card.json")).jsonObject
     private fun bytes(key: String) = Base64.decode(example.getValue(key).jsonPrimitive.content)
 
     @Test
     fun `the app opens what the server sealed`() {
         val phone = Phone.of("phone", bytes("private_key"))
-        assertEquals(parsePush(Examples.text("push.json")), parsePush(phone.open(bytes("sealed")).decodeToString()))
+        assertEquals(parseEvent(Examples.text("event.card.json")), parseEvent(phone.open(bytes("sealed")).decodeToString()))
         val registered = wire.decodeFromString(RegisterRequest.serializer(), Examples.text("register-request.json"))
         assertEquals(registered.publicKey, Base64.encode(phone.publicKey))
     }

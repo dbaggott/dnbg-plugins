@@ -182,7 +182,7 @@ data class Machine(
         if (answers.isEmpty()) forget(item, null, action) else keep(item, null, action, null, given(item, answers), reason = null)
 
     /** The machine with [item], as of [time], snoozed until [until]. */
-    fun snooze(item: Item, time: Long, until: Long): Machine = copy(
+    fun snooze(item: Item, until: Long, time: Long = 0): Machine = copy(
         snoozes = snoozes.filterNot { it.id == item.id } + Snooze(item.id, item.agent.address, item.isBlocked, until, item, time),
     )
 
@@ -473,7 +473,7 @@ class Inbox(
     /** Keeps the card [item] of [host], as of [time], away for [millis], unless its agent moves on, and returns when the time is up. */
     fun snooze(host: String, item: Item, millis: Long, time: Long = machine(host)?.list?.time ?: 0): Long {
         val until = now() + millis
-        change(host) { it.snooze(item, time, until) }
+        change(host) { it.snooze(item, until, time) }
         return until
     }
 

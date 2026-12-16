@@ -55,7 +55,7 @@ class InboxTest {
     private fun server(host: String) = servers.getOrPut(host) { FakeMachine() }
 
     private fun inbox(scope: CoroutineScope) =
-        Inbox(Store(folder.root.resolve("inbox.json")), scope, now = { clock }, interval = 50.milliseconds) { host ->
+        Inbox(Store(folder.root.resolve("inbox.json")), scope, now = { clock }) { host ->
             HttpServer(server(host).web.url("/"))
         }
 
@@ -150,7 +150,7 @@ class InboxTest {
         val scope = CoroutineScope(coroutineContext + running)
         val missing = folder.root.resolve("missing")
         val store = Store(missing.resolve("inbox.json"))
-        val inbox = Inbox(store, scope, now = { ++clock }, interval = 50.milliseconds) { HttpServer(server(it).web.url("/")) }
+        val inbox = Inbox(store, scope, now = { ++clock }) { HttpServer(server(it).web.url("/")) }
         inbox.add("enoki")
         scope.launch { inbox.follow() }
         val first = inbox.read().single().readAt!!
