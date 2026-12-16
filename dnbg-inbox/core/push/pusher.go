@@ -75,9 +75,9 @@ func (p *Pusher) Register(r inbox.RegisterRequest) error { return p.phones.Regis
 func (p *Pusher) Unregister(id string) error { return p.phones.Unregister(id) }
 
 // Listed publishes what changed from the cards last published to items, as of
-// time. unread are the agents that could not be read, whose cards items keeps
-// as they were. The first call publishes every card and then which agents have
-// one.
+// time: an agent missing from items is gone, so items keeps the cards of the
+// agents that could not be read. The first call publishes every card and then
+// which agents have one, with unread, the agents that could not be read.
 func (p *Pusher) Listed(items []inbox.Item, unread []string, time int64) {
 	if p.sender == nil {
 		return
@@ -108,13 +108,8 @@ func (p *Pusher) Listed(items []inbox.Item, unread []string, time int64) {
 			events = append(events, e)
 		}
 	}
-	for a, was := range before {
-		_, listed := p.cards[a]
-		switch {
-		case listed:
-		case slices.Contains(unread, a):
-			p.cards[a] = was
-		default:
+	for a := range before {
+		if _, listed := p.cards[a]; !listed {
 			e := event(inbox.EventGone)
 			e.Agent = a
 			events = append(events, e)

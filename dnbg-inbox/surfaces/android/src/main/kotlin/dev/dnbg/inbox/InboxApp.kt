@@ -67,8 +67,7 @@ class InboxApp : Application(), CoroutineScope by MainScope() {
             // Not base64, not an event, or one of another version.
             return unreadable(e)
         }
-        val machine = inbox.machines.value.find { it.host.equals(event.machine, ignoreCase = true) } ?: return
-        receive(machine.host, event, inbox, notifications, this)
+        receive(event, inbox, notifications, this)
     }
 
     /** Snoozes the card of [shown] for an hour, from its notification. It makes no request. */
@@ -84,11 +83,13 @@ class InboxApp : Application(), CoroutineScope by MainScope() {
 }
 
 /**
- * Applies [event] of [host]. With the app in front, an event makes it read that
+ * Applies [event] to the machine it names, and ignores one from a machine the
+ * app does not have. With the app in front, an event makes it read that
  * machine's list at once, in [scope], and a card notifies only if that read
  * fails.
  */
-fun receive(host: String, event: Event, inbox: Inbox, notifications: Notifications, scope: CoroutineScope) {
+fun receive(event: Event, inbox: Inbox, notifications: Notifications, scope: CoroutineScope) {
+    val host = inbox.machines.value.find { it.host.equals(event.machine, ignoreCase = true) }?.host ?: return
     inbox.heard(host, event)
     val snoozed = { inbox.machines.value.find { it.host == host }?.snoozes?.find { it.agent == event.about } }
     if (!inbox.inFront(host)) return notifications.apply(host, event, snoozed())

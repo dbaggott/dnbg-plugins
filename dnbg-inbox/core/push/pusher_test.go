@@ -101,7 +101,8 @@ func (h harness) list(t *testing.T, items []inbox.Item, unread ...string) []stri
 }
 
 // told returns what the messages sent since the last call told the phone:
-// `card <id>`, ending in ! when sent at high priority, `gone <agent>`, `facts
+// `card <id>`, with ` unread` when its card says so, ending in ! when sent at
+// high priority, `gone <agent>`, `facts
 // <agent>` or `current <agents> unread <agents>`.
 func (h harness) told(t *testing.T) []string {
 	t.Helper()
@@ -118,6 +119,9 @@ func (h harness) told(t *testing.T) []string {
 		switch e.Kind {
 		case inbox.EventCard:
 			s = "card " + e.Card.ID
+			if e.Card.Unread {
+				s += " unread"
+			}
 		case inbox.EventCurrent:
 			s = fmt.Sprintf("current %v unread %v", e.Agents, e.Unread)
 		default:
@@ -181,8 +185,11 @@ func TestPublishesEachChange(t *testing.T) {
 		cmd := func(it *inbox.Item) { it.Asks[0].Command = "gh pr merge 5" }
 		want(t, "a command that changed", h.list(t, []inbox.Item{card("t1", "w2", withFacts("passed"), cmd), card("t2", "w1")}), "facts t1")
 		want(t, "an agent with no card", h.list(t, []inbox.Item{card("t1", "w2", withFacts("passed"), cmd)}), "gone t2")
-		want(t, "an agent that could not be read", h.list(t, nil, "t1"))
-		want(t, "a new agent", h.list(t, []inbox.Item{card("t3", "w1")}), "card t3:7:w1:card!", "gone t1")
+		kept := card("t1", "w2", withFacts("passed"), cmd)
+		want(t, "an agent that could not be read, its card kept", h.list(t, []inbox.Item{kept}, "t1"))
+		unread := func(it *inbox.Item) { it.Unread = true }
+		want(t, "an unread card", h.list(t, []inbox.Item{kept, card("t2", "w3", unread)}, "t2"), "card t2:7:w3:card unread!")
+		want(t, "a new agent", h.list(t, []inbox.Item{card("t3", "w1")}), "card t3:7:w1:card!", "gone t1", "gone t2")
 	})
 }
 
@@ -428,6 +435,15 @@ func TestAnEventFits(t *testing.T) {
 				n := length(c.Asks[0].Text)
 				return n > 500 && n < 1024 && buttons(c) == 2
 			},
+		},
+		"an unread card cut to fit stays unread": {
+			func(it *inbox.Item) {
+				it.Unread = true
+				for i := range 100 {
+					it.Asks[0].Actions = append(it.Asks[0].Actions, inbox.Action{ID: fmt.Sprintf("option-%d-ecd9ce7a", i), Label: strings.Repeat("An option ", 4), Kind: inbox.ActionEffect})
+				}
+			},
+			func(c *inbox.Item) bool { return c.Unread && buttons(c) == 0 },
 		},
 		"buttons that do not fit go": {
 			func(it *inbox.Item) {

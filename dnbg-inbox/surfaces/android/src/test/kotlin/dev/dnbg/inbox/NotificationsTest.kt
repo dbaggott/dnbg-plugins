@@ -259,7 +259,7 @@ class NotificationsTest {
     }
 
     /** Takes [event] as the app does, to the end. */
-    private suspend fun take(inbox: Inbox, event: Event) = coroutineScope { receive(HOST, event, inbox, notifications, this) }
+    private suspend fun take(inbox: Inbox, event: Event) = coroutineScope { receive(event, inbox, notifications, this) }
 
     @Test
     fun `a card with the app in front reads the list at once, and notifies only when that read fails`() = inFront { inbox, server ->
@@ -363,6 +363,21 @@ class NotificationsTest {
             assertTrue(inbox.machines.value.single().unsent.any { it.reason!!.contains("Android stopped the app") })
         }
         assertEquals(2, lost.presses.size)
+    }
+
+    @Test
+    fun `an event from a machine the app does not have changes nothing, and one from a machine it has is taken whatever its case`() {
+        Store(inboxFile).save(Saved(listOf(SavedMachine(HOST))))
+        process(FakeServer(Outcome.Done(null))) { inbox, _ ->
+            inbox.snooze(HOST, card("w1"), millis = 60_000, time = 5)
+            take(inbox, event(Event.CARD, card("w2")).copy(machine = "other.ts.net"))
+            assertTrue(showing().isEmpty())
+            assertEquals(1, inbox.machines.value.single().snoozes.size)
+
+            take(inbox, event(Event.CARD, card("w2")).copy(machine = HOST.uppercase()))
+            assertEquals(card("w2").id, shown().card.id)
+            assertTrue(inbox.machines.value.single().snoozes.isEmpty())
+        }
     }
 
     @Test
