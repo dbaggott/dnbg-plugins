@@ -25,9 +25,10 @@ const maxPid = 1<<31 - 1
 // subjectURL is the schema's pattern for an ask's subject.
 var subjectURL = regexp.MustCompile(`^https?://[^/]`)
 
-// askID is the schema's pattern for an ask's id. It holds no `:`, which
-// separates the parts of an item id (ParseItemID).
-var askID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+// labelID is the schemas' pattern for the id a writer gives an ask or a
+// prompt. It holds no `:`, which separates the parts of an item id
+// (ParseItemID).
+var labelID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 // ParseAskLabel decodes and validates an `inbox.ask` value against
 // protocol/ask-label.schema.json; the tests hold the two to the same cases.
@@ -77,8 +78,8 @@ func ParseAskLabel(value string) (AskLabel, error) {
 			if err := json.Unmarshal(w.ID, &a.ID); err != nil || string(w.ID) == "null" {
 				return l, fmt.Errorf("asks[%d]: id %s is not a string", i, w.ID)
 			}
-			if !askID.MatchString(a.ID) {
-				return l, fmt.Errorf("asks[%d]: id %q does not match %s", i, a.ID, askID)
+			if !labelID.MatchString(a.ID) {
+				return l, fmt.Errorf("asks[%d]: id %q does not match %s", i, a.ID, labelID)
 			}
 		}
 		l.Asks[i] = a

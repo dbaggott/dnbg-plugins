@@ -23,9 +23,17 @@ var colourAndSize = []PromptQuestion{
 	{Text: "Which size?", Header: "Size", Options: []string{"Small", "Large"}},
 }
 
+// promptCall is the id of the call that shows the prompt in a test.
+const promptCall = "toolu_01"
+
 func promptLabel(t *testing.T, pid int, qs []PromptQuestion) string {
 	t.Helper()
-	b, err := json.Marshal(PromptLabel{Version: PromptLabelVersion, Writer: "test", Pid: pid, Questions: qs})
+	return promptLabelOf(t, pid, promptCall, qs)
+}
+
+func promptLabelOf(t *testing.T, pid int, id string, qs []PromptQuestion) string {
+	t.Helper()
+	b, err := json.Marshal(PromptLabel{Version: PromptLabelVersion, Writer: "test", Pid: pid, ID: id, Questions: qs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +88,40 @@ func TestPromptCard(t *testing.T) {
 	if got, want := actionIDs(first.Actions), []string{ActAnswer, ActJump}; !slices.Equal(got, want) || first.Actions[0].Input != InputChoices {
 		t.Errorf("actions = %+v, want %q", first.Actions, want)
 	}
-	other := changed(func(qs []PromptQuestion) { qs[1].Options[0] = "Tiny" })
-	screen := strings.ReplaceAll(readScreen(t, "screen-claude-code-prompt-second.txt"), "Small", "Tiny")
-	if its := items(t, promptOn(t, other, screen)); its[0].ID == first.ID {
-		t.Error("another prompt has the same card")
+	if !strings.HasSuffix(first.ID, ":"+KindBlocked+"-"+promptCall) {
+		t.Errorf("id = %s, want the label's id to name the card", first.ID)
+	}
+	f := blockedOn(readScreen(t, "screen-claude-code-prompt-second.txt"))
+	f.terms["t1"].Labels[PromptLabelKey] = promptLabelOf(t, agentPid, "toolu_02", colourAndSize)
+	if its := items(t, f); its[0].ID == first.ID || len(its[0].Asks) != 2 {
+		t.Errorf("the same prompt under another call has card %+v, want another one with both questions", its[0])
+	}
+}
+
+// The label's id names the card of a prompt with one question too, the card
+// that the screen makes, whatever the cursor and a draft do.
+func TestPromptIDNamesTheScreensCard(t *testing.T) {
+	colour := []PromptQuestion{{Text: "Which colour?", Header: "Colour", Options: []string{"Red", "Green"}}}
+	fruit := []PromptQuestion{{Text: "Which fruit do you prefer?", Header: "Fruit", Options: []string{"Apple", "Banana", "Cherry"}}}
+	for screen, qs := range map[string][]PromptQuestion{
+		"ask": fruit, "ask-typing": colour, "ask-draft": colour, "ask-barred": {{
+			Text:    "The inbox picker fix is a draft at https://github.com/dbaggott/dnbg-plugins/pull/298. Should I send it to review now?",
+			Header:  "Review",
+			Options: []string{"Send to review, and start the reviewer (Recommended)", "Send to review, you start the reviewer", "Not yet"},
+		}},
+	} {
+		t.Run(screen, func(t *testing.T) {
+			s := readScreen(t, "screen-claude-code-"+screen+".txt")
+			want := items(t, blockedOn(s))[0]
+			got := items(t, promptOn(t, qs, s))[0]
+			if !strings.HasSuffix(got.ID, ":"+KindBlocked+"-"+promptCall) {
+				t.Errorf("id = %s, want the label's id to name the card", got.ID)
+			}
+			want.ID, got.ID = "", ""
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("card = %+v, want the screen's, %+v", got, want)
+			}
+		})
 	}
 }
 
@@ -116,48 +154,100 @@ func TestPromptCardOnAnOlderClaudeCode(t *testing.T) {
 	}
 }
 
-// In each of these the card is the one the screen alone makes.
+// In each of these the card is the one the screen alone makes. Where the label
+// is this prompt's, its id names the card, and otherwise the screen's digest.
 func TestPromptCardFromTheScreen(t *testing.T) {
 	screen := readScreen(t, "screen-claude-code-prompt-first.txt")
 	want := items(t, blockedOn(screen))[0]
 	if len(want.Asks) != 1 || len(want.Asks[0].Actions) != 3 {
 		t.Fatalf("the screen's own card = %+v, want one ask with its options as buttons", want)
 	}
-	labels := map[string]string{
-		"not valid":      "{",
-		"another pid":    promptLabel(t, agentPid+1, colourAndSize),
-		"one question":   promptLabel(t, agentPid, colourAndSize[:1]),
-		"same questions": promptLabel(t, agentPid, changed(func(qs []PromptQuestion) { qs[1] = qs[0] })),
+	notThisPrompt := map[string]string{
+		"not valid":    "{",
+		"no id":        strings.Replace(promptLabel(t, agentPid, colourAndSize), `"id":"`+promptCall+`",`, "", 1),
+		"another pid":  promptLabel(t, agentPid+1, colourAndSize),
+		"one question": promptLabel(t, agentPid, colourAndSize[:1]),
 	}
-	changes := map[string]func(qs []PromptQuestion){
+	thisPrompt := map[string]string{
+		"same texts": promptLabel(t, agentPid, changed(func(qs []PromptQuestion) { qs[1].Text = qs[0].Text })),
+	}
+	for name, change := range map[string]func(qs []PromptQuestion){
 		"an earlier prompt, by its text":    func(qs []PromptQuestion) { qs[0].Text = "Which colour?" },
 		"an earlier prompt, by its options": func(qs []PromptQuestion) { qs[0].Options[1] = "Blue" },
 		"an earlier prompt, by its length":  func(qs []PromptQuestion) { qs[0].Options = qs[0].Options[:1] },
 		"an earlier prompt, by its headers": func(qs []PromptQuestion) { qs[1].Header = "Weight" },
-		"several answers":                   func(qs []PromptQuestion) { qs[0].MultiSelect = true },
-		"several answers, later":            func(qs []PromptQuestion) { qs[1].MultiSelect = true },
-		"a preview":                         func(qs []PromptQuestion) { qs[0].Preview = true },
-		"a preview, later":                  func(qs []PromptQuestion) { qs[1].Preview = true },
+	} {
+		notThisPrompt[name] = promptLabel(t, agentPid, changed(change))
 	}
-	for name, change := range changes {
-		labels[name] = promptLabel(t, agentPid, changed(change))
+	for name, change := range map[string]func(qs []PromptQuestion){
+		"several answers":        func(qs []PromptQuestion) { qs[0].MultiSelect = true },
+		"several answers, later": func(qs []PromptQuestion) { qs[1].MultiSelect = true },
+		"a preview":              func(qs []PromptQuestion) { qs[0].Preview = true },
+		"a preview, later":       func(qs []PromptQuestion) { qs[1].Preview = true },
+	} {
+		thisPrompt[name] = promptLabel(t, agentPid, changed(change))
 	}
-	for name, label := range labels {
-		t.Run(name, func(t *testing.T) {
-			f := blockedOn(screen)
-			f.terms["t1"].Labels[PromptLabelKey] = label
-			if got := items(t, f)[0]; !reflect.DeepEqual(got, want) {
-				t.Errorf("card = %+v, want %+v", got, want)
-			}
-		})
+	for named, labels := range map[bool]map[string]string{false: notThisPrompt, true: thisPrompt} {
+		for name, label := range labels {
+			t.Run(name, func(t *testing.T) {
+				f := blockedOn(screen)
+				f.terms["t1"].Labels[PromptLabelKey] = label
+				got, want := items(t, f)[0], want
+				if named {
+					want.ID = strings.TrimSuffix(want.ID, want.Asks[0].Key) + KindBlocked + "-" + promptCall
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("card = %+v, want %+v", got, want)
+				}
+			})
+		}
 	}
 	t.Run("a permission prompt", func(t *testing.T) {
 		f := promptOn(t, colourAndSize, readScreen(t, "screen-claude-code-permission.txt"))
-		if got := items(t, f)[0]; len(got.Asks) != 1 || got.prompt != nil {
-			t.Errorf("card = %+v, want the screen's", got)
+		if got := items(t, f)[0]; len(got.Asks) != 1 || got.prompt != nil || strings.HasSuffix(got.ID, promptCall) {
+			t.Errorf("card = %+v, want the screen's, named by its digest", got)
 		}
 	})
 }
+
+// Only a harness whose definition fills in a prompt gets its card, and a
+// definition's answer alone decides which questions it fills in.
+func TestPromptCardByHarness(t *testing.T) {
+	screen := readScreen(t, "screen-claude-code-prompt-first.txt")
+	for app := range harnesses {
+		f := promptOn(t, colourAndSize, screen)
+		f.terms["t1"].Status.App = app
+		if got := items(t, f)[0]; (len(got.Asks) == 2) != (app == "claude-code") {
+			t.Errorf("%s: card = %+v", app, got)
+		}
+	}
+	f := promptOn(t, colourAndSize, screen)
+	f.terms["t1"].Status.App = "unknown"
+	if got := items(t, f)[0]; len(got.Asks) != 1 {
+		t.Errorf("unknown: card = %+v", got)
+	}
+
+	harnesses["test-harness"] = noLongQuestions{}
+	t.Cleanup(func() { delete(harnesses, "test-harness") })
+	for long, want := range map[bool]int{false: 2, true: 1} {
+		qs := colourAndSize
+		if !long {
+			qs = changed(func(qs []PromptQuestion) { qs[0].Text = "Which colour?" })
+			screen = strings.Replace(screen, colourAndSize[0].Text, qs[0].Text, 1)
+		}
+		f := promptOn(t, qs, screen)
+		f.terms["t1"].Status.App = "test-harness"
+		if got := items(t, f)[0]; len(got.Asks) != want {
+			t.Errorf("long question %v: asks = %+v, want %d", long, got.Asks, want)
+		}
+	}
+}
+
+// noLongQuestions is Claude Code's definition, except that Send fills in no
+// question longer than a few words.
+type noLongQuestions struct{ claudeCode }
+
+func (noLongQuestions) fills(q PromptQuestion) bool { return len(q.Text) < 20 }
 
 // formModel is Claude Code's prompt, as it was seen to take keys on 2.1.345.
 // TestFormModel holds what it draws to the recorded pages.
@@ -351,8 +441,8 @@ func TestFormModel(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.page, func(t *testing.T) {
 			m := newForm(colourAndSize).after(c.keys...)
-			got, ok := readPage(m.draw(), colourAndSize)
-			want, recorded := readPage(readScreen(t, "screen-claude-code-prompt-"+c.page+".txt"), colourAndSize)
+			got, ok := claudeCode{}.page(m.draw(), colourAndSize)
+			want, recorded := claudeCode{}.page(readScreen(t, "screen-claude-code-prompt-"+c.page+".txt"), colourAndSize)
 			if !ok || !recorded {
 				t.Fatalf("read the model's page: %v, the recorded one: %v", ok, recorded)
 			}

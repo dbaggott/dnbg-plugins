@@ -28,7 +28,7 @@ export DNBG_HARNESS=codex
 . "$root/dnbg-workflow/scripts/lib-harness.sh"
 
 # Each capability's tool names, for jq to build matchers from.
-tools=$(for c in shell file-edit question notify; do
+tools=$(for c in shell file-edit question fillable-question notify; do
   printf '%s\t%s\n' "$c" "$(harness_tool "$c" || true)"
 done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add')
 
@@ -48,8 +48,7 @@ jq --argjson tools "$tools" '
      timeout: .timeout}
     + (if .event == "session-start" or .event == "subagent-start"
        then {additionalContextLimit: 24000} else {} end);
-  map(select(.harnesses == null or (.harnesses | index("codex"))))
-  | ([.[] | select(runnable | not) | .check // empty]) as $unshipped
+  ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or (.check | IN($unshipped[]) | not)))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];

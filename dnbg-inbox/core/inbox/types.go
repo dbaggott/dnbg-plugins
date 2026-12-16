@@ -176,7 +176,9 @@ type PromptLabel struct {
 	Version int    `json:"version"`
 	Writer  string `json:"writer"`
 	// Pid is as in AskLabel.
-	Pid       int              `json:"pid"`
+	Pid int `json:"pid"`
+	// ID is the harness's id of the tool call that shows the prompt.
+	ID        string           `json:"id"`
 	Questions []PromptQuestion `json:"questions"`
 }
 

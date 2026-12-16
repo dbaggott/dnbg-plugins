@@ -27,14 +27,13 @@ export DNBG_HARNESS=opencode
 # shellcheck source=../../../dnbg-workflow/scripts/lib-harness.sh
 . "$root/dnbg-workflow/scripts/lib-harness.sh"
 
-tools=$(for c in shell file-edit question notify; do
+tools=$(for c in shell file-edit question fillable-question notify; do
   printf '%s\t%s\n' "$c" "$(harness_tool "$c" || true)"
 done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add')
 
 jq --argjson tools "$tools" '
   def missing: (.capabilities // []) | any(($tools[.] // "") == "");
-  map(select(.harnesses == null or (.harnesses | index("opencode"))))
-  | ([.[] | select(missing) | .check // empty]) as $dropped
+  ([.[] | select(missing) | .check // empty]) as $dropped
   | map(select((.check // "") as $c | $dropped | index($c) | not))
   | map(select((.event | IN("turn-start", "turn-end")) or (.event == "session-start" and .check) | not))
   | map(

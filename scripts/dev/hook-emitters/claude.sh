@@ -20,7 +20,7 @@ export DNBG_HARNESS=claude
 . "$root/dnbg-workflow/scripts/lib-harness.sh"
 
 # Each capability's tool names, for jq to build matchers from.
-tools=$(for c in shell file-edit question notify; do
+tools=$(for c in shell file-edit question fillable-question notify; do
   printf '%s\t%s\n' "$c" "$(harness_tool "$c" || true)"
 done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add')
 
@@ -37,8 +37,7 @@ jq --argjson tools "$tools" '
      command: ("\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh "
                + (if .check then "check \(.check)" else "run \(.run)" end)),
      timeout: .timeout};
-  map(select(.harnesses == null or (.harnesses | index("claude"))))
-  | map(select((.capabilities // []) | all(($tools[.] // "") != "")))
+  map(select((.capabilities // []) | all(($tools[.] // "") != "")))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];
       if length > 0 and .[-1].event == $e.event and .[-1].matcher == $e.matcher

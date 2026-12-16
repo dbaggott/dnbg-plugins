@@ -902,12 +902,12 @@ ask_prompt() {  # [jq filter on the payload]
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
-@test "prompt: writes the questions of each prompt, a single one's included, in place of the last" {
+@test "prompt: writes the questions and the call's id of each prompt, a single one's included, in place of the last" {
   ask_prompt
   [[ "$(cat "$TMP/label")" == "t3 inbox.prompt="* ]]
   jq -e --slurpfile want "$INBOX_PROMPT/label.json" '. == $want[0]' <<<"$(written_label)"
-  ask_prompt '.tool_input.questions |= .[:1]'
-  [ "$(written_label | jq -c '[.questions[].text]')" = '["Which colour?"]' ]
+  ask_prompt '.tool_input.questions |= .[:1] | .tool_use_id = "toolu_02"'
+  [ "$(written_label | jq -c '[.id, .questions[].text]')" = '["toolu_02","Which colour?"]' ]
 }
 
 @test "prompt: says when any of a question's options has a preview" {
@@ -918,7 +918,7 @@ ask_prompt() {  # [jq filter on the payload]
 @test "prompt: whatever fails, the question is asked and no label is written" {
   local filter
   for filter in 'del(.tool_input)' '.tool_input.questions = "x"' '.tool_input.questions[0].options = null' \
-    '. + {agent_id: "a1", agent_type: "general-purpose"}'; do
+    'del(.tool_use_id)' '.tool_use_id = "a:b"' '. + {agent_id: "a1", agent_type: "general-purpose"}'; do
     ask_prompt "$filter"
     [ ! -e "$TMP/label" ]
   done

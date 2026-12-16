@@ -247,7 +247,7 @@ func TestPromptLabelAgreesWithSchema(t *testing.T) {
 	s := schema(t, "prompt-label")
 	const question = `{"text":"t","header":"h","options":["a","b"],"multiSelect":false,"preview":false}`
 	label := func(questions string) string {
-		return `{"version":1,"writer":"w","pid":7,"questions":` + questions + `}`
+		return `{"version":1,"writer":"w","pid":7,"id":"toolu_1","questions":` + questions + `}`
 	}
 	accepted := []string{
 		label(`[` + question + `]`),
@@ -269,11 +269,14 @@ func TestPromptLabelAgreesWithSchema(t *testing.T) {
 		label(`[{"text":"t","header":"h","options":["a"],"multiSelect":false}]`),
 		label(`[{"text":"t","header":"h","options":["a"],"multiSelect":1,"preview":false}]`),
 		label(`[{"text":"t","header":"h","options":["a"],"multiSelect":false,"preview":false,"more":1}]`),
-		`{"version":1,"writer":"w","pid":7}`,
-		`{"version":2,"writer":"w","pid":7,"questions":[` + question + `]}`,
-		`{"version":1,"writer":"","pid":7,"questions":[` + question + `]}`,
-		`{"version":1,"writer":"w","pid":0,"questions":[` + question + `]}`,
-		`{"version":1,"writer":"w","questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","pid":7,"id":"toolu_1"}`,
+		`{"version":2,"writer":"w","pid":7,"id":"toolu_1","questions":[` + question + `]}`,
+		`{"version":1,"writer":"","pid":7,"id":"toolu_1","questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","pid":0,"id":"toolu_1","questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","id":"toolu_1","questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","pid":7,"questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","pid":7,"id":"","questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","pid":7,"id":"a:b","questions":[` + question + `]}`,
 	}
 	for want, cases := range map[bool][]string{true: accepted, false: refused} {
 		for _, c := range cases {

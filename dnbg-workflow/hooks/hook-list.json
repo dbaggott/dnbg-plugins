@@ -10,7 +10,7 @@
   {"event": "pre-tool", "capabilities": ["shell"], "check": "check-issue-create", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["shell"], "check": "check-retrospectives", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["notify", "question"], "check": "check-picker-notify", "timeout": 10},
-  {"event": "pre-tool", "capabilities": ["question"], "harnesses": ["claude"], "check": "write-inbox-prompt", "timeout": 10},
+  {"event": "pre-tool", "capabilities": ["fillable-question"], "check": "write-inbox-prompt", "timeout": 10},
   {"event": "post-tool", "capabilities": ["question"], "check": "check-picker-notify", "timeout": 10},
   {"event": "turn-start", "check": "write-inbox-ask", "timeout": 10},
   {"event": "turn-end", "check": "write-inbox-ask", "timeout": 10}

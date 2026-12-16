@@ -214,9 +214,11 @@ func fallbackCard(labelErr error) card {
 // blockedCard is a blocked agent's card: what its status says, with the
 // picker on its screen when its harness's reader recognises one, and the
 // picker's question when it has one, or the card of the whole prompt when the
-// screen shows one of the questions that Send can answer together. A picker's
-// options are its buttons alone, never also the ask's options, so a surface
-// shows each once. The screen is read only for a harness with a reader. A screen that cannot be read costs the card its
+// screen shows a page of a labelled prompt whose questions Send can answer
+// together. A card of a labelled prompt on the screen is named by the label's
+// id, whatever it shows. A picker's options are its buttons alone, never also
+// the ask's options, so a surface shows each once. The screen is read only for
+// a harness with a reader. A screen that cannot be read costs the card its
 // options, not the card: a blocked agent with no card is stuck unseen.
 func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 	s := t.Status
@@ -227,7 +229,8 @@ func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 			text += " (" + s.Kind + ")"
 		}
 	}
-	if !ReadsPickers(s.App) {
+	h := harnessOf(s.App)
+	if h.picker() == nil {
 		return statusCard(KindBlocked, text, nil)
 	}
 	screen, err := in.Herdr.Read(ctx, t.Address)
@@ -236,12 +239,21 @@ func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 		c.unread = true
 		return c
 	}
-	if qs := promptQuestions(t); qs != nil {
-		if _, ok := readPage(screen, qs); ok {
-			return promptCard(qs)
-		}
+	l, labelled := shownPrompt(h, t, screen)
+	if labelled && fillable(h, l.Questions) {
+		return promptCard(l)
 	}
-	p, ok := ReadPicker(s.App, screen)
+	c := screenCard(h, screen, text)
+	if labelled {
+		c.key = promptKey(l)
+	}
+	return c
+}
+
+// screenCard is the card of a blocked agent whose screen shows what h reads,
+// and whose status says text.
+func screenCard(h harness, screen, text string) card {
+	p, ok := h.picker().read(screen)
 	if !ok {
 		return statusCard(KindBlocked, text, nil)
 	}

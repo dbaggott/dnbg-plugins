@@ -25,6 +25,7 @@ func ParsePromptLabel(value string) (PromptLabel, error) {
 		Version   json.RawMessage `json:"version"`
 		Writer    string          `json:"writer"`
 		Pid       json.RawMessage `json:"pid"`
+		ID        string          `json:"id"`
 		Questions []struct {
 			Text        string    `json:"text"`
 			Header      *string   `json:"header"`
@@ -44,10 +45,13 @@ func ParsePromptLabel(value string) (PromptLabel, error) {
 	if wire.Writer == "" {
 		return l, errors.New("writer is empty")
 	}
+	if !labelID.MatchString(wire.ID) {
+		return l, fmt.Errorf("id %q does not match %s", wire.ID, labelID)
+	}
 	if len(wire.Questions) == 0 {
 		return l, errors.New("questions is missing or empty")
 	}
-	l = PromptLabel{Version: PromptLabelVersion, Writer: wire.Writer, Pid: pid}
+	l = PromptLabel{Version: PromptLabelVersion, Writer: wire.Writer, Pid: pid, ID: wire.ID}
 	for i, w := range wire.Questions {
 		if w.Text == "" || w.Header == nil || w.Options == nil || w.MultiSelect == nil || w.Preview == nil {
 			return l, fmt.Errorf("questions[%d]: text, header, options, multiSelect or preview is missing", i)
@@ -64,40 +68,48 @@ func ParsePromptLabel(value string) (PromptLabel, error) {
 	return l, nil
 }
 
-// promptQuestions returns the questions in t's `inbox.prompt` label when one
-// Send can answer them all: Claude Code's, written for t's agent, two or more
-// that differ in their text, none taking several answers or showing previews.
-// It is nil otherwise. Whether the prompt is the one on the screen is readPage's
-// to say.
-func promptQuestions(t herdr.Terminal) []PromptQuestion {
-	if t.Status.App != "claude-code" {
-		return nil
-	}
+// shownPrompt returns t's `inbox.prompt` label when it is that of the prompt
+// on screen: written for t's agent, and with one of its pages on the screen,
+// as h reads it.
+func shownPrompt(h harness, t herdr.Terminal, screen string) (PromptLabel, bool) {
 	l, err := ParsePromptLabel(t.Labels[PromptLabelKey])
-	if err != nil || l.Pid != t.Pid() || len(l.Questions) < 2 {
-		return nil
+	if err != nil || l.Pid != t.Pid() {
+		return PromptLabel{}, false
+	}
+	if _, ok := h.page(screen, l.Questions); !ok {
+		return PromptLabel{}, false
+	}
+	return l, true
+}
+
+// fillable reports whether one Send can answer all of questions qs: two or
+// more, that differ in their text, each of which h can fill in.
+func fillable(h harness, qs []PromptQuestion) bool {
+	if len(qs) < 2 {
+		return false
 	}
 	texts := map[string]bool{}
-	for _, q := range l.Questions {
-		if q.MultiSelect || q.Preview || texts[squash(q.Text)] {
-			return nil
+	for _, q := range qs {
+		if !h.fills(q) || texts[squash(q.Text)] {
+			return false
 		}
 		texts[squash(q.Text)] = true
 	}
-	return l.Questions
+	return true
 }
 
-// promptCard is the card of a whole prompt, with an ask for each question. It
-// is the same card on every page of the prompt, however far that is filled in.
-func promptCard(qs []PromptQuestion) card {
-	c := card{source: SourceStatus, prompt: qs}
-	var all []string
-	for _, q := range qs {
+// promptKey is the key of the card of the prompt l labels, whatever the card
+// shows, so that it is the same card on every page of the prompt, however far
+// that is filled in.
+func promptKey(l PromptLabel) string { return KindBlocked + "-" + l.ID }
+
+// promptCard is the card of a whole prompt, with an ask for each question.
+func promptCard(l PromptLabel) card {
+	c := card{source: SourceStatus, key: promptKey(l), prompt: l.Questions}
+	for _, q := range l.Questions {
 		key := digest(append([]string{q.Header, q.Text}, q.Options...)...)
-		all = append(all, key)
 		c.asks = append(c.asks, Ask{Key: key, Kind: KindBlocked, Text: q.Text, Options: q.Options})
 	}
-	c.key = KindBlocked + "-" + digest(all...)
 	return c
 }
 
@@ -113,69 +125,6 @@ type promptPage struct {
 // draft in it.
 func (p promptPage) box() string { return strings.Join(p.drawn[p.typed-1], "\n") }
 
-// readPage returns the page of the prompt with questions qs that screen shows,
-// or false when it shows none. White space counts nowhere, since a narrow
-// terminal wraps what it draws.
-func readPage(screen string, qs []PromptQuestion) (promptPage, bool) {
-	if d, ok := claudeCodePicker.scan(screen); !ok {
-		return promptPage{}, false
-	} else if isSubmitPage(d, qs) {
-		return promptPage{len(qs), d}, true
-	}
-	tabs := squashTabs("Ask")
-	for _, q := range qs {
-		tabs += squashTabs(q.Header)
-	}
-	tabs += squashTabs("Submit")
-	for i, q := range qs {
-		d, ok := promptPicker(len(q.Options)).scan(screen)
-		if !ok || d.typed == 0 || !drawsOptions(d, q.Options) {
-			continue
-		}
-		above, ok := strings.CutSuffix(squash(strings.Join(d.question, "")), squash(q.Text))
-		// Claude Code before 2.1.345 draws no "Ask".
-		above = squashTabs(above)
-		if ok && (above == tabs || "Ask"+above == tabs) {
-			return promptPage{i, d}, true
-		}
-	}
-	return promptPage{}, false
-}
-
-// promptPicker is claudeCodePicker for a question known to have n options
-// before the typed one, so that it needs no footer to tell the typed one, which
-// a very narrow terminal cuts short.
-func promptPicker(n int) pickerLayout {
-	l := claudeCodePicker
-	l.typed = func(labels []string, _ string) int {
-		if len(labels) == n+1 || len(labels) == n+2 && claudeCodeLeaves(labels[n+1]) {
-			return n + 1
-		}
-		return 0
-	}
-	return l
-}
-
-// drawsOptions reports whether d's first options are options. A label is only
-// the start of what is drawn, since its description and the mark of an answered
-// option follow it.
-func drawsOptions(d drawnPicker, options []string) bool {
-	for i, o := range options {
-		if !strings.HasPrefix(squash(d.labels[i]+strings.Join(d.drawn[i][1:], "")), squash(o)) {
-			return false
-		}
-	}
-	return true
-}
-
-// isSubmitPage reports whether d is the page that submits the prompt, which
-// lists each question's header with its answer.
-func isSubmitPage(d drawnPicker, qs []PromptQuestion) bool {
-	return slices.Equal(d.labels, []string{"Submit answers", "Cancel"}) && !slices.ContainsFunc(qs, func(q PromptQuestion) bool {
-		return !slices.ContainsFunc(d.question, func(line string) bool { return strings.HasPrefix(squash(line), squash(q.Header)+":") })
-	})
-}
-
 // squash is s without white space.
 func squash(s string) string {
 	return strings.Map(func(r rune) rune {
@@ -184,17 +133,6 @@ func squash(s string) string {
 		}
 		return r
 	}, s)
-}
-
-// squashTabs is s without white space and the marks Claude Code draws on the
-// line of tabs above a question.
-func squashTabs(s string) string {
-	return strings.Map(func(r rune) rune {
-		if strings.ContainsRune("←→☐☒✔", r) {
-			return -1
-		}
-		return r
-	}, squash(s))
 }
 
 // promptAnswer is the answer to one question of a prompt: the number of one of
@@ -245,7 +183,8 @@ const maxDraftKeys = 100
 // does something else, and because a number pressed in a text box is typed
 // into it. At any other page than the expected one it stops.
 func (in *Inbox) fillPrompt(ctx context.Context, t herdr.Terminal, qs []PromptQuestion, answers []promptAnswer) error {
-	f := promptFill{in: in, ctx: ctx, t: t, qs: qs}
+	h := harnessOf(t.Status.App)
+	f := promptFill{in: in, ctx: ctx, t: t, h: h, keys: h.keys(), qs: qs}
 	answered, err := f.run(answers)
 	if err == nil {
 		return nil
@@ -268,6 +207,8 @@ type promptFill struct {
 	in   *Inbox
 	ctx  context.Context
 	t    herdr.Terminal
+	h    harness
+	keys promptKeys
 	qs   []PromptQuestion
 	page promptPage
 }
@@ -281,7 +222,7 @@ func (f *promptFill) run(answers []promptAnswer) (answered int, err error) {
 		if err := f.leaveBox(); err != nil {
 			return 0, err
 		}
-		if err := f.press("left", f.page.at-1); err != nil {
+		if err := f.press(f.keys.back, f.page.at-1); err != nil {
 			return 0, err
 		}
 	}
@@ -290,11 +231,11 @@ func (f *promptFill) run(answers []promptAnswer) (answered int, err error) {
 			return i, err
 		}
 	}
-	if err := f.in.Herdr.Keys(f.ctx, f.t.Address, "1"); err != nil {
+	if err := f.in.Herdr.Keys(f.ctx, f.t.Address, f.keys.submit); err != nil {
 		return len(answers), err
 	}
 	err = f.in.awaitScreen(f.ctx, f.t, func(screen string) bool {
-		_, shown := readPage(screen, f.qs)
+		_, shown := f.h.page(screen, f.qs)
 		return !shown
 	})
 	if err != nil {
@@ -334,9 +275,9 @@ func (f *promptFill) answer(a promptAnswer) error {
 // emptyBox moves the cursor to the page's text box and empties it.
 func (f *promptFill) emptyBox() error {
 	for f.page.cursor != f.page.typed {
-		key, to := "down", f.page.cursor+1
+		key, to := f.keys.down, f.page.cursor+1
 		if f.page.cursor > f.page.typed {
-			key, to = "up", f.page.cursor-1
+			key, to = f.keys.up, f.page.cursor-1
 		}
 		if err := f.do(key, "the cursor on the next option", func(p promptPage) bool { return p.cursor == to }); err != nil {
 			return err
@@ -347,7 +288,7 @@ func (f *promptFill) emptyBox() error {
 			return nil
 		}
 		before := f.page.box()
-		if err := f.do("ctrl+u", "a shorter draft in the text box", func(p promptPage) bool { return p.open && p.box() != before }); err != nil {
+		if err := f.do(f.keys.clear, "a shorter draft in the text box", func(p promptPage) bool { return p.open && p.box() != before }); err != nil {
 			return err
 		}
 	}
@@ -366,7 +307,7 @@ func (f *promptFill) leaveBox() error {
 			return err
 		}
 	}
-	return f.do(claudeCodePicker.leaveBox, "a closed text box", func(p promptPage) bool { return !p.open })
+	return f.do(f.keys.leave, "a closed text box", func(p promptPage) bool { return !p.open })
 }
 
 // do presses key and waits for the same page in the state want asks for, which
@@ -397,7 +338,7 @@ func (f *promptFill) name(at int) string {
 // await waits for a page that want accepts, which what names, and keeps it.
 func (f *promptFill) await(what string, want func(promptPage) bool) error {
 	err := f.in.awaitScreen(f.ctx, f.t, func(screen string) bool {
-		p, ok := readPage(screen, f.qs)
+		p, ok := f.h.page(screen, f.qs)
 		if !ok || !want(p) {
 			return false
 		}

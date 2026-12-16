@@ -33,7 +33,7 @@ export DNBG_HARNESS=agy
 . "$root/dnbg-workflow/scripts/lib-harness.sh"
 
 # Each capability's tool names, for jq to build matchers from.
-tools=$(for c in shell file-edit question notify; do
+tools=$(for c in shell file-edit question fillable-question notify; do
   printf '%s\t%s\n' "$c" "$(harness_tool "$c" || true)"
 done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add')
 
@@ -41,8 +41,7 @@ jq --argjson tools "$tools" '
   def runnable: (.capabilities // []) | all(($tools[.] // "") != "");
   def handler(args):
     {type: "command", command: "./hooks/adapters/agy.sh \(args)", timeout: .timeout};
-  map(select(.harnesses == null or (.harnesses | index("agy"))))
-  | ([.[] | select(runnable | not) | .check // empty]) as $unshipped
+  ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or ([.check] | inside($unshipped) | not)))
   | map(select(.event == "session-start" and .check | not))
   | {"dnbg-workflow": (
