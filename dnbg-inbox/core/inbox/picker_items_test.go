@@ -305,3 +305,19 @@ func TestSnoozedPromptStaysHiddenWhenItsScreenIsUnreadable(t *testing.T) {
 		t.Errorf("another prompt, readable: ids = %v, want its card", ids(got))
 	}
 }
+
+// An ask's key is its writer's, so it can look like a blocked card's.
+func TestSnoozedAskHidesNoUnreadablePrompt(t *testing.T) {
+	label := labelJSON(t, AskLabel{Version: 1, Writer: "test", Pid: agentPid, Turn: 5, Ended: true,
+		Asks: []LabelAsk{{ID: "blocked-on-review", Kind: KindQuestion, Text: "Review it?"}}})
+	f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: label}))
+	it := items(t, f, now)[0]
+	if res := f.inbox().Act(t.Context(), Press{ItemID: it.ID, ActionID: ActSnooze, For: time.Hour}, time.UnixMilli(now)); res.Result != ResultOK {
+		t.Fatalf("snooze = %+v", res)
+	}
+	f.terms["t1"].Status.State = StateBlocked
+	f.unreadable["t1"] = "unavailable"
+	if got := items(t, f, now); len(got) != 1 || got[0].Ask.Kind != KindBlocked {
+		t.Errorf("ids = %v, want the blocked card", ids(got))
+	}
+}

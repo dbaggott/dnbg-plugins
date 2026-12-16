@@ -151,7 +151,7 @@ needed (D7).
 Hiding lives in one label per agent, `inbox.hidden`, as JSON:
 
 ```json
-{"pid": 48810, "dismissed": {"<key>": "<turn>"}, "snoozed": {"<key>": 1800000000000}, "agent": 1800000000000}
+{"pid": 48810, "dismissed": {"<key>": "<turn>"}, "snoozed": {"<key>": 1800000000000}, "blocked": 1800000000000, "agent": 1800000000000}
 ```
 
 It holds:
@@ -166,9 +166,11 @@ It holds:
 - the snoozed cards' keys, each with its deadline in Unix milliseconds, and an
   agent snooze with its deadline. A snooze hides its card, or every card of the
   agent, until its deadline, across turns, since an agent waiting on its
-  subagents ends a turn at every notification (D12). A blocked card whose screen
-  could not be read has another key than the prompt's, so a snooze of any of the
-  agent's blocked cards hides it too.
+  subagents ends a turn at every notification (D12);
+- the latest deadline of the snoozes of the agent's blocked cards. A blocked card
+  whose screen could not be read has another key than the prompt's, and is hidden
+  until then. The deadline is kept apart because a key does not say what kind of
+  card it is: a writer's `id` can look like a status card's key.
 
 Each write drops dismissals from turns other than the agent's current one, and
 snoozes past their deadline, so the label stays bounded although keys are not
