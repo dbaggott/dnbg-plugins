@@ -104,8 +104,8 @@ The cards, with the ask kind each carries:
   in each harness where a live run has shown that to work (the `box` readers in
   `core/inbox/picker.go`), and has no button elsewhere or while its open box
   holds a draft. One that leaves the picker unanswered, "Chat about this", has none.
-  When the question counts down to the harness answering it, the card says that
-  it will, without the time left, which would be out of date.
+  When the question says in how long the harness will answer it, the card says
+  "soon" for the time, which would be out of date.
 - **The error card**, `error`, shows Herdr's status message, or "The agent reported an
   error" when there is none. It replaces any asks the label has.
 - **The fallback card**, `stopped`, says the agent stopped without declaring next steps,
@@ -137,7 +137,7 @@ A card's id is `<address>:<pid>:<turn>:<key>`.
   keys on the hash, so every ask gets a card. Identical asks are one card.
 - A status card's key is its kind and a short hash of what it shows: its text,
   and for a blocked card with a picker, the picker's digest. A countdown on the
-  screen is in neither, so the card and its buttons stay the same while the
+  screen counts for neither, so the card and its buttons stay the same while the
   number changes, and once it stops.
 
 A key names what the card is, never where it sits in the label, so a writer

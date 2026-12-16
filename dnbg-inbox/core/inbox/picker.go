@@ -9,14 +9,14 @@ import (
 // Picker is a single-select picker a harness draws on a blocked agent's
 // screen.
 type Picker struct {
-	// Question is the text the harness draws above the options.
+	// Question is the text the harness draws above the options, with "soon" for
+	// the time left when it counts down to the harness answering the picker.
 	Question string
+	// asked is Question without the sentence that counts down.
+	asked string
 	// Options are the options a button can answer, in order.
 	Options []PickerOption
-	// Deadline says that the harness answers the picker itself before long,
-	// when its question counted down to that, without the time left.
-	Deadline string
-	// Digest names this exact picker: its question and every option it
+	// Digest names this exact picker: what it asks and every option it
 	// draws, those without a button included.
 	Digest string
 	// Typing is the number of the option whose text box is open, so that a
@@ -54,9 +54,10 @@ type pickerLayout struct {
 	// down to answering the picker itself. Nil means it draws none.
 	timer *regexp.Regexp
 	// countdown matches the sentence of a question that counts down to the same,
-	// which deadline says without the time. Nil means there is none.
+	// with the text before and after the time as its groups. An agent can write
+	// that sentence into a command it asks to run, so it matches nothing but a
+	// time between them. Nil means the harness has no such sentence.
 	countdown *regexp.Regexp
-	deadline  string
 	// cursor is the glyph that marks the selected option.
 	cursor string
 	// top reports whether a line is the top of the picker's question. A run
@@ -94,8 +95,8 @@ var multiSelectBox = regexp.MustCompile(`^\[.\] `)
 // read finds the picker at the bottom of a screen: numbered options 1 to n
 // above the footer, with the question above them. It reports false for any
 // other screen, including a multi-select picker, which one press cannot
-// answer. What counts down is in neither the question nor the digest, so the
-// picker stays the same one while the number changes.
+// answer. What counts down is not in the digest, so the picker stays the same
+// one while the number changes.
 func (l pickerLayout) read(screen string) (Picker, bool) {
 	lines := strings.Split(screen, "\n")
 	for i, line := range lines {
@@ -167,11 +168,12 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 	}
 
 	p := Picker{Question: strings.Join(question, "\n")}
-	if l.countdown != nil && l.countdown.MatchString(p.Question) {
-		p.Question = strings.Trim(l.countdown.ReplaceAllString(p.Question, "\n"), "\n")
-		p.Deadline = l.deadline
+	p.asked = p.Question
+	if l.countdown != nil {
+		p.asked = strings.Trim(l.countdown.ReplaceAllString(p.Question, "\n"), "\n")
+		p.Question = strings.TrimSpace(l.countdown.ReplaceAllString(p.Question, "${1}soon${2}"))
 	}
-	p.Digest = digest(append([]string{p.Question}, labels...)...)
+	p.Digest = digest(append([]string{p.asked}, labels...)...)
 	draft := false
 	if l.box != nil && cursor > 0 {
 		var open bool
@@ -236,6 +238,8 @@ func isLabel(labels ...string) func(string) bool {
 	}
 }
 
+const timeUnit = `(?:h|m|s|hours?|min(?:ute)?s?|sec(?:ond)?s?)`
+
 // claudeCodePicker is the picker Claude Code draws in place of its input
 // box, under a rule, for a question and for a permission prompt alike. Its
 // footer says "Esc to cancel", or from 2.1.345 "esc to cancel". From 2.1.345
@@ -248,9 +252,10 @@ var claudeCodePicker = pickerLayout{
 	footer: func(last string) bool { return strings.Contains(strings.ToLower(last), "esc to cancel") },
 	timer:  regexp.MustCompile(`^auto-continue in .+ · any key to stay$`),
 	// The sentence may wrap anywhere. Its time is "1:59" in Claude Code's docs.
-	countdown: regexp.MustCompile(`\s*` + strings.ReplaceAll(
-		`Claude Code will automatically block this request in [^,]+, to avoid holding up an unattended session\.?`, " ", `\s+`) + `\s*`),
-	deadline: "Claude Code will automatically block this request soon, to avoid holding up an unattended session.",
+	countdown: regexp.MustCompile(
+		strings.ReplaceAll(`(\s*Claude Code will automatically block this request )in `, " ", `\s+`) +
+			`\d+(?::\d\d|\s?` + timeUnit + `(?:\s\d+\s?` + timeUnit + `)?)` +
+			strings.ReplaceAll(`(, to avoid holding up an unattended session\.?\s*)`, " ", `\s+`)),
 	cursor:   "❯",
 	top:      isRule,
 	typed:    claudeCodeTyped,

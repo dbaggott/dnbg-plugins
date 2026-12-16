@@ -392,14 +392,12 @@ func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 	if !ok {
 		return statusCard(KindBlocked, text, nil)
 	}
-	if p.Question != "" {
-		text = p.Question
+	if p.asked == "" {
+		return statusCard(KindBlocked, text, &p)
 	}
-	c := statusCard(KindBlocked, text, &p)
-	if p.Deadline != "" {
-		// Not in the key: the countdown can stop, and the prompt is the same.
-		c.ask.Text += "\n\n" + p.Deadline
-	}
+	// Keyed without the countdown, which can stop while the prompt stays.
+	c := statusCard(KindBlocked, p.asked, &p)
+	c.ask.Text = p.Question
 	return c
 }
 
