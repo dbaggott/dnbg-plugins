@@ -33,7 +33,8 @@ done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .
 
 jq --argjson tools "$tools" '
   def missing: (.capabilities // []) | any(($tools[.] // "") == "");
-  ([.[] | select(missing) | .check // empty]) as $dropped
+  map(select(.harnesses == null or (.harnesses | index("opencode"))))
+  | ([.[] | select(missing) | .check // empty]) as $dropped
   | map(select((.check // "") as $c | $dropped | index($c) | not))
   | map(select((.event | IN("turn-start", "turn-end")) or (.event == "session-start" and .check) | not))
   | map(

@@ -335,3 +335,18 @@ func TestDnbgTurnEndLabels(t *testing.T) {
 		})
 	}
 }
+
+// The label dnbg-workflow's question hook is tested to write, in
+// tests/hooks.bats.
+func TestDnbgPromptLabel(t *testing.T) {
+	data, err := os.ReadFile("../../../tests/fixtures/inbox-prompt/label.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validate(t, schema(t, "prompt-label"), data); err != nil {
+		t.Errorf("schema: %v", err)
+	}
+	if _, err := ParsePromptLabel(string(data)); err != nil {
+		t.Errorf("ParsePromptLabel: %v", err)
+	}
+}

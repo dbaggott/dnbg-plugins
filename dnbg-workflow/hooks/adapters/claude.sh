@@ -15,6 +15,8 @@
 #   DNBG_HOOK_CAPABILITY  shell | file-edit | question | notify
 #   DNBG_HOOK_COMMAND     a shell call's command
 #   DNBG_HOOK_FILE        a file edit's path
+#   DNBG_HOOK_QUESTIONS   a question call's questions, as the JSON array the
+#                         tool takes
 #   DNBG_HOOK_CWD         the session's working directory
 #   DNBG_HOOK_SESSION     the session id
 #   DNBG_HOOK_PROMPT      the id of the operator's prompt this call answers
@@ -59,9 +61,10 @@ FIELDS=()
 while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | jq -j '
   [.hook_event_name, .tool_name, .tool_input.command,
    (.tool_input.file_path // .tool_input.notebook_path),
-   .cwd, .session_id, .prompt_id, .last_assistant_message, .source]
+   .cwd, .session_id, .prompt_id, .last_assistant_message, .source,
+   .tool_input.questions]
   | map((. // "") | tostring + "\u0000") | add')
-[ "${#FIELDS[@]}" -eq 9 ] || exit 1
+[ "${#FIELDS[@]}" -eq 10 ] || exit 1
 
 case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
@@ -84,11 +87,12 @@ DNBG_HOOK_SESSION=${FIELDS[5]}
 DNBG_HOOK_PROMPT=${FIELDS[6]}
 DNBG_HOOK_MESSAGE=${FIELDS[7]}
 DNBG_HOOK_SOURCE=${FIELDS[8]}
+DNBG_HOOK_QUESTIONS=${FIELDS[9]}
 DNBG_HOOK_DISPATCHED=$(harness_hook_dispatched "$INPUT")
 DNBG_HOOK_GROUP=$(harness_hook_group)
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
   DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
-  DNBG_HOOK_MESSAGE DNBG_HOOK_SOURCE DNBG_HOOK_GROUP
+  DNBG_HOOK_MESSAGE DNBG_HOOK_SOURCE DNBG_HOOK_QUESTIONS DNBG_HOOK_GROUP
 
 harness_record_hook "$DNBG_HOOK_SESSION" "$NAME"
 

@@ -17,7 +17,8 @@
 # hooks/. A tool event's entry names the `capabilities` it fires on (shell,
 # file-edit, question, notify); an emitter leaves out an entry naming a
 # capability its harness has no tool for. A session-start entry may name a
-# `source`.
+# `source`. An entry may name the `harnesses` it ships on, by their entry files'
+# names, when its check has no use elsewhere; without the key it ships on all.
 
 set -euo pipefail
 

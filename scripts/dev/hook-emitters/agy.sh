@@ -41,7 +41,8 @@ jq --argjson tools "$tools" '
   def runnable: (.capabilities // []) | all(($tools[.] // "") != "");
   def handler(args):
     {type: "command", command: "./hooks/adapters/agy.sh \(args)", timeout: .timeout};
-  ([.[] | select(runnable | not) | .check // empty]) as $unshipped
+  map(select(.harnesses == null or (.harnesses | index("agy"))))
+  | ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or ([.check] | inside($unshipped) | not)))
   | map(select(.event == "session-start" and .check | not))
   | {"dnbg-workflow": (

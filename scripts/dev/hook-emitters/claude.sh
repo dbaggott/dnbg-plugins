@@ -37,7 +37,8 @@ jq --argjson tools "$tools" '
      command: ("\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh "
                + (if .check then "check \(.check)" else "run \(.run)" end)),
      timeout: .timeout};
-  map(select((.capabilities // []) | all(($tools[.] // "") != "")))
+  map(select(.harnesses == null or (.harnesses | index("claude"))))
+  | map(select((.capabilities // []) | all(($tools[.] // "") != "")))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];
       if length > 0 and .[-1].event == $e.event and .[-1].matcher == $e.matcher

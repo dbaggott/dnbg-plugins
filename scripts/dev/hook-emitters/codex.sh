@@ -48,7 +48,8 @@ jq --argjson tools "$tools" '
      timeout: .timeout}
     + (if .event == "session-start" or .event == "subagent-start"
        then {additionalContextLimit: 24000} else {} end);
-  ([.[] | select(runnable | not) | .check // empty]) as $unshipped
+  map(select(.harnesses == null or (.harnesses | index("codex"))))
+  | ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or (.check | IN($unshipped[]) | not)))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];
