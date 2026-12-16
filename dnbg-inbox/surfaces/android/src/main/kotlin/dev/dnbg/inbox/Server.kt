@@ -99,17 +99,23 @@ class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient(
         }
     }
 
-    override suspend fun register(request: RegisterRequest) =
-        post("v2/register", wire.encodeToString(RegisterRequest.serializer(), request))
-
-    override suspend fun unregister(request: UnregisterRequest) =
-        post("v2/unregister", wire.encodeToString(UnregisterRequest.serializer(), request))
-
-    /** Sends [json] to [path], and throws [IOException] unless the server answered ok. */
-    private suspend fun post(path: String, json: String) {
-        val (status, body) = listClient.newCall(request(path).post(json.toRequestBody("application/json".toMediaType())).build()).answer()
+    override suspend fun register(request: RegisterRequest) {
+        val (status, body) = post("v2/register", wire.encodeToString(RegisterRequest.serializer(), request))
         if (status != 200) throw IOException(errorMessage(status, body))
     }
+
+    // A server that answers has dropped the phone, or never had it.
+    override suspend fun unregister(request: UnregisterRequest) {
+        val (status, body) = post("v2/unregister", wire.encodeToString(UnregisterRequest.serializer(), request))
+        try {
+            parseActResult(body)
+        } catch (e: SerializationException) {
+            throw IOException("HTTP $status", e)
+        }
+    }
+
+    private suspend fun post(path: String, json: String) =
+        listClient.newCall(request(path).post(json.toRequestBody("application/json".toMediaType())).build()).answer()
 
     private fun request(path: String, fresh: Boolean = false) = Request.Builder()
         .url(base.newBuilder().addPathSegments(path).apply { if (fresh) addQueryParameter("fresh", null) }.build())

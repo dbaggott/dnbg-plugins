@@ -69,7 +69,7 @@ class ServerTest {
         web.enqueue(answer(200, Examples.text("act-result.json")))
         server.register(registration)
         val sent = web.takeRequest()
-        assertEquals("POST /v1/register", "${sent.method} ${sent.url.encodedPath}")
+        assertEquals("POST /v2/register", "${sent.method} ${sent.url.encodedPath}")
         assertEquals(Json.parseToJsonElement(Examples.text("register-request.json")), Json.parseToJsonElement(sent.body!!.utf8()))
         web.enqueue(answer(500, Examples.text("act-result.error.json")))
         assertThrows(IOException::class.java) { runBlocking { server.register(registration) } }
@@ -78,7 +78,7 @@ class ServerTest {
         web.enqueue(answer(404, Examples.text("act-result.error.json")))
         server.unregister(end)
         web.takeRequest()
-        assertEquals("/v1/unregister", web.takeRequest().url.encodedPath)
+        assertEquals("/v2/unregister", web.takeRequest().url.encodedPath)
         web.enqueue(answer(502, "Tailscale could not reach the server"))
         assertThrows(IOException::class.java) { runBlocking { server.unregister(end) } }
         Unit

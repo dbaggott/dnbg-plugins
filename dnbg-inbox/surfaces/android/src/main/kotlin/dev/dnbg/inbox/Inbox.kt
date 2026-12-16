@@ -1,6 +1,7 @@
 package dev.dnbg.inbox
 
 import java.io.IOException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -250,8 +252,7 @@ interface Pushes {
 private val PRESSED_PAUSE = 1.seconds
 private const val PRESSED_READS = 5
 
-/** The pauses between reads of a machine that failed, while the app is in front. */
-private val FIRST_RETRY = 2.seconds
+/** The longest pause between reads of a machine that failed, while the app is in front. */
 private val LAST_RETRY = 1.minutes
 
 /**
@@ -266,6 +267,8 @@ class Inbox(
     private val now: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val pushes: Pushes? = null,
+    /** The first pause before a failed read is tried again. */
+    private val firstRetry: Duration = 2.seconds,
     private val server: (host: String) -> Server,
 ) {
     private class Connection(val server: Server) {
@@ -341,7 +344,7 @@ class Inbox(
         connection.fresh = true
         scope.launch { register(host) }
         try {
-            var retry = FIRST_RETRY
+            var retry = firstRetry
             var afterPress = 0
             while (true) {
                 if (connection.pressed) {
@@ -356,7 +359,7 @@ class Inbox(
                         retry.also { retry = minOf(retry * 2, LAST_RETRY) }
                     }
                     true -> {
-                        retry = FIRST_RETRY
+                        retry = firstRetry
                         val stillPressed = machine(host)?.list?.pressed.orEmpty().isNotEmpty()
                         if (stillPressed && afterPress-- > 0) PRESSED_PAUSE else null
                     }
@@ -447,7 +450,7 @@ class Inbox(
     /** Sends [press], made on a notification, once, whatever the app last read of its machine. */
     suspend fun send(press: NotificationPress): Outcome {
         val connection = connection(press.host)
-        val ask = press.card.asks.find { it.key == press.ask }
+        val ask = press.card.asks.find { a -> a.key == press.ask && a.actions.any { it.id == press.action.id } }
         val outcome = connection.server.press(actRequest(press.card, ask, press.action, press.input))
         ended(press, outcome)
         connection.pressed = true
@@ -455,9 +458,16 @@ class Inbox(
         return outcome
     }
 
-    /** Keeps what came of [press], made on a notification. */
-    fun ended(press: NotificationPress, outcome: Outcome) {
+    /** Keeps what came of [press], made on a notification, and saves it at once: Android may end the app when its job is done. */
+    suspend fun ended(press: NotificationPress, outcome: Outcome) {
         change(press.host) { it.ended(press, outcome) }
+        withContext(io) {
+            try {
+                store.save(Saved(state.value.map { SavedMachine(it.host, it.list, it.readAt, it.unsent, it.snoozes) }, removed.value))
+            } catch (_: IOException) {
+                // Such as a full phone: what was kept shows while the app runs.
+            }
+        }
     }
 
     /** Keeps what the operator has typed so far for [action] of [ask] on [item], which a press of it takes. */

@@ -13,6 +13,7 @@ import androidx.work.workDataOf
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /** A press made on a notification of [card] of [host]: [action], of the ask [ask] or of the card. */
@@ -92,8 +93,9 @@ class PressReceiver : BroadcastReceiver() {
         val id = try {
             app.presses.accept(press)
         } catch (e: IOException) {
-            app.inbox.ended(press, Outcome.Failed("could not keep the press: ${e.text()}"))
-            return app.notifications.end(shown.host, shown.card, button.label, Outcome.Failed("could not keep the press: ${e.text()}"))
+            val failed = Outcome.Failed("could not keep the press: ${e.text()}")
+            app.launch { app.inbox.ended(press, failed) }
+            return app.notifications.end(shown.host, shown.card, button.label, failed)
         }
         if (!app.notifications.begin(shown, button)) return app.presses.drop(id)
         PressWorker.start(context, id)
