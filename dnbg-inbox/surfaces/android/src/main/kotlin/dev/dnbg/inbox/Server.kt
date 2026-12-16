@@ -14,6 +14,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSink
 
@@ -37,6 +38,12 @@ interface Server {
 
     /** Sends [request] once. */
     suspend fun press(request: ActRequest): Outcome
+
+    /** Asks for the machine's events. Throws [IOException] unless the server took it. */
+    suspend fun register(request: RegisterRequest)
+
+    /** Ends them. Throws [IOException] unless the server took it. */
+    suspend fun unregister(request: UnregisterRequest)
 }
 
 /** The port install-inbox.sh publishes the server at. */
@@ -90,6 +97,18 @@ class HttpServer(private val base: HttpUrl, client: OkHttpClient = OkHttpClient(
             "stale" -> Outcome.Stale
             else -> Outcome.Failed(result.message ?: "HTTP $status")
         }
+    }
+
+    override suspend fun register(request: RegisterRequest) =
+        post("v2/register", wire.encodeToString(RegisterRequest.serializer(), request))
+
+    override suspend fun unregister(request: UnregisterRequest) =
+        post("v2/unregister", wire.encodeToString(UnregisterRequest.serializer(), request))
+
+    /** Sends [json] to [path], and throws [IOException] unless the server answered ok. */
+    private suspend fun post(path: String, json: String) {
+        val (status, body) = listClient.newCall(request(path).post(json.toRequestBody("application/json".toMediaType())).build()).answer()
+        if (status != 200) throw IOException(errorMessage(status, body))
     }
 
     private fun request(path: String, fresh: Boolean = false) = Request.Builder()

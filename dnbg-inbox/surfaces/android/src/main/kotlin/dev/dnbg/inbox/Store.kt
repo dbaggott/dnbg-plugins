@@ -6,8 +6,12 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
-/** What outlives the app: the machines, each with its last cards, what the operator did not get through, and their snoozes. */
-data class Saved(val machines: List<SavedMachine> = emptyList())
+/**
+ * What outlives the app: the machines, each with its last cards, what the
+ * operator did not get through, and their snoozes, and the hosts of the
+ * removed machines that have yet to drop this phone.
+ */
+data class Saved(val machines: List<SavedMachine> = emptyList(), val removed: Set<String> = emptySet())
 
 data class SavedMachine(
     val host: String,
@@ -23,7 +27,7 @@ class Store(private val file: File) {
      * that the machines can still be read after the protocol changed.
      */
     @Serializable
-    private data class Stored(val machines: List<StoredMachine>)
+    private data class Stored(val machines: List<StoredMachine>, val removed: Set<String> = emptySet())
 
     @Serializable
     private data class StoredMachine(
@@ -37,8 +41,9 @@ class Store(private val file: File) {
     /** What was saved, without the cards an earlier version of the app wrote that this one can't read. */
     fun load(): Saved {
         if (!file.exists()) return Saved()
+        val stored = wire.decodeFromString(Stored.serializer(), file.readText())
         return Saved(
-            wire.decodeFromString(Stored.serializer(), file.readText()).machines.map { (host, cards, readAt, unsent, snoozes) ->
+            stored.machines.map { (host, cards, readAt, unsent, snoozes) ->
                 val list = try {
                     cards?.let(::parseItemList)
                 } catch (_: SerializationException) {
@@ -46,6 +51,7 @@ class Store(private val file: File) {
                 }
                 SavedMachine(host, list, readAt.takeIf { list != null }, unsent, snoozes)
             },
+            stored.removed,
         )
     }
 
@@ -55,12 +61,18 @@ class Store(private val file: File) {
             saved.machines.map { (host, list, readAt, unsent, snoozes) ->
                 StoredMachine(host, list?.let { wire.encodeToString(ItemList.serializer(), it) }, readAt, unsent, snoozes)
             },
+            saved.removed,
         )
-        val next = File(file.path + ".next")
-        next.outputStream().use {
-            it.write(wire.encodeToString(Stored.serializer(), stored).encodeToByteArray())
-            it.fd.sync()
-        }
-        Files.move(next.toPath(), file.toPath(), ATOMIC_MOVE)
+        file.replace(wire.encodeToString(Stored.serializer(), stored))
     }
+}
+
+/** Replaces the file whole with [text], so that it is never half written. */
+fun File.replace(text: String) {
+    val next = File("$path.next")
+    next.outputStream().use {
+        it.write(text.encodeToByteArray())
+        it.fd.sync()
+    }
+    Files.move(next.toPath(), toPath(), ATOMIC_MOVE)
 }

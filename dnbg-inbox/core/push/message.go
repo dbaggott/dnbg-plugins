@@ -81,9 +81,9 @@ func (s sealer) withCard(e inbox.Event, it inbox.Item) inbox.Event {
 }
 
 // eventCard returns what the notification of it needs: its asks at most limit
-// characters long together, and its buttons that take effect if buttons is
-// set. A command, a subject and its facts are left out: the app's card shows
-// them, and Merge needs none of them (D26).
+// characters long together, and, if buttons is set, its buttons that take
+// effect and its asks' options. A command, a subject and its facts are left
+// out: the app's card shows them, and Merge needs none of them (D26).
 func eventCard(it inbox.Item, buttons bool, limit int) *inbox.Item {
 	c := &inbox.Item{
 		ID: it.ID,
@@ -102,7 +102,12 @@ func eventCard(it inbox.Item, buttons bool, limit int) *inbox.Item {
 	for _, a := range it.Asks {
 		text := cut(strings.TrimSpace(a.Text), limit)
 		limit -= len([]rune(text))
-		c.Asks = append(c.Asks, inbox.Ask{Key: a.Key, Kind: a.Kind, Text: text, Actions: effects(a.Actions, buttons)})
+		ask := inbox.Ask{Key: a.Key, Kind: a.Kind, Text: text, Actions: effects(a.Actions, buttons)}
+		// A prompt's options are what its answer names, so they go whole.
+		if buttons {
+			ask.Options = a.Options
+		}
+		c.Asks = append(c.Asks, ask)
 	}
 	return c
 }

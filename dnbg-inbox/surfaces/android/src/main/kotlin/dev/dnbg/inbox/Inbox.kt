@@ -1,7 +1,7 @@
 package dev.dnbg.inbox
 
 import java.io.IOException
-import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -77,19 +78,34 @@ data class Unsent(
     val reason: String? = null,
     /** The id of the card it is on, or null once that has left the list. */
     val on: String? = null,
+    /** Whether its press got no answer, so that what it holds may already have reached the agent. */
+    val mayHaveArrived: Boolean = false,
 ) {
     /** Whether it holds anything the operator filled in. */
     val filled: Boolean get() = text != null || answers.isNotEmpty()
 }
 
-/** A snooze of the card [id] until [until], in Unix milliseconds. [blocked] is whether that card is a blocked one. */
+/**
+ * A snooze of the card [id] until [until], in Unix milliseconds. [blocked] is
+ * whether that card is a blocked one. [card] is the card as the app had it,
+ * from an event or a list, and [time] the time of that event or list: what is
+ * newer can end the snooze.
+ */
 @Serializable
-data class Snooze(val id: String, val agent: String, val blocked: Boolean, val until: Long) {
+data class Snooze(val id: String, val agent: String, val blocked: Boolean, val until: Long, val card: Item? = null, val time: Long = 0) {
     /** Whether it keeps [item] away: its own card, and, for a blocked card's, one whose screen could not be read, since that may be the snoozed prompt. */
     fun covers(item: Item) = item.id == id || (blocked && item.unread && item.agent.address == agent)
 
     /** Whether it goes on at [now] beside [items]: its time is not up and its agent has no other card. A card that is only missing ends none, since a server leaves out a terminal it could not read. */
     fun liveAt(now: Long, items: List<Item>) = until > now && items.none { it.agent.address == agent && !covers(it) }
+
+    /** Whether [event], from its machine, says that the agent moved on: it ends the snooze for good. */
+    fun endedBy(event: Event): Boolean = event.time > time && when (event.kind) {
+        Event.CARD -> event.card!!.agent.address == agent && !covers(event.card)
+        Event.GONE -> event.agent == agent
+        Event.CURRENT -> agent !in event.agents && agent !in event.unread
+        else -> false
+    }
 }
 
 /** The lengths a snooze can have, by their labels. */
@@ -165,16 +181,41 @@ data class Machine(
     fun fill(item: Item, action: Action, answers: List<Answer>): Machine =
         if (answers.isEmpty()) forget(item, null, action) else keep(item, null, action, null, given(item, answers), reason = null)
 
-    fun snooze(item: Item, until: Long): Machine = copy(
-        snoozes = snoozes.filterNot { it.id == item.id } + Snooze(item.id, item.agent.address, item.asks.first().kind == "blocked", until),
+    /** The machine with [item], as of [time], snoozed until [until]. */
+    fun snooze(item: Item, time: Long, until: Long): Machine = copy(
+        snoozes = snoozes.filterNot { it.id == item.id } + Snooze(item.id, item.agent.address, item.isBlocked, until, item, time),
     )
+
+    /** The machine without the snoozes that [event] ends. */
+    fun heard(event: Event): Machine = copy(snoozes = snoozes.filterNot { it.endedBy(event) })
+
+    /**
+     * The machine with what came of [press], made on a notification: what it
+     * held is kept when it did nothing, and also when a text got no answer,
+     * marked as one that may have arrived. A press that went through clears
+     * what an earlier one on the same button left.
+     */
+    fun ended(press: NotificationPress, outcome: Outcome): Machine {
+        val text = press.text.takeIf { press.action.input == "text" }
+        val lost = outcome is Outcome.Lost && text != null
+        val reason = undoneText(outcome) ?: if (lost) "no answer (${(outcome as Outcome.Lost).reason})" else null
+        val earlier = unsent.filter { it.on == press.card.id && it.ask == press.ask && it.action == press.action.id && it.reason != null }
+        if (reason == null) return if (outcome is Outcome.Done) copy(unsent = unsent - earlier.toSet()) else this
+        // A different text drafted in the app for the same button stays beside it.
+        val same = unsent.find { it.on == press.card.id && it.ask == press.ask && it.action == press.action.id && (it.text == text || it.reason != null) }
+        val number = same?.number ?: ((unsent.maxOfOrNull { it.number } ?: 0) + 1)
+        val kept = Unsent(number, agentTitle(press.card.agent), press.ask, press.action.id, press.action.label, text, emptyList(), reason, press.card.id, lost)
+        return copy(unsent = unsent.filterNot { it.number == number } + kept)
+    }
 
     private fun forget(item: Item, ask: Ask?, action: Action) =
         copy(unsent = unsent.filterNot { it.on == item.id && it.isFor(ask, action) && it.reason == null })
 
     private fun keep(item: Item, ask: Ask?, action: Action, text: String?, answers: List<Given>, reason: String?): Machine {
-        val number = unsent.find { it.on == item.id && it.isFor(ask, action) }?.number ?: ((unsent.maxOfOrNull { it.number } ?: 0) + 1)
-        val kept = Unsent(number, agentTitle(item.agent), ask?.key, action.id, action.label, text, answers, reason, item.id)
+        val earlier = unsent.find { it.on == item.id && it.isFor(ask, action) }
+        val number = earlier?.number ?: ((unsent.maxOfOrNull { it.number } ?: 0) + 1)
+        // Text that may have reached the agent keeps its warning while the operator edits it.
+        val kept = Unsent(number, agentTitle(item.agent), ask?.key, action.id, action.label, text, answers, reason, item.id, earlier?.mayHaveArrived == true)
         return copy(unsent = unsent.filterNot { it.number == number } + kept)
     }
 
@@ -185,39 +226,75 @@ data class Machine(
     }
 }
 
+/** What the inbox needs of the part of the app that gets the machines' events. */
+interface Pushes {
+    /** The phone as it registers with a machine, or null when it can get no events. Throws IOException when its token can't be had now. */
+    suspend fun registration(): RegisterRequest?
+
+    /** The phone's id. */
+    val phone: String
+
+    /** [list] was read from [host]. */
+    fun listed(host: String, list: ItemList)
+
+    /** The operator removed [host]. */
+    fun removed(host: String)
+}
+
+/** The pause after a press before its card's list is read again, while the list still names it as pressed. */
+private val PRESSED_PAUSE = 1.seconds
+private const val PRESSED_READS = 5
+
+/** The pauses between reads of a machine that failed, while the app is in front. */
+private val FIRST_RETRY = 2.seconds
+private val LAST_RETRY = 1.minutes
+
 /**
  * The machines' cards and the operator's presses. It draws nothing and decides
- * nothing about cards: the servers do.
+ * nothing about cards: the servers do. It reads a machine's list only when
+ * something asks it to: the app coming to the front, an event, a press, a pull
+ * to refresh, and a read that failed.
  */
 class Inbox(
     private val store: Store,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
-    private val interval: Duration = 2.seconds,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val pushes: Pushes? = null,
     private val server: (host: String) -> Server,
 ) {
     private class Connection(val server: Server) {
-        /** Holds at most one request to read the list without waiting out the interval. */
+        /** Holds at most one request to read the list now. */
         val wake = Channel<Unit>(Channel.CONFLATED)
+
+        /** Whether the next read asks the server to read GitHub again. */
+        @Volatile var fresh = true
+
+        /** Whether the next reads follow a press. */
+        @Volatile var pressed = false
+
+        /** How many follow the machine now: more than one while the screen turns. */
+        val following = java.util.concurrent.atomic.AtomicInteger()
     }
 
-    private val connections = mutableMapOf<String, Connection>()
-    private val state = MutableStateFlow(store.load().machines.map { Machine(it.host, it.list, it.readAt, unsent = it.unsent, snoozes = it.snoozes) })
+    private val connections = java.util.concurrent.ConcurrentHashMap<String, Connection>()
+    private val saved = store.load()
+    private val state = MutableStateFlow(saved.machines.map { Machine(it.host, it.list, it.readAt, unsent = it.unsent, snoozes = it.snoozes) })
+    private val removed = MutableStateFlow(saved.removed)
     private var pressed = 0L
 
     val machines: StateFlow<List<Machine>> = state.asStateFlow()
 
     init {
         scope.launch {
-            state.map { all -> Saved(all.map { SavedMachine(it.host, it.list, it.readAt, it.unsent, it.snoozes) }) }
+            combine(state, removed) { all, gone -> Saved(all.map { SavedMachine(it.host, it.list, it.readAt, it.unsent, it.snoozes) }, gone) }
                 .distinctUntilChanged()
                 .conflate()
                 .map {
                     try {
                         store.save(it)
                     } catch (_: IOException) {
-                        // Such as a full phone. Nothing on screen needs the file, and the next list read saves again.
+                        // Such as a full phone. Nothing on screen needs the file, and the next change saves again.
                     }
                 }
                 .flowOn(io)
@@ -227,41 +304,117 @@ class Inbox(
 
     fun add(host: String) {
         state.update { all -> if (all.any { it.host == host }) all else all + Machine(host) }
+        removed.update { it - host }
     }
 
+    /** Removes [host], which is asked to drop this phone whenever the app is in front until it has answered. */
     fun remove(host: String) {
         state.update { all -> all.filter { it.host != host } }
+        if (pushes != null) removed.update { it + host }
+        pushes?.removed(host)
     }
 
-    /** Keeps every machine's cards up to date, each on its own, until cancelled. */
-    suspend fun follow() {
+    /**
+     * Keeps every machine's cards up to date while the app is in front, each on
+     * its own, until cancelled. It registers the phone with each, and has each
+     * removed one drop it.
+     */
+    suspend fun follow(): Unit = coroutineScope {
+        launch { unregisterRemoved() }
         state.map { all -> all.map { it.host } }.distinctUntilChanged().collectLatest { hosts ->
             coroutineScope { hosts.forEach { launch { follow(it) } } }
         }
     }
 
-    /** Reads [host]'s cards until cancelled, the first time with their facts read again, since they may be old while the app was away. */
+    /** Whether the app is in front, following [host]. */
+    fun inFront(host: String): Boolean = (connections[host]?.following?.get() ?: 0) > 0
+
+    /** Reads [host]'s cards whenever something asks, the first time with their facts read again, since they may be old while the app was away. */
     private suspend fun follow(host: String) {
         val connection = connection(host)
+        connection.following.incrementAndGet()
+        connection.fresh = true
+        scope.launch { register(host) }
         try {
-            var fresh = true
+            var retry = FIRST_RETRY
+            var afterPress = 0
             while (true) {
-                read(host, connection.server, fresh)
-                fresh = false
-                withTimeoutOrNull(interval) { connection.wake.receive() }
+                if (connection.pressed) {
+                    connection.pressed = false
+                    afterPress = PRESSED_READS
+                }
+                val fresh = connection.fresh
+                connection.fresh = false
+                val wait = when (read(host, connection.server, fresh)) {
+                    false -> retry.also { retry = minOf(retry * 2, LAST_RETRY) }
+                    true -> {
+                        retry = FIRST_RETRY
+                        val stillPressed = machine(host)?.list?.pressed.orEmpty().isNotEmpty()
+                        if (stillPressed && afterPress-- > 0) PRESSED_PAUSE else null
+                    }
+                }
+                if (wait == null) connection.wake.receive() else withTimeoutOrNull(wait) { connection.wake.receive() }
             }
         } finally {
-            change(host) { it.copy(link = Link.Waiting) }
+            if (connection.following.decrementAndGet() == 0) change(host) { it.copy(link = Link.Waiting) }
         }
     }
 
-    private suspend fun read(host: String, server: Server, fresh: Boolean) {
+    /** Reads every machine's cards now, and has each server read GitHub again. */
+    fun refresh() {
+        for (host in state.value.map { it.host }) {
+            val connection = connection(host)
+            connection.fresh = true
+            connection.wake.trySend(Unit)
+        }
+    }
+
+    /** Reads [host]'s cards now, and reports whether that worked. */
+    suspend fun readNow(host: String): Boolean = read(host, connection(host).server, fresh = false)
+
+    /** Reads [host]'s list, and reports whether that worked. */
+    private suspend fun read(host: String, server: Server, fresh: Boolean): Boolean {
         val ended = machine(host)?.presses?.values.orEmpty().filter { it.outcome != null }.map { it.number }.toSet()
-        try {
+        return try {
             val list = server.cards(fresh)
             change(host) { it.read(list, now(), ended) }
+            pushes?.listed(host, list)
+            true
         } catch (e: IOException) {
             change(host) { it.copy(link = Link.Failed(e.text())) }
+            false
+        }
+    }
+
+    /** Applies [event] of [host] to its snoozes. */
+    fun heard(host: String, event: Event) {
+        change(host) { it.heard(event) }
+    }
+
+    /** Registers the phone with [host]. A failure waits for the next time the app is in front. */
+    private suspend fun register(host: String) {
+        try {
+            pushes?.registration()?.let { connection(host).server.register(it) }
+        } catch (_: IOException) {
+        }
+    }
+
+    /** Registers the phone with every machine, as when its push token changed. */
+    suspend fun register(): Unit = coroutineScope {
+        state.value.forEach { launch { register(it.host) } }
+    }
+
+    private suspend fun unregisterRemoved() = coroutineScope {
+        val phone = pushes?.phone ?: return@coroutineScope
+        for (host in removed.value) {
+            launch {
+                try {
+                    server(host).unregister(UnregisterRequest(phone))
+                    removed.update { it - host }
+                } catch (_: IOException) {
+                    // It is asked again the next time the app is in front.
+                }
+            }
         }
     }
 
@@ -278,8 +431,20 @@ class Inbox(
         scope.launch {
             val outcome = connection.server.press(actRequest(item, ask, action, input))
             change(host) { it.end(press, outcome) }
+            connection.pressed = true
             connection.wake.trySend(Unit)
         }
+    }
+
+    /** Sends [press], made on a notification, once, whatever the app last read of its machine. */
+    suspend fun send(press: NotificationPress): Outcome {
+        val connection = connection(press.host)
+        val ask = press.card.asks.find { it.key == press.ask }
+        val outcome = connection.server.press(actRequest(press.card, ask, press.action, Input(text = press.text)))
+        change(press.host) { it.ended(press, outcome) }
+        connection.pressed = true
+        connection.wake.trySend(Unit)
+        return outcome
     }
 
     /** Keeps what the operator has typed so far for [action] of [ask] on [item], which a press of it takes. */
@@ -292,9 +457,21 @@ class Inbox(
         change(host) { it.fill(item, action, answers) }
     }
 
-    /** Keeps the card [item] of [host] away for [millis], unless its agent moves on. */
-    fun snooze(host: String, item: Item, millis: Long) {
-        change(host) { it.snooze(item, now() + millis) }
+    /** Keeps the card [item] of [host], as of [time], away for [millis], unless its agent moves on, and returns when the time is up. */
+    fun snooze(host: String, item: Item, millis: Long, time: Long = machine(host)?.list?.time ?: 0): Long {
+        val until = now() + millis
+        change(host) { it.snooze(item, time, until) }
+        return until
+    }
+
+    /** The snooze of the card [id] of [host] whose time is up, which it takes away, or null when none is. */
+    fun takeSnooze(host: String, id: String): Snooze? {
+        var taken: Snooze? = null
+        change(host) { m ->
+            taken = m.snoozes.find { it.id == id && it.until <= now() }
+            m.copy(snoozes = m.snoozes - setOfNotNull(taken))
+        }
+        return taken
     }
 
     fun dismiss(host: String, unsent: Unsent) {
