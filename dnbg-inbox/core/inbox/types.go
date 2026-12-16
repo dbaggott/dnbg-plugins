@@ -17,6 +17,9 @@ const ProtocolVersion = 2
 // AskLabelVersion is the version of the `inbox.ask` label.
 const AskLabelVersion = 1
 
+// PromptLabelVersion is the version of the `inbox.prompt` label.
+const PromptLabelVersion = 1
+
 // ItemList is what `dnbg-inbox ls --json` prints and the server answers.
 type ItemList struct {
 	Version int    `json:"version"`
@@ -43,6 +46,9 @@ type Item struct {
 
 	// picker is the picker whose options are the ask's actions, if any.
 	picker *Picker
+	// prompt are the questions of the prompt the card answers as a whole, in
+	// the order of its asks, if it does.
+	prompt []PromptQuestion
 }
 
 // Agent is the terminal an item belongs to.
@@ -117,6 +123,9 @@ const (
 	// InputAnswers is a text for each ask the operator answers, passed to `act`
 	// as --answer.
 	InputAnswers = "answers"
+	// InputChoices is an answer to every ask, one of its options, passed to
+	// `act` as --choose, or a text, passed as --answer.
+	InputChoices = "choices"
 )
 
 // Action is a button of a card or of one of its asks.
@@ -161,6 +170,29 @@ type LabelAsk struct {
 	ID string `json:"id,omitempty"`
 }
 
+// PromptLabel is the JSON an agent's workflow writes to the `inbox.prompt`
+// label just before its harness shows a prompt.
+type PromptLabel struct {
+	Version int    `json:"version"`
+	Writer  string `json:"writer"`
+	// Pid is as in AskLabel.
+	Pid       int              `json:"pid"`
+	Questions []PromptQuestion `json:"questions"`
+}
+
+// PromptQuestion is one question of a prompt.
+type PromptQuestion struct {
+	Text string `json:"text"`
+	// Header is the short name the harness draws for the question.
+	Header string `json:"header"`
+	// Options are the labels of the options its author gave.
+	Options []string `json:"options"`
+	// MultiSelect is whether it takes several answers.
+	MultiSelect bool `json:"multiSelect"`
+	// Preview is whether any of its options has a preview beside it.
+	Preview bool `json:"preview"`
+}
+
 // Results of `act`.
 const (
 	ResultOK    = "ok"
@@ -177,15 +209,18 @@ type ActRequest struct {
 	Ask string `json:"ask,omitempty"`
 	// Text is the text of an action whose input is InputText.
 	Text string `json:"text,omitempty"`
-	// Answers are those of an action whose input is InputAnswers.
+	// Answers are those of an action whose input is InputAnswers or
+	// InputChoices.
 	Answers []Answer `json:"answers,omitempty"`
 }
 
-// Answer is the operator's answer to one ask of a card.
+// Answer is the operator's answer to one ask of a card: a text or, where the
+// input is InputChoices, one of the ask's options.
 type Answer struct {
 	// Ask is the ask's key.
-	Ask  string `json:"ask"`
-	Text string `json:"text"`
+	Ask    string `json:"ask"`
+	Text   string `json:"text,omitempty"`
+	Option string `json:"option,omitempty"`
 }
 
 // ActResult is what `dnbg-inbox act` prints and the server answers a press

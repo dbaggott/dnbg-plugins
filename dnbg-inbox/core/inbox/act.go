@@ -20,7 +20,8 @@ type Press struct {
 	Ask string
 	// Text is the text of an action whose input is InputText.
 	Text string
-	// Answers are those of an action whose input is InputAnswers.
+	// Answers are those of an action whose input is InputAnswers or
+	// InputChoices.
 	Answers []Answer
 }
 
@@ -38,7 +39,12 @@ func (r ActRequest) Press() (Press, error) {
 // StartsTurn reports whether the press types into the agent's terminal, so
 // that its card goes only once the agent has started on what was typed.
 func (p Press) StartsTurn() bool {
-	return p.ActionID == ActReply || strings.HasPrefix(p.ActionID, optionPrefix)
+	return p.ActionID == ActReply || p.drivesPicker()
+}
+
+// drivesPicker reports whether the press works a picker on the agent's screen.
+func (p Press) drivesPicker() bool {
+	return p.ActionID == ActAnswer || strings.HasPrefix(p.ActionID, optionPrefix)
 }
 
 // Failed is the result of a press that could not run or failed.
@@ -58,7 +64,7 @@ func (in *Inbox) Act(ctx context.Context, p Press) ActResult {
 	if err != nil {
 		return Failed(err)
 	}
-	if strings.HasPrefix(p.ActionID, optionPrefix) {
+	if p.drivesPicker() {
 		in.picking.Lock()
 		defer in.picking.Unlock()
 	}
@@ -83,13 +89,18 @@ func (in *Inbox) Act(ctx context.Context, p Press) ActResult {
 	if action.Input == InputText && p.Text == "" {
 		return Failed(fmt.Errorf("%s needs --text", action.Label))
 	}
-	switch action.ID {
-	case ActReply:
-		for _, a := range p.Answers {
-			if item.ask(a.Ask) == nil {
-				return stale()
-			}
+	for _, a := range p.Answers {
+		if item.ask(a.Ask) == nil {
+			return stale()
 		}
+	}
+	switch action.ID {
+	case ActAnswer:
+		var answers []promptAnswer
+		if answers, err = promptAnswers(item, p.Answers); err == nil {
+			err = in.fillPrompt(ctx, t, item.prompt, answers)
+		}
+	case ActReply:
 		var text string
 		if text, err = replyText(item.Asks, p.Answers); err == nil {
 			err = in.Herdr.Send(ctx, address, text)
@@ -193,13 +204,22 @@ const (
 // awaitPicker reads t's screen until it shows the picker digest names in the
 // state ready wants, or fails once redrawTimeout has passed.
 func (in *Inbox) awaitPicker(ctx context.Context, t herdr.Terminal, digest string, ready func(Picker) bool) error {
+	return in.awaitScreen(ctx, t, func(screen string) bool {
+		p, ok := ReadPicker(t.Status.App, screen)
+		return ok && p.Digest == digest && ready(p)
+	})
+}
+
+// awaitScreen reads t's screen until ready accepts it, or fails once
+// redrawTimeout has passed.
+func (in *Inbox) awaitScreen(ctx context.Context, t herdr.Terminal, ready func(screen string) bool) error {
 	deadline := time.Now().Add(redrawTimeout)
 	for {
 		screen, err := in.Herdr.Read(ctx, t.Address)
 		if err != nil {
 			return err
 		}
-		if p, ok := ReadPicker(t.Status.App, screen); ok && p.Digest == digest && ready(p) {
+		if ready(screen) {
 			return nil
 		}
 		if !time.Now().Before(deadline) {

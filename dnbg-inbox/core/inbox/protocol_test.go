@@ -42,10 +42,11 @@ func validate(t *testing.T, s *jsonschema.Schema, data []byte) error {
 // its Go type with no field left over.
 func TestExamples(t *testing.T) {
 	types := map[string]func() any{
-		"item-list":   func() any { return &ItemList{} },
-		"ask-label":   func() any { return &AskLabel{} },
-		"act-result":  func() any { return &ActResult{} },
-		"act-request": func() any { return &ActRequest{} },
+		"item-list":    func() any { return &ItemList{} },
+		"ask-label":    func() any { return &AskLabel{} },
+		"prompt-label": func() any { return &PromptLabel{} },
+		"act-result":   func() any { return &ActResult{} },
+		"act-request":  func() any { return &ActRequest{} },
 	}
 	files, err := filepath.Glob(filepath.Join(protocolDir, "examples", "*.json"))
 	if err != nil || len(files) == 0 {
@@ -77,6 +78,11 @@ func TestExamples(t *testing.T) {
 					t.Errorf("ParseAskLabel: %v", err)
 				}
 			}
+			if name == "prompt-label" {
+				if _, err := ParsePromptLabel(string(data)); err != nil {
+					t.Errorf("ParsePromptLabel: %v", err)
+				}
+			}
 			if name == "act-request" {
 				var r ActRequest
 				if err := json.Unmarshal(data, &r); err != nil {
@@ -95,20 +101,34 @@ func TestExamples(t *testing.T) {
 	}
 }
 
-// item-list.picker.json is the card of the picker it was made from, so that
-// the example shows what the core answers.
-func TestPickerExample(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(protocolDir, "examples", "item-list.picker.json"))
+func example(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(protocolDir, "examples", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var example ItemList
-	if err := json.Unmarshal(data, &example); err != nil {
-		t.Fatal(err)
-	}
-	it := items(t, blockedOn(readScreen(t, "screen-claude-code-ask.txt")))[0]
-	if got := example.Items[0]; !reflect.DeepEqual(got.Asks, it.Asks) {
-		t.Errorf("the example has\n%+v\nand the core answers\n%+v", got, it)
+	return data
+}
+
+// The examples of a blocked card are the cards of the prompts they were made
+// from, so that they show what the core answers.
+func TestPickerExamples(t *testing.T) {
+	prompt := blockedOn(readScreen(t, "screen-claude-code-prompt-first.txt"))
+	prompt.terms["t1"].Foreground.Pid = 48810
+	prompt.terms["t1"].Labels[PromptLabelKey] = string(example(t, "prompt-label.json"))
+	for name, f := range map[string]*fakeHC{
+		"item-list.picker.json": blockedOn(readScreen(t, "screen-claude-code-ask.txt")),
+		"item-list.prompt.json": prompt,
+	} {
+		var list ItemList
+		if err := json.Unmarshal(example(t, name), &list); err != nil {
+			t.Fatal(err)
+		}
+		it := items(t, f)[0]
+		it.Actions[len(it.Actions)-1].Target.Terminal = list.Items[0].Agent.Address
+		if got := list.Items[0]; !reflect.DeepEqual(got.Asks, it.Asks) || !reflect.DeepEqual(got.Actions, it.Actions) {
+			t.Errorf("%s has\n%+v\nand the core answers\n%+v", name, got, it)
+		}
 	}
 }
 
@@ -218,6 +238,49 @@ func TestAskLabelAgreesWithSchema(t *testing.T) {
 		_, err := ParseAskLabel(c)
 		if schemaOK != (err == nil) {
 			t.Errorf("%s: schema accepts=%v, ParseAskLabel err=%v", c, schemaOK, err)
+		}
+	}
+}
+
+// ParsePromptLabel and the schema accept and refuse the same labels.
+func TestPromptLabelAgreesWithSchema(t *testing.T) {
+	s := schema(t, "prompt-label")
+	const question = `{"text":"t","header":"h","options":["a","b"],"multiSelect":false,"preview":false}`
+	label := func(questions string) string {
+		return `{"version":1,"writer":"w","pid":7,"questions":` + questions + `}`
+	}
+	accepted := []string{
+		label(`[` + question + `]`),
+		label(`[` + question + `,` + question + `]`),
+		label(`[{"text":"t","header":"","options":[],"multiSelect":true,"preview":true}]`),
+	}
+	refused := []string{
+		label(`[]`),
+		label(`null`),
+		label(`[` + question + `],"extra":1`),
+		label(`[{"text":"","header":"h","options":["a"],"multiSelect":false,"preview":false}]`),
+		label(`[{"header":"h","options":["a"],"multiSelect":false,"preview":false}]`),
+		label(`[{"text":"t","options":["a"],"multiSelect":false,"preview":false}]`),
+		label(`[{"text":"t","header":"h","multiSelect":false,"preview":false}]`),
+		label(`[{"text":"t","header":"h","options":null,"multiSelect":false,"preview":false}]`),
+		label(`[{"text":"t","header":"h","options":["a",""],"multiSelect":false,"preview":false}]`),
+		label(`[{"text":"t","header":"h","options":["a",null],"multiSelect":false,"preview":false}]`),
+		label(`[{"text":"t","header":"h","options":["a"],"preview":false}]`),
+		label(`[{"text":"t","header":"h","options":["a"],"multiSelect":false}]`),
+		label(`[{"text":"t","header":"h","options":["a"],"multiSelect":1,"preview":false}]`),
+		label(`[{"text":"t","header":"h","options":["a"],"multiSelect":false,"preview":false,"more":1}]`),
+		`{"version":1,"writer":"w","pid":7}`,
+		`{"version":2,"writer":"w","pid":7,"questions":[` + question + `]}`,
+		`{"version":1,"writer":"","pid":7,"questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","pid":0,"questions":[` + question + `]}`,
+		`{"version":1,"writer":"w","questions":[` + question + `]}`,
+	}
+	for want, cases := range map[bool][]string{true: accepted, false: refused} {
+		for _, c := range cases {
+			_, err := ParsePromptLabel(c)
+			if schemaOK := validate(t, s, []byte(c)) == nil; schemaOK != want || (err == nil) != want {
+				t.Errorf("%s: schema accepts=%v, ParsePromptLabel err=%v, want accepted=%v", c, schemaOK, err, want)
+			}
 		}
 	}
 }

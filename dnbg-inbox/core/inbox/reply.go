@@ -12,10 +12,14 @@ import (
 // agent's terminal: the one ask's answer as it was typed, and for a card with
 // several asks, each answer beneath the whole text of its ask, so that the
 // agent can't take it for another's. Blank answers don't count. It fails
-// without an answer, and on two to one ask.
+// without an answer, on two to one ask, and on an option, which only a prompt's
+// asks take.
 func replyText(asks []Ask, answers []Answer) (string, error) {
 	given := map[string]string{}
 	for _, a := range answers {
+		if a.Option != "" {
+			return "", errors.New("Reply takes a text for each ask, not an option")
+		}
 		if strings.TrimSpace(a.Text) == "" {
 			continue
 		}

@@ -28,7 +28,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "agent": { "$ref": "#/$defs/agent" },
-        "asks": { "description": "What the card asks. A blocked, error or stopped card has one ask.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ask" } },
+        "asks": { "description": "What the card asks. An error or stopped card has one ask, and so does a blocked one, but for a prompt whose questions are answered together, which has one for each.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ask" } },
         "actions": { "description": "The card's own buttons.", "type": "array", "items": { "$ref": "#/$defs/action" } },
         "source": { "description": "label for a card made from the asks in the agent's label, status for one made from Herdr's status.", "enum": ["label", "status"] },
         "unread": { "description": "True on a blocked card whose screen could not be read, which may be any prompt of its agent.", "type": "boolean" }
@@ -54,7 +54,7 @@
         "key": { "description": "Names the ask on its card.", "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
         "kind": { "description": "blocked, error and stopped are the cards Herdr's status makes; question, check and merge are an ask's.", "enum": ["blocked", "error", "stopped", "question", "check", "merge"] },
         "text": { "type": "string" },
-        "options": { "type": "array", "items": { "type": "string" } },
+        "options": { "description": "The answers to choose from. Under a card action whose input is choices, an answer can be one of them.", "type": "array", "items": { "type": "string" } },
         "command": { "description": "Shown to the operator, never run.", "type": "string" },
         "subject": { "$ref": "#/$defs/subject" },
         "actions": { "description": "The buttons of this ask alone.", "type": "array", "items": { "$ref": "#/$defs/action" } }
@@ -90,8 +90,8 @@
           "enum": ["navigate", "effect"]
         },
         "input": {
-          "description": "What the press takes from the operator: text is one text, passed to act as --text; answers is a text for each ask they answer, passed as --answer <key>=<text>.",
-          "enum": ["text", "answers"]
+          "description": "What the press takes from the operator: text is one text, passed to act as --text; answers is a text for each ask they answer, passed as --answer <key>=<text>; choices is an answer to every ask, one of its options, passed as --choose <key>=<option>, or a text, passed as --answer.",
+          "enum": ["text", "answers", "choices"]
         },
         "target": {
           "description": "Where a navigate action goes.",

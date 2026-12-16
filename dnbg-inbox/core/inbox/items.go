@@ -109,6 +109,8 @@ type card struct {
 	// picker is the picker a blocked agent's screen shows, if its harness's
 	// reader recognised one.
 	picker *Picker
+	// prompt are the questions of the prompt the card answers as a whole.
+	prompt []PromptQuestion
 	// unread marks a blocked agent whose screen could not be read.
 	unread bool
 }
@@ -211,9 +213,10 @@ func fallbackCard(labelErr error) card {
 
 // blockedCard is a blocked agent's card: what its status says, with the
 // picker on its screen when its harness's reader recognises one, and the
-// picker's question when it has one. The picker's options are its buttons
-// alone, never also the ask's options, so a surface shows each once. The screen is read only for
-// a harness with a reader. A screen that cannot be read costs the card its
+// picker's question when it has one, or the card of the whole prompt when the
+// screen shows one of the questions that Send can answer together. A picker's
+// options are its buttons alone, never also the ask's options, so a surface
+// shows each once. The screen is read only for a harness with a reader. A screen that cannot be read costs the card its
 // options, not the card: a blocked agent with no card is stuck unseen.
 func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 	s := t.Status
@@ -232,6 +235,11 @@ func (in *Inbox) blockedCard(ctx context.Context, t herdr.Terminal) card {
 		c := statusCard(KindBlocked, text, nil)
 		c.unread = true
 		return c
+	}
+	if qs := promptQuestions(t); qs != nil {
+		if _, ok := readPage(screen, qs); ok {
+			return promptCard(qs)
+		}
 	}
 	p, ok := ReadPicker(s.App, screen)
 	if !ok {
@@ -274,6 +282,7 @@ func (in *Inbox) item(t herdr.Terminal, turn string, c card) Item {
 		Source:  c.source,
 		Unread:  c.unread,
 		picker:  c.picker,
+		prompt:  c.prompt,
 	}
 }
 
@@ -281,6 +290,7 @@ func (in *Inbox) item(t herdr.Terminal, turn string, c card) Item {
 const (
 	ActJump    = "jump"
 	ActReply   = "reply"
+	ActAnswer  = "answer"
 	ActDismiss = "dismiss"
 	ActMerge   = "merge"
 )
@@ -294,6 +304,8 @@ func cardActions(t herdr.Terminal, c card) []Action {
 	jump := Action{ID: ActJump, Label: "Jump", Kind: ActionNavigate, Target: &Target{Terminal: t.Address}}
 	dismiss := Action{ID: ActDismiss, Label: "Dismiss", Kind: ActionEffect}
 	switch {
+	case c.prompt != nil:
+		return []Action{{ID: ActAnswer, Label: "Answer", Kind: ActionEffect, Input: InputChoices}, jump}
 	case c.source == SourceLabel:
 		return []Action{{ID: ActReply, Label: "Reply", Kind: ActionEffect, Input: InputAnswers}, jump, dismiss}
 	case c.asks[0].Kind == KindBlocked:

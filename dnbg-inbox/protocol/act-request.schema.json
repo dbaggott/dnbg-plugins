@@ -12,15 +12,17 @@
     "ask": { "description": "The key of the ask whose button it is. Missing for a button of the card.", "type": "string", "minLength": 1 },
     "text": { "description": "For an action whose input is text.", "type": "string" },
     "answers": {
-      "description": "For an action whose input is answers: the operator's answer to each ask they answered.",
+      "description": "For an action whose input is answers: the operator's answer to each ask they answered, as a text. For one whose input is choices: the answer to every ask, as one of its options or a text.",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["ask", "text"],
+        "required": ["ask"],
+        "oneOf": [{ "required": ["text"] }, { "required": ["option"] }],
         "additionalProperties": false,
         "properties": {
           "ask": { "description": "The ask's key.", "type": "string", "minLength": 1 },
-          "text": { "type": "string" }
+          "text": { "type": "string" },
+          "option": { "description": "One of the ask's options, as the list has it.", "type": "string", "minLength": 1 }
         }
       }
     }

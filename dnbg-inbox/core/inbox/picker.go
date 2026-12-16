@@ -95,12 +95,27 @@ var optionLine = regexp.MustCompile(`^(\d+)\. (.+)$`)
 // option.
 var multiSelectBox = regexp.MustCompile(`^\[.\] `)
 
-// read finds the picker at the bottom of a screen: numbered options 1 to n
+// drawnPicker is a picker as a screen draws it.
+type drawnPicker struct {
+	// question are the lines above the options, without the blank ones.
+	question []string
+	// labels are the options' labels, and drawn each option's lines, from its
+	// own to the next one's.
+	labels []string
+	drawn  [][]string
+	// cursor is the number of the option the cursor is on, and typed that of
+	// the one that types an answer, or 0 for none.
+	cursor, typed int
+	// open is whether the typed option's text box is open, and draft whether
+	// the box holds a draft.
+	open, draft bool
+}
+
+// scan finds the picker at the bottom of a screen: numbered options 1 to n
 // above the footer, with the question above them. It reports false for any
 // other screen, including a multi-select picker, which one press cannot
-// answer. What counts down is not in the digest, so the picker stays the same
-// one while the number changes.
-func (l pickerLayout) read(screen string) (Picker, bool) {
+// answer.
+func (l pickerLayout) scan(screen string) (drawnPicker, bool) {
 	lines := strings.Split(screen, "\n")
 	for i, line := range lines {
 		if l.line != nil {
@@ -113,7 +128,7 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 		lines = trimBlankEnd(lines[:n-1])
 	}
 	if len(lines) == 0 || !l.footer(strings.TrimSpace(lines[len(lines)-1])) {
-		return Picker{}, false
+		return drawnPicker{}, false
 	}
 	footer := len(lines) - 1
 
@@ -125,34 +140,42 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 		}
 	}
 	if first < 0 {
-		return Picker{}, false
+		return drawnPicker{}, false
 	}
 
-	var labels []string
+	var d drawnPicker
 	var lineOf []int
-	cursor := 0
 	for i, line := range lines[first:footer] {
 		n, text, selected, ok := l.option(line)
 		if !ok {
 			continue
 		}
-		if n != len(labels)+1 || n > 9 || multiSelectBox.MatchString(text) {
-			return Picker{}, false
+		if n != len(d.labels)+1 || n > 9 || multiSelectBox.MatchString(text) {
+			return drawnPicker{}, false
 		}
-		labels = append(labels, text)
+		d.labels = append(d.labels, text)
 		lineOf = append(lineOf, first+i)
 		if selected {
-			cursor = n
+			d.cursor = n
 		}
 	}
-	if len(labels) < 2 {
-		return Picker{}, false
+	if len(d.labels) < 2 {
+		return drawnPicker{}, false
+	}
+	for i, from := range lineOf {
+		to := footer
+		if i+1 < len(lineOf) {
+			to = lineOf[i+1]
+		}
+		d.drawn = append(d.drawn, lines[from:to])
 	}
 	if l.labels != nil {
-		labels = l.labels(labels)
+		d.labels = l.labels(d.labels)
+	}
+	if d.typed = l.typed(d.labels, lines[footer]); d.typed > 0 && l.box != nil {
+		d.open, d.draft = l.box(d.labels[d.typed-1], d.cursor == d.typed, lines[lineOf[d.typed-1]+1:footer+1])
 	}
 
-	var question []string
 	blank := 0
 	for i := first - 1; i >= 0; i-- {
 		line := strings.TrimSpace(lines[i])
@@ -169,34 +192,39 @@ func (l pickerLayout) read(screen string) (Picker, bool) {
 		if isRule(line) || strings.Trim(line, "╌") == "" {
 			continue
 		}
-		question = append([]string{line}, question...)
+		d.question = append([]string{line}, d.question...)
 	}
+	return d, true
+}
 
-	p := Picker{Question: strings.Join(question, "\n")}
+// read finds the picker at the bottom of a screen, as scan does. What counts
+// down is not in the digest, so the picker stays the same one while the number
+// changes.
+func (l pickerLayout) read(screen string) (Picker, bool) {
+	d, ok := l.scan(screen)
+	if !ok {
+		return Picker{}, false
+	}
+	p := Picker{Question: strings.Join(d.question, "\n")}
 	p.asked = p.Question
 	if l.countdown != nil {
 		p.asked = strings.Trim(l.countdown.ReplaceAllString(p.Question, "\n"), "\n")
 		p.Question = strings.TrimSpace(l.countdown.ReplaceAllString(p.Question, "${1}soon${2}"))
 	}
-	typed := l.typed(labels, lines[footer])
-	named := slices.Clone(labels)
-	draft := false
-	if typed > 0 {
+	if d.open {
+		p.Typing, p.leaveBox = d.typed, l.leaveBox
+	}
+	named := slices.Clone(d.labels)
+	if d.typed > 0 {
 		// No option's own label is empty.
-		named[typed-1] = ""
-		if l.box != nil {
-			var open bool
-			if open, draft = l.box(labels[typed-1], cursor == typed, lines[lineOf[typed-1]+1:footer+1]); open {
-				p.Typing, p.leaveBox = typed, l.leaveBox
-			}
-		}
+		named[d.typed-1] = ""
 	}
 	p.Digest = digest(append([]string{p.asked}, named...)...)
-	for i, label := range labels {
-		o := PickerOption{Number: i + 1, Label: label, Typed: i+1 == typed}
+	for i, label := range d.labels {
+		o := PickerOption{Number: i + 1, Label: label, Typed: i+1 == d.typed}
 		switch {
 		case l.leaves != nil && l.leaves(label):
-		case o.Typed && (l.box == nil || draft):
+		case o.Typed && (l.box == nil || d.draft):
 			// New text would join the draft.
 		default:
 			p.Options = append(p.Options, o)

@@ -164,7 +164,7 @@ func TestActStalePrintsStale(t *testing.T) {
 }
 
 func TestUsage(t *testing.T) {
-	for _, args := range [][]string{{}, {"nope"}, {"act", "t1:4242:w4:m"}, {"act", "t1:4242:w4:m", "reply", "extra"}, {"ls", "x"}, {"act", "a", "b", "--for", "1h"}, {"act", "a", "b", "--answer", "no key"}, {"serve", "x"}} {
+	for _, args := range [][]string{{}, {"nope"}, {"act", "t1:4242:w4:m"}, {"act", "t1:4242:w4:m", "reply", "extra"}, {"ls", "x"}, {"act", "a", "b", "--for", "1h"}, {"act", "a", "b", "--answer", "no key"}, {"act", "a", "b", "--choose", "no key"}, {"serve", "x"}} {
 		if code, _, _ := runCmd(t, &stubHC{}, args...); code != 2 {
 			t.Errorf("%q: exit %d, want 2", args, code)
 		}
@@ -511,6 +511,7 @@ func TestServeAnswersWhatTheCommandsPrint(t *testing.T) {
 	}{
 		{`{"item":"t1:4242:w4:turn","action":"dismiss"}`, []string{"t1:4242:w4:turn", "dismiss"}, 200, `"result":"ok"`},
 		{`{"item":"t1:4242:w4:turn","action":"reply","answers":[{"ask":"m","text":"yes"}]}`, []string{"t1:4242:w4:turn", "reply", "--answer", "m=yes"}, 200, `"result":"ok"`},
+		{`{"item":"t1:4242:w4:turn","action":"reply","answers":[{"ask":"m","option":"yes"}]}`, []string{"t1:4242:w4:turn", "reply", "--choose", "m=yes"}, 500, `not an option`},
 		{`{"item":"t1:4242:w3:turn","action":"dismiss"}`, []string{"t1:4242:w3:turn", "dismiss"}, 200, `"result":"stale"`},
 		{`{"item":"t1:4242:w4:turn","action":"reply"}`, []string{"t1:4242:w4:turn", "reply"}, 500, `"result":"error"`},
 	} {

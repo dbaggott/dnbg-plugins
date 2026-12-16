@@ -18,7 +18,7 @@ func TestActStale(t *testing.T) {
 		{"an ask's action pressed on the card", Press{ItemID: id("t1", "w7", askCardKey), ActionID: ActMerge}},
 		{"the card's action pressed on an ask", Press{ItemID: id("t1", "w7", askCardKey), Ask: "m", ActionID: ActDismiss}},
 		{"no such ask", Press{ItemID: id("t1", "w7", askCardKey), Ask: "gone", ActionID: ActMerge}},
-		{"an answer to an ask that is gone", Press{ItemID: id("t1", "w7", askCardKey), ActionID: ActReply, Answers: []Answer{{"q", "a"}, {"gone", "b"}}}},
+		{"an answer to an ask that is gone", Press{ItemID: id("t1", "w7", askCardKey), ActionID: ActReply, Answers: []Answer{{Ask: "q", Text: "a"}, {Ask: "gone", Text: "b"}}}},
 		{"agent working now", Press{ItemID: id("t2", "7", "stopped-00000000"), ActionID: ActDismiss}},
 		{"terminal not an agent", Press{ItemID: id("t3", "7", "stopped-00000000"), ActionID: ActDismiss}},
 		{"terminal gone", Press{ItemID: id("t9", "7", "stopped-00000000"), ActionID: ActDismiss}},
@@ -78,17 +78,17 @@ func TestReply(t *testing.T) {
 		answers []Answer
 		want    string
 	}{
-		{"one ask, as typed", []LabelAsk{a}, []Answer{{"a", " go\nahead "}}, " go\nahead "},
-		{"several, in the card's order, without the one that has no answer", []LabelAsk{a, b, c}, []Answer{{"c", "Works"}, {"b", " "}, {"a", "Red,\nplease"}},
+		{"one ask, as typed", []LabelAsk{a}, []Answer{{Ask: "a", Text: " go\nahead "}}, " go\nahead "},
+		{"several, in the card's order, without the one that has no answer", []LabelAsk{a, b, c}, []Answer{{Ask: "c", Text: "Works"}, {Ask: "b", Text: " "}, {Ask: "a", Text: "Red,\nplease"}},
 			intro + "\n\nYou asked:\n> Which colour?\n> Red or green\n\nThe operator's answer:\nRed,\nplease" +
 				"\n\nYou asked:\n> Try it\n\nThe operator's answer:\nWorks"},
-		{"several, one answered", []LabelAsk{a, b}, []Answer{{"b", "Small"}},
+		{"several, one answered", []LabelAsk{a, b}, []Answer{{Ask: "b", Text: "Small"}},
 			intro + "\n\nYou asked:\n> Which size?\n\nThe operator's answer:\nSmall"},
-		{"asks that differ in their subject", []LabelAsk{{ID: "a", Kind: KindCheck, Text: "Try it", Subject: pr + "1"}, {ID: "b", Kind: KindCheck, Text: "Try it", Subject: pr + "2"}}, []Answer{{"b", "Works"}},
+		{"asks that differ in their subject", []LabelAsk{{ID: "a", Kind: KindCheck, Text: "Try it", Subject: pr + "1"}, {ID: "b", Kind: KindCheck, Text: "Try it", Subject: pr + "2"}}, []Answer{{Ask: "b", Text: "Works"}},
 			intro + "\n\nYou asked (check):\n> Try it\n> " + pr + "2\n\nThe operator's answer:\nWorks"},
-		{"asks that differ in their kind and command", []LabelAsk{{ID: "a", Kind: KindQuestion, Text: "Try it"}, {ID: "b", Kind: KindCheck, Text: "Try it", Command: "make"}}, []Answer{{"b", "Works"}},
+		{"asks that differ in their kind and command", []LabelAsk{{ID: "a", Kind: KindQuestion, Text: "Try it"}, {ID: "b", Kind: KindCheck, Text: "Try it", Command: "make"}}, []Answer{{Ask: "b", Text: "Works"}},
 			intro + "\n\nYou asked (check):\n> Try it\n> make\n\nThe operator's answer:\nWorks"},
-		{"control characters in an ask", []LabelAsk{{ID: "a", Kind: KindQuestion, Text: "Wh\x1b[201~ich\r?\n\tthis\u009b"}, b}, []Answer{{"a", "Yes"}},
+		{"control characters in an ask", []LabelAsk{{ID: "a", Kind: KindQuestion, Text: "Wh\x1b[201~ich\r?\n\tthis\u009b"}, b}, []Answer{{Ask: "a", Text: "Yes"}},
 			intro + "\n\nYou asked:\n> Wh[201~ich?\n> \tthis\n\nThe operator's answer:\nYes"},
 	}
 	for _, c := range cases {
@@ -98,7 +98,7 @@ func TestReply(t *testing.T) {
 			}
 		})
 	}
-	for name, answers := range map[string][]Answer{"none": nil, "a blank one": {{"a", " \n"}}, "two to one ask": {{"a", "Red"}, {"a", "Green"}}} {
+	for name, answers := range map[string][]Answer{"none": nil, "a blank one": {{Ask: "a", Text: " \n"}}, "two to one ask": {{Ask: "a", Text: "Red"}, {Ask: "a", Text: "Green"}}} {
 		if res, got := replyTo(t, []LabelAsk{a, b}, answers...); res.Result != ResultError || got != "" {
 			t.Errorf("%s: reply = %+v, sent %q, want an error and nothing", name, res, got)
 		}
@@ -111,7 +111,7 @@ func TestReply(t *testing.T) {
 func TestReplyToABlockedAgent(t *testing.T) {
 	f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: labelJSON(t, twoAsks(7))}))
 	f.terms["t1"].Status.State = StateBlocked
-	res := f.inbox().Act(t.Context(), Press{ItemID: id("t1", "w7", askCardKey), ActionID: ActReply, Answers: []Answer{{"q", "go ahead"}}})
+	res := f.inbox().Act(t.Context(), Press{ItemID: id("t1", "w7", askCardKey), ActionID: ActReply, Answers: []Answer{{Ask: "q", Text: "go ahead"}}})
 	if res.Result != ResultStale || len(f.writes()) != 0 {
 		t.Errorf("reply = %+v, writes %q, want stale and none", res, f.writes())
 	}
@@ -140,7 +140,7 @@ func TestAgentTextNeverReachesACommand(t *testing.T) {
 		f := newFakeHC(agent("t1", StateDone, 7, map[string]string{AskLabelKey: label}))
 		f.screens["t1"] = evil
 		it := items(t, f)[0]
-		f.inbox().Act(t.Context(), Press{ItemID: it.ID, ActionID: action, Answers: []Answer{{it.Asks[0].Key, reply}}})
+		f.inbox().Act(t.Context(), Press{ItemID: it.ID, ActionID: action, Answers: []Answer{{Ask: it.Asks[0].Key, Text: reply}}})
 		all = append(all, f.calls...)
 	}
 	sent := false

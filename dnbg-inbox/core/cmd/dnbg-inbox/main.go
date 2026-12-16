@@ -2,7 +2,7 @@
 // and carries out the operator's presses on those asks.
 //
 //	dnbg-inbox ls [--json]
-//	dnbg-inbox act <item-id> <action-id> [--ask <key>] [--text <text>] [--answer <key>=<text>]...
+//	dnbg-inbox act <item-id> <action-id> [--ask <key>] [--text <text>] [--answer <key>=<text>]... [--choose <key>=<option>]...
 //	dnbg-inbox serve
 package main
 
@@ -28,7 +28,7 @@ import (
 
 const usage = `usage:
   dnbg-inbox ls [--json]
-  dnbg-inbox act <item-id> <action-id> [--ask <key>] [--text <text>] [--answer <key>=<text>]...
+  dnbg-inbox act <item-id> <action-id> [--ask <key>] [--text <text>] [--answer <key>=<text>]... [--choose <key>=<option>]...
   dnbg-inbox serve
 `
 
@@ -102,14 +102,20 @@ func act(ctx context.Context, in *inbox.Inbox, args []string, stdout, stderr io.
 	ask := fs.String("ask", "", "the key of the ask whose button it is, for a button of one ask")
 	text := fs.String("text", "", "the text to send, for a button that takes text, such as a picker's typed option")
 	var answers []inbox.Answer
-	fs.Func("answer", "the answer to one ask, as <ask key>=<text>, for Reply; give it once for each ask to answer", func(v string) error {
-		key, answer, ok := strings.Cut(v, "=")
-		if !ok || key == "" {
-			return errors.New("want <ask key>=<text>")
+	each := func(answer func(key, value string) inbox.Answer) func(string) error {
+		return func(v string) error {
+			key, value, ok := strings.Cut(v, "=")
+			if !ok || key == "" {
+				return errors.New("want <ask key>=<answer>")
+			}
+			answers = append(answers, answer(key, value))
+			return nil
 		}
-		answers = append(answers, inbox.Answer{Ask: key, Text: answer})
-		return nil
-	})
+	}
+	fs.Func("answer", "the answer to one ask, as <ask key>=<text>, for Reply and Answer; give it once for each ask to answer",
+		each(func(key, text string) inbox.Answer { return inbox.Answer{Ask: key, Text: text} }))
+	fs.Func("choose", "the option that answers one ask, as <ask key>=<option>, for Answer; give it once for each ask to answer so",
+		each(func(key, option string) inbox.Answer { return inbox.Answer{Ask: key, Option: option} }))
 	// The flags may follow the two positional arguments, which the flag
 	// package alone would not parse.
 	var pos []string

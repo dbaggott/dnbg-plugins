@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/big"
 	"regexp"
+	"strings"
 )
 
 // AskLabelKey is the terminal label a workflow writes its asks to.
@@ -41,27 +42,12 @@ func ParseAskLabel(value string) (AskLabel, error) {
 		Asks    []wireAsk       `json:"asks"`
 	}
 	var l AskLabel
-	dec := json.NewDecoder(bytes.NewReader([]byte(value)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&wire); err != nil {
+	if err := decodeLabel(value, &wire); err != nil {
 		return l, err
 	}
-	if _, err := dec.Token(); err != io.EOF {
-		return l, errors.New("trailing data after the JSON object")
-	}
-	version, err := number("version", wire.Version)
+	pid, err := writtenFor(AskLabelVersion, wire.Version, wire.Pid)
 	if err != nil {
 		return l, err
-	}
-	if version.Cmp(big.NewRat(AskLabelVersion, 1)) != 0 {
-		return l, fmt.Errorf("version %s, want %d", wire.Version, AskLabelVersion)
-	}
-	pid, err := number("pid", wire.Pid)
-	if err != nil {
-		return l, err
-	}
-	if !pid.IsInt() || pid.Sign() <= 0 || pid.Cmp(big.NewRat(maxPid, 1)) > 0 {
-		return l, fmt.Errorf("pid %s is not an integer from 1 to %d", wire.Pid, maxPid)
 	}
 	turn, err := number("turn", wire.Turn)
 	if err != nil {
@@ -77,7 +63,7 @@ func ParseAskLabel(value string) (AskLabel, error) {
 	if err := json.Unmarshal(wire.Ended, &ended); err != nil || string(wire.Ended) == "null" {
 		return l, fmt.Errorf("ended %s is not true or false", wire.Ended)
 	}
-	l = AskLabel{Version: AskLabelVersion, Writer: wire.Writer, Pid: int(pid.Num().Int64()), Turn: turn.Num().Uint64(), Ended: ended}
+	l = AskLabel{Version: AskLabelVersion, Writer: wire.Writer, Pid: pid, Turn: turn.Num().Uint64(), Ended: ended}
 	if l.Writer == "" {
 		return l, errors.New("writer is empty")
 	}
@@ -109,6 +95,39 @@ func ParseAskLabel(value string) (AskLabel, error) {
 		}
 	}
 	return l, nil
+}
+
+// decodeLabel decodes a label's value into wire, with no field left over.
+func decodeLabel(value string, wire any) error {
+	dec := json.NewDecoder(strings.NewReader(value))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(wire); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return errors.New("trailing data after the JSON object")
+	}
+	return nil
+}
+
+// writtenFor checks a label's version, which must be want, and returns the pid
+// it was written for.
+func writtenFor(want int, version, pid json.RawMessage) (int, error) {
+	v, err := number("version", version)
+	if err != nil {
+		return 0, err
+	}
+	if v.Cmp(big.NewRat(int64(want), 1)) != 0 {
+		return 0, fmt.Errorf("version %s, want %d", version, want)
+	}
+	p, err := number("pid", pid)
+	if err != nil {
+		return 0, err
+	}
+	if !p.IsInt() || p.Sign() <= 0 || p.Cmp(big.NewRat(maxPid, 1)) > 0 {
+		return 0, fmt.Errorf("pid %s is not an integer from 1 to %d", pid, maxPid)
+	}
+	return int(p.Num().Int64()), nil
 }
 
 // wireAsk is an ask as the label holds it. Its id is read raw, so that a null
