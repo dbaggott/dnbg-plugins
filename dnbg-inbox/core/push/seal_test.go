@@ -17,7 +17,7 @@ import (
 
 const examples = "../../protocol/examples/"
 
-// sealedExample is push.json sealed here, with the private key that
+// sealedExample is event.card.json sealed here, with the private key that
 // opens it. The app's tests open the same file.
 type sealedExample struct {
 	PrivateKey []byte `json:"private_key"`
@@ -84,8 +84,8 @@ func (p testPhone) open(t *testing.T, sealed []byte) ([]byte, error) {
 	return dec.Decrypt(sealed, []byte(sealContext))
 }
 
-// push opens a message's data.
-func (p testPhone) push(t *testing.T, data string) inbox.Push {
+// event opens a message's data.
+func (p testPhone) event(t *testing.T, data string) inbox.Event {
 	t.Helper()
 	sealed, err := base64.StdEncoding.DecodeString(data)
 	if err != nil {
@@ -95,18 +95,18 @@ func (p testPhone) push(t *testing.T, data string) inbox.Push {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var push inbox.Push
-	if err := json.Unmarshal(plain, &push); err != nil {
+	var e inbox.Event
+	if err := json.Unmarshal(plain, &e); err != nil {
 		t.Fatal(err)
 	}
-	return push
+	return e
 }
 
 // UPDATE_SEALED=1 seals the example again, for a new key, and writes the
 // registration of that key.
 func TestSealedExample(t *testing.T) {
-	var want inbox.Push
-	readExample(t, "push.json", &want)
+	var want inbox.Event
+	readExample(t, "event.card.json", &want)
 	if os.Getenv("UPDATE_SEALED") != "" {
 		ph := newPhone(t, "5b0f2c1e-8d0a-4a39-9a51-7f5a3c3d1e42")
 		s, err := newSealer(ph.PublicKey)
@@ -122,12 +122,12 @@ func TestSealedExample(t *testing.T) {
 		if err := insecurecleartextkeyset.Write(ph.private, keyset.NewBinaryWriter(&key)); err != nil {
 			t.Fatal(err)
 		}
-		writeExample(t, "sealed/push.json", sealedExample{key.Bytes(), sealed})
+		writeExample(t, "sealed/event.card.json", sealedExample{key.Bytes(), sealed})
 		ph.Token = "example-push-token"
 		writeExample(t, "register-request.json", ph.RegisterRequest)
 	}
 	var ex sealedExample
-	readExample(t, "sealed/push.json", &ex)
+	readExample(t, "sealed/event.card.json", &ex)
 	var reg inbox.RegisterRequest
 	readExample(t, "register-request.json", &reg)
 	private, err := insecurecleartextkeyset.Read(keyset.NewBinaryReader(bytes.NewReader(ex.PrivateKey)))
@@ -140,7 +140,7 @@ func TestSealedExample(t *testing.T) {
 	if err := Check(reg); err != nil {
 		t.Errorf("the registration is refused: %v", err)
 	}
-	if got := (testPhone{private: private}).push(t, base64.StdEncoding.EncodeToString(ex.Sealed)); !reflect.DeepEqual(got, want) {
-		t.Errorf("the example opens to %+v, want push.json", got)
+	if got := (testPhone{private: private}).event(t, base64.StdEncoding.EncodeToString(ex.Sealed)); !reflect.DeepEqual(got, want) {
+		t.Errorf("the example opens to %+v, want event.card.json", got)
 	}
 }

@@ -14,15 +14,10 @@
       "type": "array",
       "items": { "$ref": "#/$defs/id" }
     },
-    "revision": {
-      "description": "Grows with each changed list on its machine, so that a surface can tell which of two lists, or of a list and a push, is newer. Only the server sets it.",
+    "time": {
+      "description": "When the server began to compute the list, in Unix milliseconds, on the clock of its events: a surface compares it with an event's time. Only the server sets it.",
       "type": "integer",
       "minimum": 1
-    },
-    "unread": {
-      "description": "What could not be read in full: terminals, by address, whose cards may be missing or incomplete, and merge cards, by id, that may lack Merge because their command could not be composed.",
-      "type": "array",
-      "items": { "type": "string", "minLength": 1 }
     }
   },
   "$defs": {

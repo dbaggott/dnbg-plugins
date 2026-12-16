@@ -108,8 +108,13 @@ func (p *Pusher) Listed(items []inbox.Item, unread []string, time int64) {
 			events = append(events, e)
 		}
 	}
-	for a := range before {
-		if _, listed := p.cards[a]; !listed && !slices.Contains(unread, a) {
+	for a, was := range before {
+		_, listed := p.cards[a]
+		switch {
+		case listed:
+		case slices.Contains(unread, a):
+			p.cards[a] = was
+		default:
 			e := event(inbox.EventGone)
 			e.Agent = a
 			events = append(events, e)
