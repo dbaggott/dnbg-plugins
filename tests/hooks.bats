@@ -639,7 +639,7 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
 # terminal, a turn end writes turn 1. Each case under
 # tests/fixtures/inbox-ask is a turn's final message, <case>.md, and the label
 # it writes, <case>.json, which the inbox core's TestDnbgTurnEndLabels validates
-# against the ask-label schema.
+# against the ask-label schema, in CI's inbox-contract job.
 
 INBOX_ASK="$BATS_TEST_DIRNAME/fixtures/inbox-ask"
 

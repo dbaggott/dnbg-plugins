@@ -115,10 +115,6 @@ jq -r '.plugins[].source' .claude-plugin/marketplace.json \
 claude plugin validate . --strict
 claude plugin test dnbg-comforts            # the hooks module's own tests
 bun test opencode/                          # the opencode wrapper's tests
-(cd dnbg-inbox/core && go vet ./... && go test ./...)   # the inbox core
-(cd dnbg-inbox/surfaces/herdr-mod && node --test test/inbox.test.js)   # the inbox's Herdr mod
-dnbg-inbox/surfaces/android/gradlew -p dnbg-inbox/surfaces/android \
-  assembleDebug testDebugUnitTest lintDebug # the inbox's Android app; needs the Android SDK
 actionlint                                  # brew install actionlint
 scripts/dev/codex-check.sh                  # the plugins load in Codex; needs `codex`
 docs/media/check-render.sh                  # README demos; a hook reword stales one
