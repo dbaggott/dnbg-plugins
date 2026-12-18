@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Turn-start, turn-end and session-start hook: dnbg's writer of the inbox
-# contract (dnbg-inbox/protocol/contract.md). It writes the `inbox.ask` label
-# on the agent's Herdr terminal, with what the turn asks of the operator read
-# from the turn's closing line (findings-review's references/report.md, "The
-# closing line").
+# contract (https://github.com/dbaggott/crook/blob/main/protocol/contract.md).
+# It writes the `inbox.ask` label on the agent's Herdr terminal, with what the
+# turn asks of the operator read from the turn's closing line
+# (findings-review's references/report.md, "The closing line").
 #
 # With N the label's turn when the label is valid, otherwise 0, so that the
 # count goes on across restarts in the same terminal:

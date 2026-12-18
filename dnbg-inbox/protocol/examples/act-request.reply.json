@@ -1,8 +1,0 @@
-{
-  "item": "t12:48810:w9:turn",
-  "action": "reply",
-  "answers": [
-    { "ask": "90aecfa2", "text": "Not yet, the tests are red" },
-    { "ask": "old-flag", "text": "Drop it, and say so in the changelog" }
-  ]
-}

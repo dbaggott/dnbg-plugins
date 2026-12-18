@@ -2,7 +2,8 @@
 # Pre-tool hook on a question tool whose prompt the inbox can fill in: writes
 # the questions of the prompt it is about to show, and the call's id, to the
 # `inbox.prompt` label on the agent's Herdr terminal
-# (dnbg-inbox/protocol/contract.md), since the screen shows them one at a time.
+# (https://github.com/dbaggott/crook/blob/main/protocol/contract.md), since
+# the screen shows them one at a time.
 # Every call writes it, one with a single question included, so that the label
 # is always the last prompt's.
 #

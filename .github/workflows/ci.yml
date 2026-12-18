@@ -336,25 +336,6 @@ jobs:
             exit 1
           }
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: ${{ !cancelled() }}
-        with:
-          go-version-file: dnbg-inbox/core/go.mod
-          cache-dependency-path: dnbg-inbox/core/go.sum
-
-      - name: Vet and test the dnbg-inbox core
-        if: ${{ !cancelled() }}
-        working-directory: dnbg-inbox/core
-        run: |
-          set -euo pipefail
-          go vet ./...
-          go test ./...
-
-      - name: Test the dnbg-inbox Herdr mod's item handling
-        if: ${{ !cancelled() }}
-        working-directory: dnbg-inbox/surfaces/herdr-mod
-        run: node --test test/inbox.test.js
-
       - name: Test the hooks modules
         if: ${{ !cancelled() }}
         # A plugin that runs as a hooks module carries `*.test.ts(x)` files that
@@ -427,31 +408,53 @@ jobs:
           npx --yes @opencode/cli@2.5.1 debug agents --standalone > agents.json
           jq -e '[.[] | select(.mode == "subagent") | .id] | index("dnbg-workflow:author-orchestrated") and index("dnbg-workflow:reviewer-orchestrated")' agents.json
 
-  inbox-android:
-    # The inbox's Android app: it builds, its tests pass, and Android's linter
-    # finds no error. The runner image ships the Android SDK.
-    name: inbox-android
+  inbox-contract:
+    # The inbox's reader checks what dnbg's hooks write: crook, the inbox's own
+    # repo, at the commit pinned in `ref:` below, validates the labels the hook
+    # tests produce (tests/fixtures/inbox-ask, tests/fixtures/inbox-prompt)
+    # against its schemas and parsers. A contract change lands in crook first;
+    # the PR that brings the hooks and their fixtures in line moves the pin.
+    name: inbox-contract
     if: >-
       github.event.pull_request.user.login != 'dnbg-plugins-dbaggott[bot]'
       && !startsWith(github.event.head_commit.message, 'auto: release')
     runs-on: ubuntu-latest
     # Below the time release-pr.yml waits for CI (.github/release.conf).
-    timeout-minutes: 12
+    timeout-minutes: 10
+    # It runs crook's code, so it gets a read-only token and keeps none on disk.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: 25
-          cache: gradle
-      - name: Build, test and lint the app
-        run: dnbg-inbox/surfaces/android/gradlew -p dnbg-inbox/surfaces/android assembleDebug testDebugUnitTest lintDebug
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dbaggott/crook
+          ref: 9ffd21e4b341dd5ba1c7f523d18c46d445474277
+          path: crook
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: crook/core/go.mod
+          cache-dependency-path: crook/core/go.sum
+      - name: Validate the hooks' labels against the inbox's contract
+        working-directory: crook/core
+        env:
+          DNBG_WRITER_FIXTURES: ${{ github.workspace }}/tests/fixtures
+        # A pattern that matches no test passes, and a skipped test passes, so
+        # the step also requires that both ran and passed.
+        run: |
+          set -euo pipefail
+          go test ./inbox -run '^(TestDnbgTurnEndLabels|TestDnbgPromptLabel)$' -v | tee "$RUNNER_TEMP/contract.log"
+          grep -q -- '--- PASS: TestDnbgTurnEndLabels' "$RUNNER_TEMP/contract.log"
+          grep -q -- '--- PASS: TestDnbgPromptLabel' "$RUNNER_TEMP/contract.log"
 
   ci-required:
     # Single umbrella job. New fanout jobs added above gate merges by being
     # added to `needs:` here.
     if: always()
-    needs: [lint, hook-tests, opencode, inbox-android]
+    needs: [lint, hook-tests, opencode, inbox-contract]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all required jobs succeeded
