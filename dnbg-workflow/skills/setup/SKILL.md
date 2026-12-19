@@ -11,15 +11,7 @@ On opencode, read `references/opencode.md` before step 3.
 
 ## 1. Read the state
 
-First record this install's scripts as dnbg-inbox's merge performer, so the
-record follows the version now installed. Keep the `result=` line it prints
-for step 3:
-
-```bash
-"<skill-dir>/../../scripts/record-merge-performer.sh"
-```
-
-Then read the state:
+Read the state:
 
 ```bash
 "<skill-dir>/../../scripts/setup-check.sh"
@@ -116,8 +108,6 @@ it before or between:
 > - ✅ **Standard model:** `<model>`. Change with `/dnbg-workflow:setup`.
 > - ✅ **Auto-update:** on. *(or: ➖ recommended. Turn it on with `/plugin`,
 >   then **Marketplaces**, **`<marketplace>`**, **Enable auto-update**.)*
-> - ✅ **Inbox merges:** dnbg-inbox runs the merge scripts in `<dir>`.
->   *(or: ❌ dnbg-inbox can't find the merge scripts: `<why>`.)*
 > - ✅ **Incomplete setup notice:** on. Turn it off with
 >   `/dnbg-workflow:setup`. *(or: ➖ off. Turn it on with
 >   `/dnbg-workflow:setup`.)*
@@ -154,11 +144,6 @@ lines there are, and what each says:
   when a `check=plugin-options` line for `dnbg-agent-summaries`,
   `dnbg-work-summary` and `dnbg-comforts` respectively reads `state=ok`, from
   its `values=`: `summary_dir`, `owners` and `standard_model`.
-- **Inbox merges** takes its state from the `check=merge-performer` line: ✅
-  at `ok`, with `<dir>` its `performer=`, and the ❌ wording at `missing` and
-  `broken`, where `<why>` names the record file, `record=`, and the `reason=`
-  the record script refused with, if it did. At `unknown` it is "❌ **Inbox
-  merges:** can't be checked until `jq` is installed."
 - **Incomplete setup notice** appears only while `open` names a check, with its
   state from the `check=setup-notice` line.
 

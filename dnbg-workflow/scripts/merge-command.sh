@@ -16,6 +16,7 @@
 #
 # The `check=` lines follow their `pr=` line, and cover the PRs below it in its
 # stack too. With no command at all, the `── command ──` header is left out.
+# Every command merges `head` only, so GitHub refuses it once the PR has moved.
 #
 # FORM, from fetch-pr-state.sh's merge status:
 #   clean, unstable                                      plain

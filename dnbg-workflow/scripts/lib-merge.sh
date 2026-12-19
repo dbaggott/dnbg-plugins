@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The merge of a PR, chosen from GitHub's state, as fields: merge-command.sh
-# prints it as a command and merge-pr.sh runs it. Sourced, never executed.
+# The merge of a PR, chosen from GitHub's state, as fields, which merge-command.sh
+# prints as a command. Sourced, never executed.
 # merge-command.sh's header says how the form is chosen.
 #
 # The caller defines `fail <reason>`, which prints `result=ERROR reason=<reason>`
@@ -138,9 +138,10 @@ merge_pr_line() {  # <PR URL>
   echo "pr=$1 form=$FORM reason=${WHY:-none} head=$HEAD decided_by=$DECIDED ready=$READY"
 }
 
-# The argv of `gh pr merge` for a plain or auto merge.
+# The argv of `gh pr merge` for a plain, auto or after-checks merge, pinned to
+# the head assessed, so GitHub refuses it once the PR has moved.
 pr_merge_args() {
-  MERGE_ARGS=(pr merge "$N" --repo "$REPO" "--$USE_METHOD")
+  MERGE_ARGS=(pr merge "$N" --repo "$REPO" "--$USE_METHOD" --match-head-commit "$HEAD")
   [ "$DELETE_BRANCH" = false ] || MERGE_ARGS+=(--delete-branch)
   [ "$FORM" != auto ] || MERGE_ARGS+=(--auto)
 }
