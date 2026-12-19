@@ -630,7 +630,7 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
 #
 # A fake `hc` stands in for Herdr. `ls` lists $HC_TERMS, by default t2, t3
 # and m/t3, a terminal on another machine. `get` prints one: t3 with $HC_ASK
-# as its `inbox.ask` label when set, and as its foreground pid the process
+# as its `crook` label when set, and as its foreground pid the process
 # group in $TMP/group, or $HC_PID when set, none when set empty; m/t3 with
 # that same pid, and t2 with pid 1, each with no label. It fails with
 # HC_FAIL=get. `label` records its terminal and value in $TMP/label, or fails
@@ -638,8 +638,8 @@ blocked() { [ "$status" -eq 2 ] && [[ "$output" == *"BLOCKED by dnbg-workflow:ch
 # $HC_ASK and in the labels read back. With no label counting turns on the
 # terminal, a turn end writes turn 1. Each case under
 # tests/fixtures/inbox-ask is a turn's final message, <case>.md, and the label
-# it writes, <case>.json, which the inbox core's TestDnbgTurnEndLabels validates
-# against the ask-label schema, in CI's inbox-contract job.
+# it writes, <case>.json, which crook's TestDnbgTurnEndLabels validates
+# against its label schema, in CI's inbox-contract job.
 
 INBOX_ASK="$BATS_TEST_DIRNAME/fixtures/inbox-ask"
 
@@ -658,7 +658,7 @@ case "$1" in
       *) pid=1; ask= ;;
     esac
     jq -cn --arg a "$4" --arg ask "$ask" --arg pid "$pid" \
-      '{address: $a, turn: 6, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end),
+      '{address: $a, turn: 6, labels: (if $ask == "" then {} else {"crook": $ask} end),
         foreground: (if $pid == "" then null else {pid: ($pid | tonumber), name: "claude"} end)}' ;;
   label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
@@ -727,7 +727,7 @@ written_label() {
     rm -f "$TMP/label"
     turn_end "$md"
     [ "$status" -eq 0 ] && [ -z "$output" ]
-    [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
+    [[ "$(cat "$TMP/label")" == "t3 crook="* ]]
     jq -e --slurpfile want "${md%.md}.json" '. == $want[0]' <<<"$(written_label)" >/dev/null || {
       echo "${md##*/} wrote: $(written_label)"
       return 1
@@ -788,28 +788,28 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
 }
 
 @test "turn-end: ends the turn the label started, or the next one when it saw no start" {
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[4,true,1]' ]
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":5,"ended":true,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[6,true,1]' ]
   HC_ASK= turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[1,true,1]' ]
   # Another agent's started turn is not this one's: its end is the next turn.
-  HC_ASK='{"version":1,"writer":"dnbg","pid":99,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
+  HC_ASK='{"version":2,"writer":"dnbg","pid":99,"turn":4,"ended":false,"asks":[]}' turn_end "$INBOX_ASK/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, .pid]')" = '[5,true,4242]' ]
   # A label in Herdr's count, or one that is not a label at all, starts the count again.
   local ask
-  for ask in '{"version":1,"writer":"dnbg","turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
-    '{"version":1,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}' \
-    '{"version":2,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
-    '{"version":1,"writer":"","turn":4,"ended":true,"asks":[]}' \
-    '{"version":1,"writer":"dnbg","turn":4,"ended":true}'; do
+  for ask in '{"version":2,"writer":"dnbg","turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
+    '{"version":2,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}' \
+    '{"version":1,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
+    '{"version":2,"writer":"","turn":4,"ended":true,"asks":[]}' \
+    '{"version":2,"writer":"dnbg","turn":4,"ended":true}'; do
     HC_ASK=$ask turn_end "$INBOX_ASK/none.md"
     [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[1,true]' ]
   done
   # A turn written as 3.0 or 3e0 is the integer 3, as the schema reads it.
-  for ask in '{"version":1,"writer":"x","turn":3.0,"ended":true,"asks":[]}' \
-    '{"version":1,"writer":"x","turn":3e0,"ended":false,"asks":[]}'; do
+  for ask in '{"version":2,"writer":"x","turn":3.0,"ended":true,"asks":[]}' \
+    '{"version":2,"writer":"x","turn":3e0,"ended":false,"asks":[]}'; do
     HC_ASK=$ask turn_start
     [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[4,false]' ]
   done
@@ -817,12 +817,12 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
 
 @test "the label goes on the terminal whose foreground group ran the hook, with its pid, and nowhere else" {
   turn_end "$INBOX_ASK/merge.md"
-  [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
+  [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 crook="* ]]
   [ "$(cut -d= -f2- "$TMP/label" | jq .pid)" = "$(cat "$TMP/group")" ]
   turn_start
-  [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
+  [[ "$(cat "$TMP/label")" == "t3 crook="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
   session_start startup
-  [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
+  [[ "$(cat "$TMP/label")" == "t3 crook="* ]] && [ "$(written_label | jq .pid)" = 4242 ]
   # No local terminal's foreground group ran it: not t2, which HC_TERMINAL_ID
   # names, nor m/t3, another machine's terminal with the same pid.
   local pid
@@ -863,20 +863,20 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   run env DNBG_HOOK_EVENT=turn-start DNBG_HOOK_DISPATCHED=0 DNBG_HOOK_GROUP=7 \
     HC_LABEL="$TMP/label" HC_GROUP="$TMP/group" HC_PID=7 PATH="$TMP/hc-bin:$PATH" \
     "$HOOKS/checks/write-inbox-ask.sh"
-  [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
+  [ "$status" -eq 0 ] && [[ "$(cat "$TMP/label")" == "t3 crook="* ]]
 }
 
 @test "turn-start: starts the next turn, with no asks" {
   HC_ASK="$(jq -c . "$INBOX_ASK/merge.json" | jq -c '.turn = 5')" turn_start
   [ "$status" -eq 0 ] && [ -z "$output" ]
-  [[ "$(cat "$TMP/label")" == "t3 inbox.ask="* ]]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' ]
+  [[ "$(cat "$TMP/label")" == "t3 crook="* ]]
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' ]
   # A turn the label says started, but never ended, is passed over too.
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' turn_start
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":7,"ended":false,"asks":[]}' ]
+  HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' turn_start
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","pid":4242,"turn":7,"ended":false,"asks":[]}' ]
   # With no valid label, its count starts at 0.
   HC_ASK= turn_start
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":1,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","pid":4242,"turn":1,"ended":false,"asks":[]}' ]
 }
 
 @test "session-start: a new or cleared session ends a turn of its own, with no asks" {
@@ -884,9 +884,9 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   for source in startup clear; do
     HC_ASK="$(jq -c '.turn = 5' "$INBOX_ASK/merge.json")" session_start "$source"
     [ "$status" -eq 0 ] && [ -z "$output" ]
-    [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":6,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":2,"writer":"dnbg","pid":4242,"turn":6,"ended":true,"asks":[]}' ]
     HC_ASK= session_start "$source"
-    [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":2,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
   done
 }
 
@@ -903,7 +903,8 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
 # write-inbox-prompt: the question tool's pre-tool hook. payload.json under
 # tests/fixtures/inbox-prompt is what Claude Code 2.1.345 gave a hook on
 # AskUserQuestion, with its paths and ids replaced, and label.json the label
-# it writes, which the inbox core's TestDnbgPromptLabel validates.
+# it writes on a terminal with none, which crook's TestDnbgPromptLabel
+# validates.
 INBOX_PROMPT="$BATS_TEST_DIRNAME/fixtures/inbox-prompt"
 
 ask_prompt() {  # [jq filter on the payload]
@@ -914,15 +915,42 @@ ask_prompt() {  # [jq filter on the payload]
 
 @test "prompt: writes the questions and the call's id of each prompt, a single one's included, in place of the last" {
   ask_prompt
-  [[ "$(cat "$TMP/label")" == "t3 inbox.prompt="* ]]
+  [[ "$(cat "$TMP/label")" == "t3 crook="* ]]
   jq -e --slurpfile want "$INBOX_PROMPT/label.json" '. == $want[0]' <<<"$(written_label)"
   ask_prompt '.tool_input.questions |= .[:1] | .tool_use_id = "toolu_02"'
-  [ "$(written_label | jq -c '[.id, .questions[].text]')" = '["toolu_02","Which colour?"]' ]
+  [ "$(written_label | jq -c '[.prompt.id, .prompt.questions[].text]')" = '["toolu_02","Which colour?"]' ]
+}
+
+@test "prompt: writes the agent's own label back as it stands, with the prompt in place of any earlier one" {
+  local started='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[],"prompt":{"id":"toolu_00","questions":[{"text":"Old?","header":"","options":[],"multiSelect":false,"preview":false}]}}'
+  HC_ASK=$started ask_prompt
+  [ "$(written_label | jq -c '[.turn, .ended, .asks, .prompt.id]')" = '[4,false,[],"toolu_01Ji5ffsJxUe6PiJp8jKwGQg"]' ]
+  HC_ASK="$(jq -c '.turn = 7' "$INBOX_ASK/merge.json")" ask_prompt
+  [ "$(written_label | jq -c 'del(.prompt)')" = "$(jq -c '.turn = 7' "$INBOX_ASK/merge.json")" ]
+}
+
+@test "prompt: on another agent's label, or one not valid, it writes a turn start with the prompt" {
+  HC_ASK='{"version":2,"writer":"dnbg","pid":99,"turn":4,"ended":false,"asks":[{"kind":"check","text":"t"}]}' ask_prompt
+  [ "$(written_label | jq -c '[.turn, .ended, .asks, .pid, (.prompt | has("questions"))]')" = '[5,false,[],4242,true]' ]
+  local ask
+  for ask in '{' '{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}'; do
+    HC_ASK=$ask ask_prompt
+    [ "$(written_label | jq -c '[.turn, .ended, .asks, .pid, (.prompt | has("questions"))]')" = '[1,false,[],4242,true]' ]
+  done
+}
+
+@test "turn-start and turn-end: write no prompt, so a turn's prompt ends with it" {
+  local started
+  started="$(jq -c '.prompt' "$INBOX_PROMPT/label.json" | jq -c '{version:2,writer:"dnbg",pid:4242,turn:4,ended:false,asks:[],prompt:.}')"
+  HC_ASK=$started turn_end "$INBOX_ASK/merge.md"
+  [ "$(written_label | jq -c '[.turn, .ended, has("prompt")]')" = '[4,true,false]' ]
+  HC_ASK=$started turn_start
+  [ "$(written_label | jq -c '[.turn, .ended, has("prompt")]')" = '[5,false,false]' ]
 }
 
 @test "prompt: says when any of a question's options has a preview" {
   ask_prompt '.tool_input.questions[1].options[1].preview = "+-+-+"'
-  [ "$(written_label | jq -c '[.questions[].preview]')" = '[false,true,false]' ]
+  [ "$(written_label | jq -c '[.prompt.questions[].preview]')" = '[false,true,false]' ]
 }
 
 @test "prompt: whatever fails, the question is asked and no label is written" {
@@ -939,7 +967,7 @@ ask_prompt() {  # [jq filter on the payload]
   [ ! -e "$TMP/label" ]
 }
 
-@test "only Claude Code's hook config writes the prompt label" {
+@test "only Claude Code's hook config writes the prompt" {
   [ "$(grep -rl write-inbox-prompt "$HOOKS/claude-hooks.json" "$HOOKS/codex-hooks.json" "$HOOKS/../hooks.json" \
     "$BATS_TEST_DIRNAME/../opencode/hooks.json")" = "$HOOKS/claude-hooks.json" ]
 }
@@ -990,7 +1018,7 @@ ask_prompt() {  # [jq filter on the payload]
   : > "$TMP/empty.md"
   turn_end "$TMP/empty.md"
   [ "$status" -eq 0 ]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
 }
 
 @test "the adapter runs a check on Stop as turn-end, with the final message, on UserPromptSubmit as turn-start, and on SessionStart as session-start, with its source" {

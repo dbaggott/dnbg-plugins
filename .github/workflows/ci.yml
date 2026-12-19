@@ -412,7 +412,7 @@ jobs:
     # The inbox's reader checks what dnbg's hooks write: crook, the inbox's own
     # repo, at the commit pinned in `ref:` below, validates the labels the hook
     # tests produce (tests/fixtures/inbox-ask, tests/fixtures/inbox-prompt)
-    # against its schemas and parsers. A contract change lands in crook first;
+    # against its schema and parser. A contract change lands in crook first;
     # the PR that brings the hooks and their fixtures in line moves the pin.
     name: inbox-contract
     if: >-

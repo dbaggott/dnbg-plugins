@@ -297,7 +297,7 @@ record() {  # <command>
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `ls` lists t2 and t3,
 # HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_ASK as its
-# `inbox.ask` label when set and the process group of this test's shell, which
+# `crook` label when set and the process group of this test's shell, which
 # runs the adapter, as its foreground pid, or $HC_PID when set; t2 has pid 1.
 # Pid 4242 in $HC_ASK stands for that pid. `label` records its terminal and
 # value in $TMP/label. The label's fields are asserted one by one, since the
@@ -313,7 +313,7 @@ case "$1" in
     if [ "$4" = t3 ]; then pid=${HC_PID-$HC_GROUP}; ask=${HC_ASK//\"pid\":4242/\"pid\":$HC_GROUP}
     else pid=1; ask=; fi
     jq -cn --arg ask "$ask" --argjson pid "$pid" \
-      '{labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: $pid}}' ;;
+      '{labels: (if $ask == "" then {} else {"crook": $ask} end), foreground: {pid: $pid}}' ;;
   label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
 HC
@@ -357,7 +357,7 @@ response() {  # <content>
 
 @test "Stop writes the asks of the final response in the transcript, ended, for the turn that started" {
   stop_input "$(response $'Done.\n\n**Your move:** check https://github.com/acme-corp/repo/pull/2')" > "$TMP/in"
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+  HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ "$(label_field '[.turn, .ended, (.asks | map([.kind, .subject]))]')" = \
     '[4,true,[["check","https://github.com/acme-corp/repo/pull/2"]]]' ]

@@ -166,7 +166,7 @@ adapter() {  # <adapter> <args…> < input
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `ls` lists t2 and t3,
 # HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_ASK as its
-# `inbox.ask` label when set and the process group of this test's shell, which
+# `crook` label when set and the process group of this test's shell, which
 # runs the adapter, as its foreground pid, or $HC_PID when set; t2 has pid 1.
 # Pid 4242 in $HC_ASK stands for that pid. `label` records its terminal and
 # value in $TMP/label. A label is compared on the fields these cases check, so
@@ -182,7 +182,7 @@ case "$1" in
     if [ "$4" = t3 ]; then pid=${HC_PID-$HC_GROUP}; ask=${HC_ASK//\"pid\":4242/\"pid\":$HC_GROUP}
     else pid=1; ask=; fi
     jq -cn --arg a "$4" --arg ask "$ask" --argjson pid "$pid" \
-      '{address: $a, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: $pid}}' ;;
+      '{address: $a, labels: (if $ask == "" then {} else {"crook": $ask} end), foreground: {pid: $pid}}' ;;
   label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
 HC
@@ -197,17 +197,17 @@ written_label() {
 }
 
 @test "Codex's turn start writes turn N+1, not ended, with no asks" {
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
+  HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
     inbox_hook "$FIXTURES/codex/hook-prompt.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
 }
 
 @test "Codex's turn end writes its final message's asks, ended, for the turn that started" {
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' \
+  HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' \
     inbox_hook "$FIXTURES/codex/hook-stop.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
 }
 
 @test "Codex's turn end labels the terminal whose foreground group ran the hook, with its pid" {
@@ -228,7 +228,7 @@ written_label() {
   local stop
   for stop in 'del(.last_assistant_message)' '.last_assistant_message = null' '.last_assistant_message = ""'; do
     jq -c "$stop" "$FIXTURES/codex/hook-stop.json" > "$TMP/in"
-    HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
   done
 }
@@ -237,9 +237,9 @@ written_label() {
   local source
   for source in startup clear; do
     jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
-    HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ -z "$output" ]
-    [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":2,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
   done
   for source in resume compact fork; do
     jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"

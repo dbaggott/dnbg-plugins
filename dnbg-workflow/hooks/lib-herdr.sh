@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# The Herdr terminal a hook's agent runs in. Sourced, never executed.
+# The Herdr terminal a hook's agent runs in, and the `crook` label dnbg writes
+# on it (https://github.com/dbaggott/crook/blob/main/protocol/contract.md).
+# Sourced, never executed.
 
 # Sets TERMINAL to the address of the live Herdr terminal whose foreground
 # process group, named by its leader's pid, is <group>, and TERMINAL_STATE to
@@ -30,4 +32,39 @@ herdr_terminal_of_group() {  # <group>
     | .terminals[]?.address | select(type == "string" and . != "")
     | select(. as $a | all($remote[]; . as $p | $a | startswith($p) | not))')
   return 1
+}
+
+# Reads the crook label in TERMINAL_STATE for the agent whose pid is <pid>,
+# which every write then carries. With N the label's turn when the label is
+# valid, otherwise 0, so that the count goes on across restarts in the same
+# terminal: CROOK_TURN is N and CROOK_NEXT N+1. CROOK_OWN is true when the label
+# is valid and <pid>'s; then CROOK_ENDED says whether turn N has ended and
+# CROOK_ASKS holds its asks. A label that is another agent's, or not valid,
+# reads as an ended turn with no asks, since this agent cannot end that turn.
+# Returns 1 when TERMINAL_STATE cannot be read.
+crook_read() {  # <pid>
+  local state
+  state=$(jq -er --argjson pid "$1" '
+    (.labels.crook // "" | fromjson? // {})
+    | if type == "object" and .version == 2 and (.writer | type) == "string" and .writer != ""
+         and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
+         and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
+      then (.pid == $pid) as $own
+        | "\(.turn | floor) \($own) \(.ended or ($own | not))\n\(if $own then .asks else [] end | tojson)"
+      else "0 false true\n[]" end' <<<"$TERMINAL_STATE") || return 1
+  # shellcheck disable=SC2034  # read by the checks that source this
+  { read -r CROOK_TURN CROOK_OWN CROOK_ENDED; IFS= read -r CROOK_ASKS; } <<<"$state"
+  # shellcheck disable=SC2034
+  CROOK_NEXT=$((CROOK_TURN + 1)) CROOK_PID=$1
+}
+
+# Writes the whole crook label on TERMINAL, for the pid crook_read was given:
+# turn <turn>, ended or not, its asks, and the prompt when one is given.
+crook_write() {  # <turn> <ended> <asks> [<prompt>]
+  hc label --json -- "$TERMINAL" \
+    "crook=$(jq -cn --argjson pid "$CROOK_PID" --argjson turn "$1" --argjson ended "$2" --argjson asks "$3" \
+      --argjson prompt "${4:-null}" \
+      '{version: 2, writer: "dnbg", pid: $pid, turn: $turn, ended: $ended, asks: $asks}
+       + (if $prompt == null then {} else {prompt: $prompt} end)')" \
+    >/dev/null 2>&1
 }
