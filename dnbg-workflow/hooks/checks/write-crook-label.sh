@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Turn-start, turn-end and session-start hook: dnbg's writer of the inbox
+# Turn-start, turn-end and session-start hook: dnbg's writer of the crook
 # contract (https://github.com/dbaggott/crook/blob/main/protocol/contract.md).
-# It writes the `inbox.ask` label on the agent's Herdr terminal, with what the
+# It writes the `crook` label on the agent's Herdr terminal, with what the
 # turn asks of the operator read from the turn's closing line
-# (findings-review's references/report.md, "The closing line").
+# (findings-review's references/report.md, "The closing line"), and no
+# prompt.
 #
-# With N the label's turn when the label is valid, otherwise 0, so that the
-# count goes on across restarts in the same terminal:
+# With N the label's turn, as crook_read reads it (lib-herdr.sh):
 #
 #   turn-start, one a task notification starts included: N+1, `ended` false,
 #     no asks.
@@ -42,32 +42,14 @@
 . "$(dirname "$0")/../lib-herdr.sh"
 herdr_terminal_of_group "${DNBG_HOOK_GROUP:-}" || exit 0
 
-# The label's turn, the next one, and whether that turn has ended: turn 0,
-# ended, when the label is not valid. A label with a pid other than the
-# terminal's foreground pid is another agent's, whose turn this agent cannot
-# end. The write carries the foreground pid, which is that group's id.
-STATE=$(jq -er --argjson group "$DNBG_HOOK_GROUP" '
-  (.labels["inbox.ask"] // "" | fromjson? // {})
-  | if type == "object" and .version == 1 and (.writer | type) == "string" and .writer != ""
-       and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
-       and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
-    then "\(.turn | floor) \(.turn | floor + 1) \(.ended or .pid != $group)" else "0 1 true" end' \
-  <<<"$TERMINAL_STATE") || exit 0
-PID=$DNBG_HOOK_GROUP
-read -r TURN NEXT ENDED <<<"$STATE"
-
-label() {  # <turn> <ended> <asks>
-  hc label --json -- "$TERMINAL" \
-    "inbox.ask=$(jq -cn --argjson pid "$PID" --argjson turn "$1" --argjson ended "$2" --argjson asks "$3" \
-      '{version: 1, writer: "dnbg", pid: $pid, turn: $turn, ended: $ended, asks: $asks}')" \
-    >/dev/null 2>&1
-}
+# The write carries the terminal's foreground pid, which is that group's id.
+crook_read "$DNBG_HOOK_GROUP" || exit 0
 
 case "${DNBG_HOOK_EVENT:-}" in
-  turn-start) label "$NEXT" false '[]'; exit 0 ;;
+  turn-start) crook_write "$CROOK_NEXT" false '[]'; exit 0 ;;
   session-start)
     case "${DNBG_HOOK_SOURCE:-}" in
-      startup|clear) label "$NEXT" true '[]' ;;
+      startup|clear) crook_write "$CROOK_NEXT" true '[]' ;;
     esac
     exit 0 ;;
   turn-end) ;;
@@ -156,5 +138,5 @@ ASKS=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc '
     end
 ') || exit 0
 
-if [ "$ENDED" = false ]; then label "$TURN" true "$ASKS"; else label "$NEXT" true "$ASKS"; fi
+if [ "$CROOK_ENDED" = false ]; then crook_write "$CROOK_TURN" true "$ASKS"; else crook_write "$CROOK_NEXT" true "$ASKS"; fi
 exit 0

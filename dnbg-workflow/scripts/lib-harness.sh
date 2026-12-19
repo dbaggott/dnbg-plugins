@@ -23,7 +23,7 @@
 #   harness_tool <capability>             the tool name, or names joined by `|`,
 #                                         for shell, file-edit, question,
 #                                         fillable-question (a question tool
-#                                         whose prompt the inbox can fill in),
+#                                         whose prompt crook can fill in),
 #                                         notify
 #   harness_hook_dispatched <hook-json>   0 for the main session, 1 for a
 #                                         dispatched agent, from a hook's input

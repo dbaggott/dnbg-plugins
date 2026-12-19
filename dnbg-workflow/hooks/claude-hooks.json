@@ -25,7 +25,7 @@
           },
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-inbox-ask",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-crook-label",
             "timeout": 10
           }
         ]
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-inbox-ask",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-crook-label",
             "timeout": 10
           }
         ]
@@ -98,7 +98,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-inbox-prompt",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-crook-prompt",
             "timeout": 10
           }
         ]
@@ -121,7 +121,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-inbox-ask",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-crook-label",
             "timeout": 10
           }
         ]
@@ -132,7 +132,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-inbox-ask",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-crook-label",
             "timeout": 10
           }
         ]

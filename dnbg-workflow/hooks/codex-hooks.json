@@ -28,7 +28,7 @@
           },
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-crook-label",
             "timeout": 10,
             "additionalContextLimit": 24000
           }
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-crook-label",
             "timeout": 10,
             "additionalContextLimit": 24000
           }
@@ -95,7 +95,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-crook-label",
             "timeout": 10
           }
         ]
@@ -106,7 +106,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-inbox-ask",
+            "command": "\"${PLUGIN_ROOT}\"/hooks/adapters/codex.sh check write-crook-label",
             "timeout": 10
           }
         ]

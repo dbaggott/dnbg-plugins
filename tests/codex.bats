@@ -157,39 +157,39 @@ adapter() {  # <adapter> <args…> < input
   unset DNBG_HARNESS
   local f
   for f in hook-prompt hook-stop hook-session-start; do
-    adapter "$HOOKS/adapters/codex.sh" check write-inbox-ask < "$FIXTURES/codex/$f.json"
+    adapter "$HOOKS/adapters/codex.sh" check write-crook-label < "$FIXTURES/codex/$f.json"
     [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
   done
 }
 
-# --- the inbox contract --------------------------------------------------------------
+# --- the crook contract --------------------------------------------------------------
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `ls` lists t2 and t3,
-# HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_ASK as its
-# `inbox.ask` label when set and the process group of this test's shell, which
+# HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_CROOK as its
+# `crook` label when set and the process group of this test's shell, which
 # runs the adapter, as its foreground pid, or $HC_PID when set; t2 has pid 1.
-# Pid 4242 in $HC_ASK stands for that pid. `label` records its terminal and
+# Pid 4242 in $HC_CROOK stands for that pid. `label` records its terminal and
 # value in $TMP/label. A label is compared on the fields these cases check, so
 # one the writer adds does not break them.
 
-inbox_hook() {  # <hook-input-file>
+crook_hook() {  # <hook-input-file>
   mkdir -p "$TMP/hc-bin"
   cat > "$TMP/hc-bin/hc" <<'HC'
 #!/usr/bin/env bash
 case "$1" in
   ls) jq -cn '{terminals: [{address: "t2"}, {address: "t3"}]}' ;;
   get)
-    if [ "$4" = t3 ]; then pid=${HC_PID-$HC_GROUP}; ask=${HC_ASK//\"pid\":4242/\"pid\":$HC_GROUP}
+    if [ "$4" = t3 ]; then pid=${HC_PID-$HC_GROUP}; ask=${HC_CROOK//\"pid\":4242/\"pid\":$HC_GROUP}
     else pid=1; ask=; fi
     jq -cn --arg a "$4" --arg ask "$ask" --argjson pid "$pid" \
-      '{address: $a, labels: (if $ask == "" then {} else {"inbox.ask": $ask} end), foreground: {pid: $pid}}' ;;
+      '{address: $a, labels: (if $ask == "" then {} else {"crook": $ask} end), foreground: {pid: $pid}}' ;;
   label) printf '%s %s' "$4" "$5" > "$HC_LABEL" ;;
 esac
 HC
   chmod +x "$TMP/hc-bin/hc"
   rm -f "$TMP/label"
-  HC_TERMINAL_ID=t2 HC_GROUP="$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" HC_LABEL="$TMP/label" HC_ASK="${HC_ASK-}" PATH="$TMP/hc-bin:$PATH" \
-    adapter "$HOOKS/adapters/codex.sh" check write-inbox-ask < "$1"
+  HC_TERMINAL_ID=t2 HC_GROUP="$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" HC_LABEL="$TMP/label" HC_CROOK="${HC_CROOK-}" PATH="$TMP/hc-bin:$PATH" \
+    adapter "$HOOKS/adapters/codex.sh" check write-crook-label < "$1"
 }
 
 written_label() {
@@ -197,21 +197,21 @@ written_label() {
 }
 
 @test "Codex's turn start writes turn N+1, not ended, with no asks" {
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
-    inbox_hook "$FIXTURES/codex/hook-prompt.json"
+  HC_CROOK='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
+    crook_hook "$FIXTURES/codex/hook-prompt.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
 }
 
 @test "Codex's turn end writes its final message's asks, ended, for the turn that started" {
-  HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' \
-    inbox_hook "$FIXTURES/codex/hook-stop.json"
+  HC_CROOK='{"version":2,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' \
+    crook_hook "$FIXTURES/codex/hook-stop.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
-  [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
+  [ "$(written_label)" = '{"version":2,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
 }
 
 @test "Codex's turn end labels the terminal whose foreground group ran the hook, with its pid" {
-  inbox_hook "$FIXTURES/codex/hook-stop.json"
+  crook_hook "$FIXTURES/codex/hook-stop.json"
   [ "$status" -eq 0 ] && [ "$(cut -d' ' -f1 "$TMP/label")" = t3 ]
   [ "$(cut -d= -f2- "$TMP/label" | jq .pid)" = "$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" ]
 }
@@ -219,7 +219,7 @@ written_label() {
 @test "a hook run by Codex's shared daemon, in no terminal's foreground group, writes nothing" {
   local in
   for in in hook-prompt hook-stop hook-session-start; do
-    HC_PID=31337 inbox_hook "$FIXTURES/codex/$in.json"
+    HC_PID=31337 crook_hook "$FIXTURES/codex/$in.json"
     [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
   done
 }
@@ -228,7 +228,7 @@ written_label() {
   local stop
   for stop in 'del(.last_assistant_message)' '.last_assistant_message = null' '.last_assistant_message = ""'; do
     jq -c "$stop" "$FIXTURES/codex/hook-stop.json" > "$TMP/in"
-    HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    HC_CROOK='{"version":2,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' crook_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
   done
 }
@@ -237,19 +237,19 @@ written_label() {
   local source
   for source in startup clear; do
     jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
-    HC_ASK='{"version":1,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+    HC_CROOK='{"version":2,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' crook_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ -z "$output" ]
-    [ "$(written_label)" = '{"version":1,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":2,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
   done
   for source in resume compact fork; do
     jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
-    inbox_hook "$TMP/in"
+    crook_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
   done
 }
 
-@test "Codex's hook config runs the inbox writer at turn start, turn end, and a startup or clear session start" {
-  local writer='"${PLUGIN_ROOT}"/hooks/adapters/codex.sh check write-inbox-ask'
+@test "Codex's hook config runs the crook writer at turn start, turn end, and a startup or clear session start" {
+  local writer='"${PLUGIN_ROOT}"/hooks/adapters/codex.sh check write-crook-label'
   [ "$(jq -c --arg w "$writer" '[.hooks.SessionStart[] | select(any(.hooks[]; .command == $w)) | .matcher]' \
     "$HOOKS/codex-hooks.json")" = '["startup","clear"]' ]
   [ "$(jq -c --arg w "$writer" '[.hooks.UserPromptSubmit[], .hooks.Stop[] | {matcher, commands: [.hooks[].command]}
