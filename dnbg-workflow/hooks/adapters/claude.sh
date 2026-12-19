@@ -11,7 +11,7 @@
 # A check reads its input from DNBG_HOOK_* variables, which this adapter fills
 # from Claude's stdin:
 #   DNBG_HOOK_EVENT       pre-tool | post-tool | turn-start | turn-end |
-#                         session-start
+#                         turn-fail | session-start
 #   DNBG_HOOK_CAPABILITY  shell | file-edit | question | notify
 #   DNBG_HOOK_COMMAND     a shell call's command
 #   DNBG_HOOK_FILE        a file edit's path
@@ -22,7 +22,10 @@
 #   DNBG_HOOK_SESSION     the session id
 #   DNBG_HOOK_PROMPT      the id of the operator's prompt this call answers
 #   DNBG_HOOK_DISPATCHED  1 in a dispatched agent, else 0
-#   DNBG_HOOK_MESSAGE     at turn-end, the turn's final message, as markdown
+#   DNBG_HOOK_MESSAGE     at turn-end, the turn's final message, as markdown;
+#                         at turn-fail, the error as the harness showed it
+#   DNBG_HOOK_ERROR       at turn-fail, the kind of the error, such as
+#                         rate_limit at the account's usage limit
 #   DNBG_HOOK_SOURCE      at session-start, how the session started: startup,
 #                         resume, clear, compact or fork
 #   DNBG_HOOK_GROUP       the process group of the process that ran the hook,
@@ -63,15 +66,16 @@ while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | j
   [.hook_event_name, .tool_name, .tool_input.command,
    (.tool_input.file_path // .tool_input.notebook_path),
    .cwd, .session_id, .prompt_id, .last_assistant_message, .source,
-   .tool_input.questions, .tool_use_id]
+   .tool_input.questions, .tool_use_id, .error]
   | map((. // "") | tostring + "\u0000") | add')
-[ "${#FIELDS[@]}" -eq 11 ] || exit 1
+[ "${#FIELDS[@]}" -eq 12 ] || exit 1
 
 case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
   PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
   UserPromptSubmit) DNBG_HOOK_EVENT=turn-start ;;
   Stop) DNBG_HOOK_EVENT=turn-end ;;
+  StopFailure) DNBG_HOOK_EVENT=turn-fail ;;
   SessionStart) DNBG_HOOK_EVENT=session-start ;;
   *) DNBG_HOOK_EVENT= ;;
 esac
@@ -90,12 +94,13 @@ DNBG_HOOK_MESSAGE=${FIELDS[7]}
 DNBG_HOOK_SOURCE=${FIELDS[8]}
 DNBG_HOOK_QUESTIONS=${FIELDS[9]}
 DNBG_HOOK_CALL=${FIELDS[10]}
+DNBG_HOOK_ERROR=${FIELDS[11]}
 DNBG_HOOK_DISPATCHED=$(harness_hook_dispatched "$INPUT")
 DNBG_HOOK_GROUP=$(harness_hook_group)
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
   DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
   DNBG_HOOK_MESSAGE DNBG_HOOK_SOURCE DNBG_HOOK_QUESTIONS DNBG_HOOK_CALL \
-  DNBG_HOOK_GROUP
+  DNBG_HOOK_GROUP DNBG_HOOK_ERROR
 
 harness_record_hook "$DNBG_HOOK_SESSION" "$NAME"
 

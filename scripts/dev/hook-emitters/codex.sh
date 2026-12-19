@@ -9,7 +9,8 @@
 # names this file, which replaces Codex's default hooks/hooks.json.
 #
 # A check ships whole or not at all: when one of its entries names a capability
-# Codex has no tool for, every entry of that check is left out. Consecutive
+# Codex has no tool for, every entry of that check is left out. No Codex event
+# is mapped to turn-fail, so its entries are left out. Consecutive
 # entries with the same event and matcher share one matcher group, in list order.
 #
 #   codex.sh <hook-list>    print codex-hooks.json
@@ -50,6 +51,7 @@ jq --argjson tools "$tools" '
        then {additionalContextLimit: 24000} else {} end);
   ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or (.check | IN($unshipped[]) | not)))
+  | map(select(.event != "turn-fail"))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];
       if length > 0 and .[-1].event == $e.event and .[-1].matcher == $e.matcher

@@ -12,7 +12,8 @@
 # that names a check, which needs the source, is left out.
 #
 # A turn's start is agy's PreInvocation, which runs before every model call and
-# which the adapter passes over after a turn's first, and its end is Stop.
+# which the adapter passes over after a turn's first, and its end is Stop. No
+# agy event is mapped to turn-fail, so its entries are left out.
 #
 # A check ships whole or not at all: when one of its entries names a capability
 # agy has no tool for, every entry of that check is left out.
