@@ -408,13 +408,12 @@ jobs:
           npx --yes @opencode/cli@2.5.1 debug agents --standalone > agents.json
           jq -e '[.[] | select(.mode == "subagent") | .id] | index("dnbg-workflow:author-orchestrated") and index("dnbg-workflow:reviewer-orchestrated")' agents.json
 
-  inbox-contract:
-    # The inbox's reader checks what dnbg's hooks write: crook, the inbox's own
-    # repo, at the commit pinned in `ref:` below, validates the labels the hook
-    # tests produce (tests/fixtures/inbox-ask, tests/fixtures/inbox-prompt)
+  crook-contract:
+    # crook, the reader of what dnbg's hooks write, checks it: crook's repo, at the commit pinned in `ref:` below, validates the labels the hook
+    # tests produce (tests/fixtures/crook-label, tests/fixtures/crook-prompt)
     # against its schema and parser. A contract change lands in crook first;
     # the PR that brings the hooks and their fixtures in line moves the pin.
-    name: inbox-contract
+    name: crook-contract
     if: >-
       github.event.pull_request.user.login != 'dnbg-plugins-dbaggott[bot]'
       && !startsWith(github.event.head_commit.message, 'auto: release')
@@ -431,14 +430,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dbaggott/crook
-          ref: f2e1e18901f06ffee93621d4f1b6f17a132d378c
+          ref: c95d477cfa977d3edc587f2d79b62b192e72d179
           path: crook
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: crook/core/go.mod
           cache-dependency-path: crook/core/go.sum
-      - name: Validate the hooks' labels against the inbox's contract
+      - name: Validate the hooks' labels against crook's contract
         working-directory: crook/core
         env:
           DNBG_WRITER_FIXTURES: ${{ github.workspace }}/tests/fixtures
@@ -454,7 +453,7 @@ jobs:
     # Single umbrella job. New fanout jobs added above gate merges by being
     # added to `needs:` here.
     if: always()
-    needs: [lint, hook-tests, opencode, inbox-contract]
+    needs: [lint, hook-tests, opencode, crook-contract]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all required jobs succeeded

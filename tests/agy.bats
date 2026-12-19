@@ -293,24 +293,24 @@ record() {  # <command>
   [ "$status" -eq 1 ] && [ "${lines[0]}" = unreadable-command ]
 }
 
-# --- the inbox contract on agy --------------------------------------------------------
+# --- the crook contract on agy --------------------------------------------------------
 #
 # A fake `hc` stands in for Herdr, as in hooks.bats: `ls` lists t2 and t3,
-# HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_ASK as its
+# HC_TERMINAL_ID naming t2, and `get` prints t3 with $HC_CROOK as its
 # `crook` label when set and the process group of this test's shell, which
 # runs the adapter, as its foreground pid, or $HC_PID when set; t2 has pid 1.
-# Pid 4242 in $HC_ASK stands for that pid. `label` records its terminal and
+# Pid 4242 in $HC_CROOK stands for that pid. `label` records its terminal and
 # value in $TMP/label. The label's fields are asserted one by one, since the
 # writer owns its whole shape.
 
-inbox_hook() {  # <input-file>
+crook_hook() {  # <input-file>
   mkdir -p "$TMP/hc-bin"
   cat > "$TMP/hc-bin/hc" <<'HC'
 #!/usr/bin/env bash
 case "$1" in
   ls) jq -cn '{terminals: [{address: "t2"}, {address: "t3"}]}' ;;
   get)
-    if [ "$4" = t3 ]; then pid=${HC_PID-$HC_GROUP}; ask=${HC_ASK//\"pid\":4242/\"pid\":$HC_GROUP}
+    if [ "$4" = t3 ]; then pid=${HC_PID-$HC_GROUP}; ask=${HC_CROOK//\"pid\":4242/\"pid\":$HC_GROUP}
     else pid=1; ask=; fi
     jq -cn --arg ask "$ask" --argjson pid "$pid" \
       '{labels: (if $ask == "" then {} else {"crook": $ask} end), foreground: {pid: $pid}}' ;;
@@ -319,8 +319,8 @@ esac
 HC
   chmod +x "$TMP/hc-bin/hc"
   rm -f "$TMP/label"
-  HC_TERMINAL_ID=t2 HC_GROUP="$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" HC_LABEL="$TMP/label" HC_ASK="${HC_ASK-}" PATH="$TMP/hc-bin:$PATH" \
-    adapter "$HOOKS/adapters/agy.sh" check write-inbox-ask < "$1"
+  HC_TERMINAL_ID=t2 HC_GROUP="$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" HC_LABEL="$TMP/label" HC_CROOK="${HC_CROOK-}" PATH="$TMP/hc-bin:$PATH" \
+    adapter "$HOOKS/adapters/agy.sh" check write-crook-label < "$1"
 }
 
 label_field() { cut -d= -f2- "$TMP/label" | jq -c "$1"; }
@@ -346,18 +346,18 @@ response() {  # <content>
 
 @test "a turn's first model call writes its start, and no later call writes anything" {
   invocation_input 0 > "$TMP/in"
-  inbox_hook "$TMP/in"
+  crook_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ "$(label_field '[.turn, .ended, .asks]')" = '[1,false,[]]' ]
   invocation_input 1 > "$TMP/in"
-  inbox_hook "$TMP/in"
+  crook_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ ! -e "$TMP/label" ]
 }
 
 @test "Stop writes the asks of the final response in the transcript, ended, for the turn that started" {
   stop_input "$(response $'Done.\n\n**Your move:** check https://github.com/acme-corp/repo/pull/2')" > "$TMP/in"
-  HC_ASK='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' inbox_hook "$TMP/in"
+  HC_CROOK='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' crook_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ "$(label_field '[.turn, .ended, (.asks | map([.kind, .subject]))]')" = \
     '[4,true,[["check","https://github.com/acme-corp/repo/pull/2"]]]' ]
@@ -365,9 +365,9 @@ response() {  # <content>
 
 @test "the label goes on the terminal whose foreground group ran the hook, and nowhere when none did" {
   invocation_input 0 > "$TMP/in"
-  inbox_hook "$TMP/in"
+  crook_hook "$TMP/in"
   [ "$(cut -d' ' -f1 "$TMP/label")" = t3 ] && [ "$(label_field .pid)" = "$(ps -o pgid= -p "$BASHPID" | tr -d ' ')" ]
-  HC_PID=31337 inbox_hook "$TMP/in"
+  HC_PID=31337 crook_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
 }
 
@@ -379,21 +379,21 @@ response() {  # <content>
               "$(response 'Half a rep' | jq -c '.status = "RUNNING"')" \
               '{"step_index":6,"source":"MODEL","type":"PLANNER_RES'; do
     stop_input "$last" > "$TMP/in"
-    inbox_hook "$TMP/in"
+    crook_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ -z "$output" ]
     [ ! -e "$TMP/label" ]
   done
   jq -cn '{hookEventName: "Stop", conversationId: "c", transcriptPath: "/nonexistent"}' > "$TMP/in"
-  inbox_hook "$TMP/in"
+  crook_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/label" ]
 }
 
 @test "a dispatched agent's turns write nothing" {
   invocation_input 0 "$CHILD" "$CID" > "$TMP/in"
-  inbox_hook "$TMP/in"
+  crook_hook "$TMP/in"
   [ ! -e "$TMP/label" ]
   stop_input "$(response '**Your move:** answer me?')" "$CHILD" "$CID" > "$TMP/in"
-  inbox_hook "$TMP/in"
+  crook_hook "$TMP/in"
   [ ! -e "$TMP/label" ]
 }
 

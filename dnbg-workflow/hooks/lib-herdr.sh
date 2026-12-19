@@ -16,8 +16,8 @@
 # no terminal (decisions 292-D2 and 292-D3).
 #
 # The terminals `hc ls` lists for each machine added to this one, as
-# `<machine>/<terminal>`, have that machine's pids, so they are left out as the
-# inbox core leaves them out.
+# `<machine>/<terminal>`, have that machine's pids, so they are left out as
+# crook's core leaves them out.
 herdr_terminal_of_group() {  # <group>
   local address
   case "${1:-}" in ''|0*|*[!0-9]*) return 1 ;; esac

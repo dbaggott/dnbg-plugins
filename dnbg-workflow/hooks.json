@@ -25,14 +25,14 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "./hooks/adapters/agy.sh check write-inbox-ask",
+        "command": "./hooks/adapters/agy.sh check write-crook-label",
         "timeout": 10
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "./hooks/adapters/agy.sh check write-inbox-ask",
+        "command": "./hooks/adapters/agy.sh check write-crook-label",
         "timeout": 10
       }
     ],
