@@ -25,7 +25,8 @@
 # question or opens on a verb that asks for an answer; otherwise `check`. A
 # merge ask's subject is the PR its `gh pr merge <n> --repo <owner/repo>` names,
 # in its command, then its text; any other ask's, or a merge ask with no such
-# command, is the first PR URL in its text.
+# command, is the first PR URL in its text. A merge ask's head is the SHA its
+# command's `--match-head-commit <sha>` names, and it has none without one.
 #
 # The label goes on the Herdr terminal the hook's agent runs in, and nowhere when
 # there is none (lib-herdr.sh).
@@ -128,9 +129,13 @@ ASKS=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc '
         | "https://github.com/\(.r)/pull/\(.n)"]
        + [$text | match("https?://[^\\s/]+/[^\\s/]+/[^\\s/]+/pull/[0-9]+"; "g").string]
        | first) as $subject
+    | ([if $kind == "merge" then ($command // "") else empty end
+        | capture("(^|\\s)--match-head-commit\\s+(?<h>[0-9a-f]{40})(\\s|$)").h]
+       | first) as $head
     | {kind: $kind, text: $text}
       + (if $subject then {subject: $subject} else {} end)
-      + (if $command then {command: $command} else {} end);
+      + (if $command then {command: $command} else {} end)
+      + (if $head then {head: $head} else {} end);
   (split("\n") | classify) as $lines
   | ([range($lines | length) as $i
       | select(($lines[$i].f | not) and ($lines[$i].t | test("^\\*\\*(Your move|Done):\\*\\*")))

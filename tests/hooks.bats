@@ -734,8 +734,8 @@ written_label() {
     }
     n=$((n + 1))
   done
-  # merge, question, check, several, done, none, quoted.
-  [ "$n" -eq 7 ]
+  # merge, merge-head, question, check, several, done, none, quoted.
+  [ "$n" -eq 8 ]
 }
 
 asks_of() {  # <message> -> the asks the hook writes for it, compact
@@ -775,6 +775,16 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   # Any other ask keeps the first PR URL, whatever its command.
   [ "$(asks_of '**Your move:** check https://github.com/o/r/pull/4 before gh pr merge 5 --repo o/r' | jq -c '.[0] | [.kind, .subject]')" = \
     '["check","https://github.com/o/r/pull/4"]' ]
+}
+
+@test "turn-end: a merge ask's head is the SHA its command pins, and only its command's" {
+  local h=0123456789abcdef0123456789abcdef01234567
+  [ "$(asks_of "**Your move:** merge\\n\\n\`\`\`\\ngh pr merge 5 --repo o/r --squash --match-head-commit $h\\n\`\`\`" | jq -r '.[0].head')" = "$h" ]
+  # A pin in the text alone, a SHA not 40 lowercase hex, or an ask that is not a merge: no head.
+  [ "$(asks_of "**Your move:** run \`gh pr merge 5 --repo o/r --match-head-commit $h\`" | jq -c '[.[0].kind, .[0].head]')" = '["merge",null]' ]
+  [ "$(asks_of "**Your move:** merge\\n\\n\`\`\`\\ngh pr merge 5 --repo o/r --match-head-commit 0123456789ABCDEF0123456789ABCDEF01234567\\n\`\`\`" | jq -r '.[0].head')" = null ]
+  [ "$(asks_of "**Your move:** merge\\n\\n\`\`\`\\ngh pr merge 5 --repo o/r --match-head-commit ${h}0\\n\`\`\`" | jq -r '.[0].head')" = null ]
+  [ "$(asks_of "**Your move:** check it\\n\\n\`\`\`\\ngit log --match-head-commit $h\\n\`\`\`" | jq -c '[.[0].kind, .[0].head]')" = '["check",null]' ]
 }
 
 @test "turn-end: ends the turn the label started, or the next one when it saw no start" {

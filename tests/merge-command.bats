@@ -78,7 +78,7 @@ command_block() { sed -n '/^── command ──$/,/^result=/{/^──/d;/^resu
 commands() { [ "$(command_block)" = "$1" ] || { echo "$output"; false; }; }
 no_command() { [[ "$output" != *"── command ──"* ]] && [ "${lines[-1]}" = result=OK ]; }
 reads() { wc -l < "$D/reads-$1" | tr -d ' '; }
-PLAIN="gh pr merge 5 --repo o/r --squash --delete-branch"
+PLAIN="gh pr merge 5 --repo o/r --squash --match-head-commit sha5 --delete-branch"
 
 # --- one PR, by state -------------------------------------------------------------
 
@@ -238,23 +238,23 @@ check=pending pr=$P name=lint" ]
 @test "--delete-branch is left off where the repo deletes branches on merge" {
   repo r '.delete_branch_on_merge = true'
   run "$CMD" --pr=$P
-  commands "gh pr merge 5 --repo o/r --squash"
+  commands "gh pr merge 5 --repo o/r --squash --match-head-commit sha5"
 }
 
 @test "the method is squash, then merge, then rebase" {
   repo r '.allow_squash_merge = false'
   run "$CMD" --pr=$P
-  commands "gh pr merge 5 --repo o/r --merge --delete-branch"
+  commands "gh pr merge 5 --repo o/r --merge --match-head-commit sha5 --delete-branch"
   repo r '.allow_squash_merge = false | .allow_merge_commit = false'
   run "$CMD" --pr=$P
-  commands "gh pr merge 5 --repo o/r --rebase --delete-branch"
+  commands "gh pr merge 5 --repo o/r --rebase --match-head-commit sha5 --delete-branch"
 }
 
 @test "--method overrides the order, in each repo that allows it" {
   repo s '.allow_rebase_merge = false'
   run "$CMD" --pr=$P --pr=$Q --method=rebase
-  commands "gh pr merge 5 --repo o/r --rebase --delete-branch
-gh pr merge 6 --repo o/s --squash --delete-branch"
+  commands "gh pr merge 5 --repo o/r --rebase --match-head-commit sha5 --delete-branch
+gh pr merge 6 --repo o/s --squash --match-head-commit sha6 --delete-branch"
 }
 
 # --- siblings -----------------------------------------------------------------------
@@ -267,7 +267,7 @@ gh pr merge 6 --repo o/s --squash --delete-branch"
 check=pending pr=$Q name=ci
 pr=$P form=plain reason=none head=sha5 decided_by=$P ready=now
 ── command ──
-gh pr merge 6 --repo o/s --squash --auto
+gh pr merge 6 --repo o/s --squash --match-head-commit sha6 --auto
 $PLAIN
 result=OK" ]
 }

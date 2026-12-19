@@ -83,8 +83,7 @@ has_line() { grep -qxF -- "$1" <<<"$output" || { echo "no line: $1"; echo "$outp
   has_line "check=auto-update state=unknown"
   has_line "result=OK setup=incomplete open=owners,roles"
   has_line "check=auto-start-pr-reviewer state=off"
-  has_line "check=merge-performer state=missing record=$XDG_CONFIG_HOME/dnbg-inbox/config.json"
-  [ "${#lines[@]}" -eq 16 ]
+  [ "${#lines[@]}" -eq 15 ]
 }
 
 @test "owners set, the reviewer configured and the tools present is complete, whatever the optional settings" {
@@ -385,77 +384,4 @@ SOURCE='"source": {"source": "github", "repo": "dbaggott/dnbg-plugins"}'
   check DNBG_HARNESS=no-entry-file DNBG_WORKFLOW_OWNERS=acme
   has_line "check=client state=unknown harness=no-entry-file version=unknown floor=unknown"
   has_line "result=OK setup=complete open=none"
-}
-
-@test "setup's record of the merge performer: written, rewritten on a re-run, keeping other keys" {
-  RECORD="$XDG_CONFIG_HOME/dnbg-inbox/config.json"
-  check
-  has_line "check=merge-performer state=missing record=$RECORD"
-  run "$TREE/scripts/record-merge-performer.sh"
-  [ "$output" = "result=OK record=$RECORD performer=$TREE/scripts" ]
-  check
-  has_line "check=merge-performer state=ok record=$RECORD performer=$TREE/scripts"
-
-  # A record left by an older version, beside a key of someone else's.
-  echo '{"other": 1, "performer": "/gone/2026.1.1/scripts"}' > "$RECORD"
-  check
-  has_line "check=merge-performer state=broken record=$RECORD performer=/gone/2026.1.1/scripts"
-  run "$TREE/scripts/record-merge-performer.sh"
-  [ "$status" -eq 0 ] && [[ "$output" == result=OK* ]]
-  [ "$(jq -c . "$RECORD")" = "{\"other\":1,\"performer\":\"$TREE/scripts\"}" ]
-  check
-  has_line "check=merge-performer state=ok record=$RECORD performer=$TREE/scripts"
-}
-
-@test "a record that is no JSON object, or names a directory without both scripts, is broken and never open" {
-  RECORD="$XDG_CONFIG_HOME/dnbg-inbox/config.json"
-  mkdir -p "$(dirname "$RECORD")"
-  echo 'not json' > "$RECORD"
-  check DNBG_WORKFLOW_OWNERS=acme DNBG_REVIEWER_APP_ID=42
-  has_line "check=merge-performer state=broken record=$RECORD"
-  [[ "${lines[${#lines[@]}-1]}" != *merge-performer* ]]
-
-  half="$BATS_TEST_TMPDIR/half"; mkdir -p "$half"
-  cp "$TREE/scripts/merge-pr.sh" "$half/"
-  jq -n --arg d "$half" '{performer: $d}' > "$RECORD"
-  check
-  has_line "check=merge-performer state=broken record=$RECORD performer=$half"
-  cp "$TREE/scripts/merge-command.sh" "$half/"; chmod -x "$half/merge-command.sh"
-  check
-  has_line "check=merge-performer state=broken record=$RECORD performer=$half"
-
-  echo '{"other": 1}' > "$RECORD"
-  check
-  has_line "check=merge-performer state=missing record=$RECORD"
-  echo '{"performer": false}' > "$RECORD"
-  check
-  has_line "check=merge-performer state=broken record=$RECORD"
-
-  # The record script replaces a file that is no JSON object.
-  echo 'not json' > "$RECORD"
-  run "$TREE/scripts/record-merge-performer.sh"
-  [[ "$output" == result=OK* ]]
-  check
-  has_line "check=merge-performer state=ok record=$RECORD performer=$TREE/scripts"
-}
-
-@test "the record script writes through a symlink, keeping the file's mode" {
-  RECORD="$XDG_CONFIG_HOME/dnbg-inbox/config.json"
-  target="$BATS_TEST_TMPDIR/dotfiles/config.json"
-  mkdir -p "$(dirname "$RECORD")" "$(dirname "$target")"
-  echo '{"other": 1}' > "$target"; chmod 644 "$target"
-  ln -s "$target" "$RECORD"
-  run "$TREE/scripts/record-merge-performer.sh"
-  [[ "$output" == result=OK* ]]
-  [ -L "$RECORD" ]
-  [ "$(jq -c . "$target")" = "{\"other\":1,\"performer\":\"$TREE/scripts\"}" ]
-  [ "$(stat -c %a "$target" 2>/dev/null || stat -f %Lp "$target")" = 644 ]
-}
-
-@test "the merge-performer check is unknown without jq, and the record script refuses" {
-  rm "$BIN/jq"
-  check
-  has_line "check=merge-performer state=unknown record=$XDG_CONFIG_HOME/dnbg-inbox/config.json"
-  run env PATH="$BIN" "$TREE/scripts/record-merge-performer.sh"
-  [ "$output" = "result=ERROR reason=no-jq record=$XDG_CONFIG_HOME/dnbg-inbox/config.json" ]
 }
