@@ -137,6 +137,17 @@
           }
         ]
       }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check write-crook-label",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

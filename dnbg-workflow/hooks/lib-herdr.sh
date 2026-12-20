@@ -46,7 +46,7 @@ crook_read() {  # <pid>
   local state
   state=$(jq -er --argjson pid "$1" '
     (.labels.crook // "" | fromjson? // {})
-    | if type == "object" and .version == 2 and (.writer | type) == "string" and .writer != ""
+    | if type == "object" and .version == 3 and (.writer | type) == "string" and .writer != ""
          and (.asks | type) == "array" and (.ended | type) == "boolean" and (.turn | type) == "number"
          and .turn >= 0 and .turn < 9007199254740991 and .turn == (.turn | floor)
       then (.pid == $pid) as $own
@@ -64,7 +64,7 @@ crook_write() {  # <turn> <ended> <asks> [<prompt>]
   hc label --json -- "$TERMINAL" \
     "crook=$(jq -cn --argjson pid "$CROOK_PID" --argjson turn "$1" --argjson ended "$2" --argjson asks "$3" \
       --argjson prompt "${4:-null}" \
-      '{version: 2, writer: "dnbg", pid: $pid, turn: $turn, ended: $ended, asks: $asks}
+      '{version: 3, writer: "dnbg", pid: $pid, turn: $turn, ended: $ended, asks: $asks}
        + (if $prompt == null then {} else {prompt: $prompt} end)')" \
     >/dev/null 2>&1
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turn-start, turn-end and session-start hook: dnbg's writer of the crook
+# Turn-start, turn-end, turn-fail and session-start hook: dnbg's writer of the crook
 # contract (https://github.com/dbaggott/crook/blob/main/protocol/contract.md).
 # It writes the `crook` label on the agent's Herdr terminal, with what the
 # turn asks of the operator read from the turn's closing line
@@ -12,6 +12,10 @@
 #     no asks.
 #   turn-end: the asks, `ended` true, at N when the label says turn N started,
 #     otherwise at N+1, as for a turn whose start went unseen.
+#   turn-fail at the account's usage limit: one `limited` ask, whose text is
+#     the error as the harness showed it, with when the limit resets, ended as
+#     turn-end ends a turn. Any other error writes nothing, so the turn shows
+#     as the error it is.
 #   session-start from `startup` or `clear`: N+1, `ended` true, no asks. Any
 #     other source writes nothing, since a resumed session's turn may still be
 #     running.
@@ -28,13 +32,20 @@
 # command, is the first PR URL in its text. A merge ask's head is the SHA its
 # command's `--match-head-commit <sha>` names, and it has none without one.
 #
+# A closing line `**Done:**` followed by "nothing is running; this session can
+# be closed" is one `done` ask, whose text is what follows the lead and whose
+# subject is the first PR URL in it. Any other `**Done:**` line, one naming
+# something still running, has no asks, so that closing its terminal ends
+# nothing.
+#
 # The label goes on the Herdr terminal the hook's agent runs in, and nowhere when
 # there is none (lib-herdr.sh).
 #
 # Input is the hook adapters' (adapters/claude.sh): DNBG_HOOK_EVENT, turn-start,
-# turn-end or session-start; DNBG_HOOK_GROUP; at turn-end DNBG_HOOK_MESSAGE,
-# the turn's final message; at session-start DNBG_HOOK_SOURCE, how the session
-# started. It exits 0 whatever happens: a turn-end hook that denies keeps the
+# turn-end, turn-fail or session-start; DNBG_HOOK_GROUP; at turn-end DNBG_HOOK_MESSAGE,
+# the turn's final message; at turn-fail DNBG_HOOK_ERROR, the kind of error,
+# and DNBG_HOOK_MESSAGE, the error as shown; at session-start DNBG_HOOK_SOURCE,
+# how the session started. It exits 0 whatever happens: a turn-end hook that denies keeps the
 # turn going, and a turn-start one refuses the prompt.
 
 [ "${DNBG_HOOK_DISPATCHED:-}" = 0 ] || exit 0
@@ -53,6 +64,12 @@ case "${DNBG_HOOK_EVENT:-}" in
     esac
     exit 0 ;;
   turn-end) ;;
+  turn-fail)
+    [ "${DNBG_HOOK_ERROR:-}" = rate_limit ] || exit 0
+    ASKS=$(jq -cn --arg m "${DNBG_HOOK_MESSAGE:-}" \
+      '[{kind: "limited", text: ($m | sub("^\\s+"; "") | sub("\\s+$"; "") | if . == "" then "The account reached its usage limit." else . end)}]') || exit 0
+    if [ "$CROOK_ENDED" = false ]; then crook_write "$CROOK_TURN" true "$ASKS"; else crook_write "$CROOK_NEXT" true "$ASKS"; fi
+    exit 0 ;;
   *) exit 0 ;;
 esac
 
@@ -122,7 +139,14 @@ ASKS=$(printf '%s' "${DNBG_HOOK_MESSAGE:-}" | jq -Rsc '
   | ([range($lines | length) as $i
       | select(($lines[$i].f | not) and ($lines[$i].t | test("^\\*\\*(Your move|Done):\\*\\*")))
       | $i] | last) as $at
-  | if $at == null or ($lines[$at].t | startswith("**Done:**")) then []
+  | if $at == null then []
+    elif $lines[$at].t | startswith("**Done:**") then
+      ($lines[$at].t | sub("^\\*\\*Done:\\*\\*\\s*"; "") | strip) as $text
+      | if $text | test("^nothing is running; this session can be closed\\b"; "i")
+        then [{kind: "done", text: $text}
+              + ([$text | match("https?://[^\\s/]+/[^\\s/]+/[^\\s/]+/pull/[0-9]+"; "g").string] | first
+                 | if . then {subject: .} else {} end)]
+        else [] end
     else ($lines[$at].t | sub("^\\*\\*Your move:\\*\\*\\s*"; "")) as $head
       | if $head | test("^(nothing|none)[[:punct:]]*\\s*$"; "i") then []
         else

@@ -357,7 +357,7 @@ response() {  # <content>
 
 @test "Stop writes the asks of the final response in the transcript, ended, for the turn that started" {
   stop_input "$(response $'Done.\n\n**Your move:** check https://github.com/acme-corp/repo/pull/2')" > "$TMP/in"
-  HC_CROOK='{"version":2,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' crook_hook "$TMP/in"
+  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' crook_hook "$TMP/in"
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ "$(label_field '[.turn, .ended, (.asks | map([.kind, .subject]))]')" = \
     '[4,true,[["check","https://github.com/acme-corp/repo/pull/2"]]]' ]
