@@ -717,8 +717,13 @@ session_start() {  # <source> [agent-id]
   run_crook_hook "$TMP/payload.json"
 }
 
+# The label written, with the fixtures' pid and time standing for the group's
+# and for a time from the last minute.
 written_label() {
-  cut -d= -f2- "$TMP/label" | jq -c --argjson p "$(cat "$TMP/group")" 'if .pid == $p then .pid = 4242 else . end'
+  cut -d= -f2- "$TMP/label" | jq -c --argjson p "$(cat "$TMP/group")" '
+    if .pid == $p then .pid = 4242 else . end
+    | if (.time | type) == "number" and .time == (.time | floor) and (now * 1000 - .time) < 60000 and .time <= now * 1000
+      then .time = 1766246400000 else . end'
 }
 
 @test "turn-end: each closing line writes its label on the terminal, for the turn that ended" {
@@ -751,9 +756,9 @@ failure_payload() {  # <error> <message>
   # crook's TestDnbgTurnEndLabels validates the fixture against its schema.
   jq -e --slurpfile want "$CROOK_LABEL/limited.json" '. == $want[0]' <<<"$(written_label)" >/dev/null
   # The turn the label started ends; with no start seen, the next one does.
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' run_crook_hook "$TMP/payload.json"
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":4,"ended":false,"asks":[]}' run_crook_hook "$TMP/payload.json"
   [ "$(written_label | jq -c '[.turn, .ended]')" = '[4,true]' ]
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' run_crook_hook "$TMP/payload.json"
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":4,"ended":true,"asks":[]}' run_crook_hook "$TMP/payload.json"
   [ "$(written_label | jq -c '[.turn, .ended]')" = '[5,true]' ]
   failure_payload server_error 'API Error: 500' > "$TMP/payload.json"
   rm -f "$TMP/label"
@@ -817,28 +822,29 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
 }
 
 @test "turn-end: ends the turn the label started, or the next one when it saw no start" {
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}' turn_end "$CROOK_LABEL/merge.md"
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":4,"ended":false,"asks":[]}' turn_end "$CROOK_LABEL/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[4,true,1]' ]
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":5,"ended":true,"asks":[]}' turn_end "$CROOK_LABEL/merge.md"
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":5,"ended":true,"asks":[]}' turn_end "$CROOK_LABEL/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[6,true,1]' ]
   HC_CROOK= turn_end "$CROOK_LABEL/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, (.asks | length)]')" = '[1,true,1]' ]
   # Another agent's started turn is not this one's: its end is the next turn.
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":99,"turn":4,"ended":false,"asks":[]}' turn_end "$CROOK_LABEL/merge.md"
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":99,"turn":4,"ended":false,"asks":[]}' turn_end "$CROOK_LABEL/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, .pid]')" = '[5,true,4242]' ]
   # A label in Herdr's count, or one that is not a label at all, starts the count again.
   local ask
-  for ask in '{"version":3,"writer":"dnbg","turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
-    '{"version":3,"writer":"dnbg","turn":2.5,"ended":true,"asks":[]}' \
+  for ask in '{"version":4,"writer":"dnbg","time":1766246400000,"turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
+    '{"version":4,"writer":"dnbg","time":1766246400000,"turn":2.5,"ended":true,"asks":[]}' \
     '{"version":1,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
-    '{"version":3,"writer":"","turn":4,"ended":true,"asks":[]}' \
-    '{"version":3,"writer":"dnbg","turn":4,"ended":true}'; do
+    '{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
+    '{"version":4,"writer":"","time":1766246400000,"turn":4,"ended":true,"asks":[]}' \
+    '{"version":4,"writer":"dnbg","time":1766246400000,"turn":4,"ended":true}'; do
     HC_CROOK=$ask turn_end "$CROOK_LABEL/none.md"
     [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[1,true]' ]
   done
   # A turn written as 3.0 or 3e0 is the integer 3, as the schema reads it.
-  for ask in '{"version":3,"writer":"x","turn":3.0,"ended":true,"asks":[]}' \
-    '{"version":3,"writer":"x","turn":3e0,"ended":false,"asks":[]}'; do
+  for ask in '{"version":4,"writer":"x","time":1766246400000,"turn":3.0,"ended":true,"asks":[]}' \
+    '{"version":4,"writer":"x","time":1766246400000,"turn":3e0,"ended":false,"asks":[]}'; do
     HC_CROOK=$ask turn_start
     [ "$status" -eq 0 ] && [ "$(written_label | jq -c '[.turn, .ended]')" = '[4,false]' ]
   done
@@ -899,13 +905,13 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   HC_CROOK="$(jq -c . "$CROOK_LABEL/merge.json" | jq -c '.turn = 5')" turn_start
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [[ "$(cat "$TMP/label")" == "t3 crook="* ]]
-  [ "$(written_label)" = '{"version":3,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":6,"ended":false,"asks":[]}' ]
   # A turn the label says started, but never ended, is passed over too.
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":6,"ended":false,"asks":[]}' turn_start
-  [ "$(written_label)" = '{"version":3,"writer":"dnbg","pid":4242,"turn":7,"ended":false,"asks":[]}' ]
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":6,"ended":false,"asks":[]}' turn_start
+  [ "$(written_label)" = '{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":7,"ended":false,"asks":[]}' ]
   # With no valid label, its count starts at 0.
   HC_CROOK= turn_start
-  [ "$(written_label)" = '{"version":3,"writer":"dnbg","pid":4242,"turn":1,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":1,"ended":false,"asks":[]}' ]
 }
 
 @test "session-start: a new or cleared session ends a turn of its own, with no asks" {
@@ -913,9 +919,9 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   for source in startup clear; do
     HC_CROOK="$(jq -c '.turn = 5' "$CROOK_LABEL/merge.json")" session_start "$source"
     [ "$status" -eq 0 ] && [ -z "$output" ]
-    [ "$(written_label)" = '{"version":3,"writer":"dnbg","pid":4242,"turn":6,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":6,"ended":true,"asks":[]}' ]
     HC_CROOK= session_start "$source"
-    [ "$(written_label)" = '{"version":3,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":1,"ended":true,"asks":[]}' ]
   done
 }
 
@@ -951,7 +957,7 @@ ask_prompt() {  # [jq filter on the payload]
 }
 
 @test "prompt: writes the agent's own label back as it stands, with the prompt in place of any earlier one" {
-  local started='{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[],"prompt":{"id":"toolu_00","questions":[{"text":"Old?","header":"","options":[],"multiSelect":false,"preview":false}]}}'
+  local started='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":4,"ended":false,"asks":[],"prompt":{"id":"toolu_00","questions":[{"text":"Old?","header":"","options":[],"multiSelect":false,"preview":false}]}}'
   HC_CROOK=$started ask_prompt
   [ "$(written_label | jq -c '[.turn, .ended, .asks, .prompt.id]')" = '[4,false,[],"toolu_01Ji5ffsJxUe6PiJp8jKwGQg"]' ]
   HC_CROOK="$(jq -c '.turn = 7' "$CROOK_LABEL/merge.json")" ask_prompt
@@ -959,7 +965,7 @@ ask_prompt() {  # [jq filter on the payload]
 }
 
 @test "prompt: on another agent's label, or one not valid, it writes a turn start with the prompt" {
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":99,"turn":4,"ended":false,"asks":[{"kind":"check","text":"t"}]}' ask_prompt
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":99,"turn":4,"ended":false,"asks":[{"kind":"check","text":"t"}]}' ask_prompt
   [ "$(written_label | jq -c '[.turn, .ended, .asks, .pid, (.prompt | has("questions"))]')" = '[5,false,[],4242,true]' ]
   local ask
   for ask in '{' '{"version":1,"writer":"dnbg","pid":4242,"turn":4,"ended":false,"asks":[]}'; do
@@ -970,7 +976,7 @@ ask_prompt() {  # [jq filter on the payload]
 
 @test "turn-start and turn-end: write no prompt, so a turn's prompt ends with it" {
   local started
-  started="$(jq -c '.prompt' "$CROOK_PROMPT/label.json" | jq -c '{version:3,writer:"dnbg",pid:4242,turn:4,ended:false,asks:[],prompt:.}')"
+  started="$(jq -c '.prompt' "$CROOK_PROMPT/label.json" | jq -c '{version:4,writer:"dnbg",time:1766246400000,pid:4242,turn:4,ended:false,asks:[],prompt:.}')"
   HC_CROOK=$started turn_end "$CROOK_LABEL/merge.md"
   [ "$(written_label | jq -c '[.turn, .ended, has("prompt")]')" = '[4,true,false]' ]
   HC_CROOK=$started turn_start
@@ -1047,7 +1053,7 @@ ask_prompt() {  # [jq filter on the payload]
   : > "$TMP/empty.md"
   turn_end "$TMP/empty.md"
   [ "$status" -eq 0 ]
-  [ "$(written_label)" = '{"version":3,"writer":"dnbg","pid":4242,"turn":1,"ended":true,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":1,"ended":true,"asks":[]}' ]
 }
 
 @test "the adapter runs a check on Stop as turn-end, with the final message, on UserPromptSubmit as turn-start, and on SessionStart as session-start, with its source" {

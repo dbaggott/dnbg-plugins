@@ -197,17 +197,17 @@ written_label() {
 }
 
 @test "Codex's turn start writes turn N+1, not ended, with no asks" {
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":4,"ended":true,"asks":[]}' \
     crook_hook "$FIXTURES/codex/hook-prompt.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
-  [ "$(written_label)" = '{"version":3,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
+  [ "$(written_label)" = '{"version":4,"writer":"dnbg","turn":5,"ended":false,"asks":[]}' ]
 }
 
 @test "Codex's turn end writes its final message's asks, ended, for the turn that started" {
-  HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' \
+  HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":5,"ended":false,"asks":[]}' \
     crook_hook "$FIXTURES/codex/hook-stop.json"
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ -z "$(cat "$TMP/err")" ]
-  [ "$(written_label)" = '{"version":3,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
+  [ "$(written_label)" = '{"version":4,"writer":"dnbg","turn":5,"ended":true,"asks":[{"kind":"question","text":"answer whether to continue?"}]}' ]
 }
 
 @test "Codex's turn end labels the terminal whose foreground group ran the hook, with its pid" {
@@ -228,7 +228,7 @@ written_label() {
   local stop
   for stop in 'del(.last_assistant_message)' '.last_assistant_message = null' '.last_assistant_message = ""'; do
     jq -c "$stop" "$FIXTURES/codex/hook-stop.json" > "$TMP/in"
-    HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' crook_hook "$TMP/in"
+    HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":5,"ended":false,"asks":[]}' crook_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ ! -e "$TMP/label" ]
   done
 }
@@ -237,9 +237,9 @@ written_label() {
   local source
   for source in startup clear; do
     jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
-    HC_CROOK='{"version":3,"writer":"dnbg","pid":4242,"turn":5,"ended":false,"asks":[]}' crook_hook "$TMP/in"
+    HC_CROOK='{"version":4,"writer":"dnbg","time":1766246400000,"pid":4242,"turn":5,"ended":false,"asks":[]}' crook_hook "$TMP/in"
     [ "$status" -eq 0 ] && [ -z "$output" ]
-    [ "$(written_label)" = '{"version":3,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
+    [ "$(written_label)" = '{"version":4,"writer":"dnbg","turn":6,"ended":true,"asks":[]}' ]
   done
   for source in resume compact fork; do
     jq -c --arg s "$source" '.source = $s' "$FIXTURES/codex/hook-session-start.json" > "$TMP/in"
