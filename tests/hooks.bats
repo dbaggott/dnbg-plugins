@@ -836,6 +836,7 @@ asks_of() {  # <message> -> the asks the hook writes for it, compact
   for ask in '{"version":4,"writer":"dnbg","time":1766246400000,"turn":7,"asks":[]}' '{' 5 '[]' '"x"' \
     '{"version":4,"writer":"dnbg","time":1766246400000,"turn":2.5,"ended":true,"asks":[]}' \
     '{"version":1,"writer":"dnbg","turn":4,"ended":true,"asks":[]}' \
+    '{"version":3,"writer":"dnbg","pid":4242,"turn":4,"ended":true,"asks":[]}' \
     '{"version":4,"writer":"","time":1766246400000,"turn":4,"ended":true,"asks":[]}' \
     '{"version":4,"writer":"dnbg","time":1766246400000,"turn":4,"ended":true}'; do
     HC_CROOK=$ask turn_end "$CROOK_LABEL/none.md"

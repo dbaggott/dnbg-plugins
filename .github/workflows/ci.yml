@@ -412,7 +412,8 @@ jobs:
     # crook, the reader of what dnbg's hooks write, checks it: crook's repo, at the commit pinned in `ref:` below, validates the labels the hook
     # tests produce (tests/fixtures/crook-label, tests/fixtures/crook-prompt)
     # against its schema and parser. A contract change lands in crook first;
-    # the PR that brings the hooks and their fixtures in line moves the pin.
+    # the PR that brings the hooks and their fixtures in line moves the pin,
+    # and keeps setup-go's paths below at crook's module root at that commit.
     name: crook-contract
     if: >-
       github.event.pull_request.user.login != 'dnbg-plugins-dbaggott[bot]'
@@ -435,8 +436,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: crook/core/go.mod
-          cache-dependency-path: crook/core/go.sum
+          go-version-file: crook/go.mod
+          cache-dependency-path: crook/go.sum
       - name: Validate the hooks' labels against crook's contract
         working-directory: crook/core
         env:
