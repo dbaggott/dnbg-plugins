@@ -10,6 +10,15 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.59 — 2026-12-20
+
+The hooks that show your agents' asks in crook now write version 4 of the
+`crook` label, which carries when each label was written, so a crook card's
+info button shows it.
+Update crook (https://github.com/dbaggott/crook) to its release that reads
+version 4 together with this one. From that release on, crook says which side
+to update when the two disagree, rather than showing a validation error.
+
 ## dnbg-workflow 2026.12.58 — 2026-12-20
 
 The hooks that show your agents' asks in crook, the operator inbox, now write
