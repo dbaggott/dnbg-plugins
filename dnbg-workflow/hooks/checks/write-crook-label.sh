@@ -42,7 +42,7 @@
 # there is none (lib-herdr.sh).
 #
 # Input is the hook adapters' (adapters/claude.sh): DNBG_HOOK_EVENT, turn-start,
-# turn-end or session-start; DNBG_HOOK_GROUP; at turn-end DNBG_HOOK_MESSAGE,
+# turn-end, turn-fail or session-start; DNBG_HOOK_GROUP; at turn-end DNBG_HOOK_MESSAGE,
 # the turn's final message; at turn-fail DNBG_HOOK_ERROR, the kind of error,
 # and DNBG_HOOK_MESSAGE, the error as shown; at session-start DNBG_HOOK_SOURCE,
 # how the session started. It exits 0 whatever happens: a turn-end hook that denies keeps the
