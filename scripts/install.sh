@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# Installs the dnbg plugins, or updates them to the latest release, in every
+# harness on this machine that they support.
+#
+#   scripts/install.sh                      every harness found
+#   scripts/install.sh <harness>...         only those: claude, opencode, agy, codex
+#   curl -fsSL https://raw.githubusercontent.com/dbaggott/dnbg-plugins/main/scripts/install.sh | bash
+#
+# Where some of the plugins are already installed, it updates those and adds no
+# others. It ends by comparing each installed version with the one on main,
+# since a harness can report success without having updated, and exits 1 when a
+# harness did not end on it.
+#
+# Runs on macOS's bash 3.2.
+set -uo pipefail
+
+REPO=dbaggott/dnbg-plugins
+URL=https://github.com/$REPO
+OPENCODE_SPEC="github:$REPO#main"
+
+latest() { jq -r .version "$SRC/$1/.claude-plugin/plugin.json"; }
+
+# Reports one plugin; fails unless <installed> is the latest version.
+verify() {  # <plugin> <installed>
+  local want; want=$(latest "$1")
+  if [ "$2" = "$want" ]; then
+    echo "  ok     $1 $2"
+  else
+    echo "  STALE  $1 ${2:-not installed}, latest is $want"
+    return 1
+  fi
+}
+
+# Reads `<plugin> <version>` lines, verifying each; fails when there are none.
+verify_all() {
+  local rc=0 seen="" p v
+  while read -r p v; do seen=1; verify "$p" "$v" || rc=1; done
+  [ -n "$seen" ] || { echo "  no dnbg plugin is installed"; return 1; }
+  return $rc
+}
+
+wrong_source() {  # <source> <harness>
+  echo "  the dnbg marketplace comes from $1, not $REPO."
+  echo "  To switch, run \`$2 plugin marketplace remove dnbg\`, which may uninstall its plugins, then this again."
+}
+
+claude_installed() {
+  claude plugin list --json \
+    | jq -r '.[] | select((.id | endswith("@dnbg")) and .scope == "user") | "\(.id | rtrimstr("@dnbg")) \(.version)"'
+}
+
+update_claude() {
+  local rc=0 source installed p v
+  source=$(claude plugin marketplace list --json | jq -r '.[] | select(.name == "dnbg") | .repo // .url // .path // "elsewhere"') || return 1
+  case $source in
+    "") claude plugin marketplace add "$REPO" || return 1 ;;
+    *"$REPO"*) claude plugin marketplace update dnbg || return 1 ;;
+    # Not removed here: Claude Code uninstalls a removed marketplace's plugins.
+    *) wrong_source "$source" claude; return 1 ;;
+  esac
+  installed=$(claude_installed) || return 1
+  if [ -z "$installed" ]; then
+    claude plugin install dnbg-all@dnbg || return 1
+  else
+    while read -r p v; do
+      claude plugin update "$p@dnbg" --scope user </dev/null || rc=1
+    done <<<"$installed"
+  fi
+  installed=$(claude_installed) || return 1
+  verify_all <<<"$installed" || rc=1
+  return $rc
+}
+
+# `<plugin> <version>` for each plugin in the newest copy opencode has fetched.
+opencode_installed() {
+  local newest="" dir manifest
+  for dir in "${XDG_CACHE_HOME:-$HOME/.cache}"/opencode/npm/git-dnbg-plugins-*/*/; do
+    dir=${dir%/}
+    # Each copy's directory is named for the time it was fetched.
+    if [ -z "$newest" ] || [ "${dir##*/}" -gt "${newest##*/}" ] 2>/dev/null; then newest=$dir; fi
+  done
+  for manifest in "$newest"/node_modules/dnbg-plugins/*/.claude-plugin/plugin.json; do
+    [ -f "$manifest" ] && jq -r '"\(.name) \(.version)"' "$manifest"
+  done
+}
+
+update_opencode() {
+  opencode plugin add "$OPENCODE_SPEC" || return 1
+  # opencode loads plugins on the first plugin query, which returns before they
+  # are loaded, and `update` calls one that isn't loaded "not configured".
+  for _ in {1..20}; do
+    [[ $(opencode plugin list) == *"$REPO"* ]] && break
+    sleep 0.5
+  done
+  opencode plugin update "$OPENCODE_SPEC" || return 1
+  verify_all < <(opencode_installed)
+}
+
+agy_installed() {
+  agy plugin list --json | jq -r '.[]? | select(.name | startswith("dnbg-")) | "\(.name) \(.version)"'
+}
+
+update_agy() {
+  local rc=0 installed p v manifest
+  installed=$(agy_installed) || return 1
+  if [ -z "$installed" ]; then
+    for manifest in "$SRC"/*/plugin.json; do
+      installed+="$(jq -r .name "$manifest")"$'\n'
+    done
+    installed=${installed%$'\n'}
+  fi
+  while read -r p v; do
+    agy plugin install "$URL/tree/main/$p" </dev/null || rc=1
+  done <<<"$installed"
+  installed=$(agy_installed) || return 1
+  verify_all <<<"$installed" || rc=1
+  return $rc
+}
+
+codex_installed() {
+  codex plugin list --marketplace dnbg --json | jq -r '.installed[] | "\(.name) \(.version)"'
+}
+
+update_codex() {
+  local rc=0 source installed p v out trust=""
+  source=$(codex plugin marketplace list --json \
+    | jq -r '.marketplaces[] | select(.name == "dnbg") | .marketplaceSource.source // "elsewhere"') || return 1
+  case $source in
+    "") ;;
+    *"$REPO"*) codex plugin marketplace upgrade dnbg || return 1 ;;
+    # The repo's former name, which gets no releases. Codex keeps the plugins
+    # of a removed marketplace.
+    *dbaggott/claude-plugins*) codex plugin marketplace remove dnbg || return 1; source="" ;;
+    *) wrong_source "$source" codex; return 1 ;;
+  esac
+  [ -n "$source" ] || codex plugin marketplace add "$REPO" || return 1
+  installed=$(codex_installed) || return 1
+  [ -n "$installed" ] || installed=$(jq -r '.plugins[].name' "$SRC/.agents/plugins/marketplace.json")
+  while read -r p v; do
+    out=$(codex plugin add "$p@dnbg" --json </dev/null) || { rc=1; continue; }
+    [ "$p" = dnbg-workflow ] && trust=$(jq -r .installedPath <<<"$out")/scripts/codex-config.sh
+  done <<<"$installed"
+  installed=$(codex_installed) || return 1
+  verify_all <<<"$installed" || rc=1
+  # Codex skips an updated plugin's hooks, silently, until they are trusted.
+  if [ -n "$trust" ]; then
+    out=$("$trust" trust)
+    echo "  hook trust: $out"
+    [[ $out == result=OK* ]] || rc=1
+  fi
+  return $rc
+}
+
+# Names each plugin with changes merged to main but not yet released, which are
+# those with a changelog fragment.
+report_pending() {
+  local dir plugin any=""
+  for dir in "$SRC"/changelog.d/*/; do
+    [ -d "$dir" ] || continue
+    any=1
+    plugin=$(basename "$dir")
+    echo "RELEASE PENDING: $plugin has merged changes not yet released (now $(latest "$plugin"))"
+  done
+  [ -z "$any" ] || echo "Releases usually follow a merge within minutes; run this again then."
+}
+
+# Everything runs from here, so a download cut short runs nothing.
+main() {
+  local tool h found="" failed=""
+  for h in "$@"; do
+    case $h in
+      claude|opencode|agy|codex) ;;
+      *) echo "install.sh: unknown harness '$h' (claude, opencode, agy, codex)" >&2; exit 1 ;;
+    esac
+  done
+  [ $# -gt 0 ] || set -- claude opencode agy codex
+  for tool in git jq; do
+    command -v "$tool" >/dev/null || { echo "install.sh: $tool is required" >&2; exit 1; }
+  done
+
+  TMP=$(mktemp -d) || exit 1
+  trap 'rm -rf "${TMP:?}"' EXIT
+  SRC=$TMP/repo
+  git clone -q --depth 1 "$URL.git" "$SRC" || exit 1
+
+  for h in "$@"; do
+    echo "== $h"
+    if ! command -v "$h" >/dev/null; then echo "  not installed, skipped"; continue; fi
+    found=1
+    "update_$h" </dev/null || failed+=" $h"
+  done
+
+  echo
+  report_pending
+  if [ -n "$failed" ]; then echo "FAILED:$failed"; exit 1; fi
+  if [ -z "$found" ]; then echo "No supported harness found."; exit 1; fi
+  echo "All on the latest release. Restart running sessions to pick it up."
+}
+
+main "$@"
