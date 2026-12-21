@@ -408,53 +408,11 @@ jobs:
           npx --yes @opencode/cli@2.5.1 debug agents --standalone > agents.json
           jq -e '[.[] | select(.mode == "subagent") | .id] | index("dnbg-workflow:author-orchestrated") and index("dnbg-workflow:reviewer-orchestrated")' agents.json
 
-  crook-contract:
-    # crook, the reader of what dnbg's hooks write, checks it: crook's repo, at the commit pinned in `ref:` below, validates the labels the hook
-    # tests produce (tests/fixtures/crook-label, tests/fixtures/crook-prompt)
-    # against its schema and parser. A contract change lands in crook first;
-    # the PR that brings the hooks and their fixtures in line moves the pin,
-    # and keeps setup-go's paths below at crook's module root at that commit.
-    name: crook-contract
-    if: >-
-      github.event.pull_request.user.login != 'dnbg-plugins-dbaggott[bot]'
-      && !startsWith(github.event.head_commit.message, 'auto: release')
-    runs-on: ubuntu-latest
-    # Below the time release-pr.yml waits for CI (.github/release.conf).
-    timeout-minutes: 10
-    # It runs crook's code, so it gets a read-only token and keeps none on disk.
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: dbaggott/crook
-          ref: 155e8854407598a563b56c1a5e0c8da95acdb2a4
-          path: crook
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: crook/go.mod
-          cache-dependency-path: crook/go.sum
-      - name: Validate the hooks' labels against crook's contract
-        working-directory: crook/core
-        env:
-          DNBG_WRITER_FIXTURES: ${{ github.workspace }}/tests/fixtures
-        # A pattern that matches no test passes, and a skipped test passes, so
-        # the step also requires that both ran and passed.
-        run: |
-          set -euo pipefail
-          go test ./inbox -run '^(TestDnbgTurnEndLabels|TestDnbgPromptLabel)$' -v | tee "$RUNNER_TEMP/contract.log"
-          grep -q -- '--- PASS: TestDnbgTurnEndLabels' "$RUNNER_TEMP/contract.log"
-          grep -q -- '--- PASS: TestDnbgPromptLabel' "$RUNNER_TEMP/contract.log"
-
   ci-required:
     # Single umbrella job. New fanout jobs added above gate merges by being
     # added to `needs:` here.
     if: always()
-    needs: [lint, hook-tests, opencode, crook-contract]
+    needs: [lint, hook-tests, opencode]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all required jobs succeeded

@@ -22,8 +22,6 @@
 #   harness_plugin_root                   the plugin's root directory
 #   harness_tool <capability>             the tool name, or names joined by `|`,
 #                                         for shell, file-edit, question,
-#                                         fillable-question (a question tool
-#                                         whose prompt crook can fill in),
 #                                         notify
 #   harness_hook_dispatched <hook-json>   0 for the main session, 1 for a
 #                                         dispatched agent, from a hook's input
@@ -159,14 +157,6 @@ harness_state_dir() {  # [session]
   local id
   id=$(harness_safe_id "${1-$(harness_session_id)}") || return 1
   printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/dnbg-plugins/$HARNESS/$id"
-}
-
-# The process group of the process that ran this hook, the parent of the
-# adapter that sources this file; nothing when `ps` cannot say. Herdr reports a
-# terminal's foreground pid as the leader of its foreground group, so for a
-# hook run from that group this equals it (decision 292-D3).
-harness_hook_group() {
-  ps -o pgid= -p "$PPID" 2>/dev/null | tr -d ' '
 }
 
 # --- hook liveness records ----------------------------------------------------

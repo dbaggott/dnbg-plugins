@@ -2,17 +2,11 @@
   {"event": "session-start", "run": "inject-rules.sh", "timeout": 10},
   {"event": "session-start", "run": "role-fallback-notice.sh", "timeout": 10},
   {"event": "session-start", "source": "startup", "run": "setup-nudge.sh", "timeout": 10},
-  {"event": "session-start", "source": "startup", "check": "write-crook-label", "timeout": 10},
-  {"event": "session-start", "source": "clear", "check": "write-crook-label", "timeout": 10},
   {"event": "subagent-start", "run": "inject-rules-subagent.sh", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["file-edit"], "check": "check-worktree", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["shell"], "check": "record-call", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["shell"], "check": "check-issue-create", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["shell"], "check": "check-retrospectives", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["notify", "question"], "check": "check-picker-notify", "timeout": 10},
-  {"event": "pre-tool", "capabilities": ["fillable-question"], "check": "write-crook-prompt", "timeout": 10},
-  {"event": "post-tool", "capabilities": ["question"], "check": "check-picker-notify", "timeout": 10},
-  {"event": "turn-start", "check": "write-crook-label", "timeout": 10},
-  {"event": "turn-end", "check": "write-crook-label", "timeout": 10},
-  {"event": "turn-fail", "check": "write-crook-label", "timeout": 10}
+  {"event": "post-tool", "capabilities": ["question"], "check": "check-picker-notify", "timeout": 10}
 ]

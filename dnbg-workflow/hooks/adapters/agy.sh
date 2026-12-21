@@ -15,10 +15,6 @@
 # so this adapter always exits 0, and a check that fails is a deny with a
 # reason. Allowing prints nothing: an explicit `allow` would also skip the
 # user's permission prompt.
-#
-# A turn's start is the PreInvocation hook before its first model call, and its
-# end the Stop hook. Neither reads a decision, so a check run on them prints
-# nothing whatever its exit.
 
 HOOKS=$(cd "$(dirname "$0")/.." && pwd)
 # The hook scripts read the plugin root from Claude's variable.
@@ -103,29 +99,15 @@ FIELDS=()
 while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | jq -j '
   [.hookEventName, .toolCall.name, .toolCall.args.CommandLine,
    (.toolCall.args.TargetFile // .toolCall.args.AbsolutePath // .toolCall.args.Path),
-   (.toolCall.args.Cwd // .cwd), .invocationNum, .transcriptPath]
+   (.toolCall.args.Cwd // .cwd)]
   | map((. // "") | tostring + "\u0000") | add' 2>/dev/null)
-[ "${#FIELDS[@]}" -eq 7 ] || deny "dnbg's $NAME hook could not read agy's hook input, so this call is blocked. Update dnbg."
+[ "${#FIELDS[@]}" -eq 5 ] || deny "dnbg's $NAME hook could not read agy's hook input, so this call is blocked. Update dnbg."
 
 case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
   PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
-  PreInvocation) [ "${FIELDS[5]}" = 0 ] || exit 0; DNBG_HOOK_EVENT=turn-start ;;
-  Stop) DNBG_HOOK_EVENT=turn-end ;;
   *) DNBG_HOOK_EVENT= ;;
 esac
-# Stop carries no message, but the transcript's last step is the turn's final
-# response, a finished one that calls no tool, when the turn ended on one.
-# When it did not, as at a /compact or a turn cancelled mid-tool, or when agy
-# writes its undocumented transcript in another shape, the check does not run:
-# a turn-end with no message would say the turn asks nothing.
-DNBG_HOOK_MESSAGE=
-if [ "$DNBG_HOOK_EVENT" = turn-end ]; then
-  DNBG_HOOK_MESSAGE=$(tail -n 1 "${FIELDS[6]}" 2>/dev/null | jq -er '
-    select(.source == "MODEL" and .type == "PLANNER_RESPONSE" and .status == "DONE"
-           and ((.tool_calls // []) | length) == 0)
-    | .content | select(type == "string" and . != "")' 2>/dev/null) || exit 0
-fi
 DNBG_HOOK_CAPABILITY=
 for capability in shell file-edit question notify; do
   tools=$(harness_tool "$capability") && [ -n "$tools" ] && [ -n "${FIELDS[1]}" ] || continue
@@ -139,10 +121,8 @@ DNBG_HOOK_CWD=${FIELDS[4]}
 DNBG_HOOK_SESSION=$SESSION
 DNBG_HOOK_PROMPT=
 DNBG_HOOK_DISPATCHED=$DISPATCHED
-DNBG_HOOK_GROUP=$(harness_hook_group)
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
-  DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
-  DNBG_HOOK_MESSAGE DNBG_HOOK_GROUP
+  DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED
 
 harness_record_hook "$SESSION" "$NAME"
 
@@ -151,8 +131,8 @@ ERRORS=$(mktemp 2>/dev/null) || ERRORS=/dev/null
 REASON=$("$HOOKS/checks/$NAME.sh" 2>"$ERRORS") || STATUS=$?
 DETAIL=$(tail -n 5 "$ERRORS" 2>/dev/null)
 [ "$ERRORS" = /dev/null ] || rm -f "$ERRORS"
-case "$STATUS:$DNBG_HOOK_EVENT" in
-  0:*|*:turn-*) exit 0 ;;
-  "$DNBG_DENY":*) deny "$REASON" ;;
+case "$STATUS" in
+  0) exit 0 ;;
+  "$DNBG_DENY") deny "$REASON" ;;
   *) deny "dnbg's $NAME check failed (exit $STATUS), so this call is blocked rather than let through unchecked: ${DETAIL:-no output}" ;;
 esac

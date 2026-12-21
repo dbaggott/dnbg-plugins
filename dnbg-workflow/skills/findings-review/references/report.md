@@ -44,9 +44,10 @@ entries, don't act on the list: filing and fixing are the operator's call.
 
 Unless you are a dispatched agent, end every turn that ends on the operator,
 whether it leaves them a move or ends the work, report or not, on a closing
-line, printed last, after Actionable and any Retrospective. It takes one of two
-leads, and the always-on rule "Notify when the operator owes an action" says
-which, and when to notify:
+line, printed last, after Actionable and any Retrospective, in the format of
+https://github.com/dbaggott/crook/blob/main/protocol/closing-line.md, by
+which crook reads it. It takes one of two leads, and the always-on rule "Notify
+when the operator owes an action" says which, and when to notify:
 
 - **`**Your move:**`** followed by each action still outstanding and what this
   session does meanwhile, such as "watching for the merge", with each action's
