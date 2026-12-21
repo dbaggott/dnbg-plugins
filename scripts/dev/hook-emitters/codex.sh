@@ -9,8 +9,7 @@
 # names this file, which replaces Codex's default hooks/hooks.json.
 #
 # A check ships whole or not at all: when one of its entries names a capability
-# Codex has no tool for, every entry of that check is left out. No Codex event
-# is mapped to turn-fail, so its entries are left out. Consecutive
+# Codex has no tool for, every entry of that check is left out. Consecutive
 # entries with the same event and matcher share one matcher group, in list order.
 #
 #   codex.sh <hook-list>    print codex-hooks.json
@@ -29,15 +28,14 @@ export DNBG_HARNESS=codex
 . "$root/dnbg-workflow/scripts/lib-harness.sh"
 
 # Each capability's tool names, for jq to build matchers from.
-tools=$(for c in shell file-edit question fillable-question notify; do
+tools=$(for c in shell file-edit question notify; do
   printf '%s\t%s\n' "$c" "$(harness_tool "$c" || true)"
 done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add')
 
 jq --argjson tools "$tools" '
   def runnable: (.capabilities // []) | all(($tools[.] // "") != "");
   def event: {"session-start": "SessionStart", "subagent-start": "SubagentStart",
-               "pre-tool": "PreToolUse", "post-tool": "PostToolUse",
-               "turn-start": "UserPromptSubmit", "turn-end": "Stop"}[.event]
+               "pre-tool": "PreToolUse", "post-tool": "PostToolUse"}[.event]
              // error("unknown event \(.event)");
   def matcher:
     if .capabilities then [.capabilities[] | $tools[.]] | join("|")
@@ -51,7 +49,6 @@ jq --argjson tools "$tools" '
        then {additionalContextLimit: 24000} else {} end);
   ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or (.check | IN($unshipped[]) | not)))
-  | map(select(.event != "turn-fail"))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];
       if length > 0 and .[-1].event == $e.event and .[-1].matcher == $e.matcher
