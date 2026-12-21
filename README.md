@@ -93,6 +93,14 @@ It finishes with one list of every setting, what it is now and how to change it,
 | opencode | Yes | `opencode plugin add 'github:dbaggott/dnbg-plugins#main'` |
 | OpenAI Codex CLI | Yes | `codex plugin marketplace add dbaggott/dnbg-plugins && for p in dnbg-workflow dnbg-practices dnbg-work-summary dnbg-agent-summaries; do codex plugin add $p@dnbg; done` |
 
+To install into every harness on this machine at once, or to update them all later, run:
+
+```
+curl -fsSL https://raw.githubusercontent.com/dbaggott/dnbg-plugins/main/scripts/install.sh | bash
+```
+
+Name harnesses to do only those: `… | bash -s -- codex agy`. Where you installed only some of the plugins it updates those and adds none. On Codex it also trusts the plugins’ hooks, as the setup skill does, which needs bash 4 or newer. It needs `git` and `jq`.
+
 agy and Codex have no plugin that installs others, so their lines install the four plugins one by one; `dnbg-comforts` is Claude Code's alone.
 
 On Codex, dnbg runs only with `--sandbox danger-full-access`: inside Codex's sandbox a command cannot write `.git`, reach GitHub or keep dnbg's state. Codex also skips a plugin's hooks until they are trusted, and revokes that trust whenever the plugin updates, so run the setup skill after installing and after every update; it grants the trust, and can make `danger-full-access` Codex's default.
