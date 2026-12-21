@@ -10,7 +10,7 @@ INSTALL="${BATS_TEST_DIRNAME}/../scripts/install.sh"
 setup() {
   TMP="$(mktemp -d)"
   export STATE="$TMP/state" CALLS="$TMP/calls" HOME="$TMP/home"
-  export XDG_CACHE_HOME="$TMP/cache"
+  export XDG_CACHE_HOME="$TMP/cache" XDG_CONFIG_HOME="$TMP/config"
   mkdir -p "$STATE" "$HOME" "$TMP/bin"
   : >"$CALLS"
 
@@ -28,7 +28,7 @@ setup() {
   export GIT_CONFIG_VALUE_0="https://github.com/dbaggott/dnbg-plugins.git"
 
   # The installer runs with only these and the stubs, so no real harness is found.
-  for p in bash git jq mktemp rm sleep basename cat; do
+  for p in bash git jq mktemp rm sleep basename cat grep tr env; do
     ln -s "$(command -v "$p")" "$TMP/bin/$p"
   done
 }
@@ -80,7 +80,7 @@ case "$2 $3" in
   "marketplace upgrade") ;;
   "list "*)
     for f in "$STATE"/codex/*; do
-      [ -f "$f" ] && jq -n --arg n "${f##*/}" --arg v "$(cat "$f")" '{name: $n, version: $v}'
+      [ -f "$f" ] && jq -n --arg n "${f##*/}" --arg v "$(cat "$f")" '($v | split(" ")) as $w | {name: $n, version: $w[0], enabled: ($w[1] != "off")}'
     done | jq -s '{installed: .}' ;;
   "add "*) echo 2.0.0 >"$STATE/codex/${3%@dnbg}"; jq -n --arg p "$STATE/wf" '{installedPath: $p}' ;;
 esac
@@ -101,7 +101,7 @@ case "$2 $3" in
   "list "*)
     for f in "$STATE"/claude/*; do
       [ -f "$f" ] && jq -n --arg n "${f##*/}@dnbg" --arg v "$(cat "$f")" '{id: $n, version: $v, scope: "user"}'
-    done | jq -s '. + [{id: "other@elsewhere", version: "9", scope: "user"}]' ;;
+    done | jq -s --argjson more "${CLAUDE_MORE:-[]}" '. + $more + [{id: "other@elsewhere", version: "9", scope: "user"}]' ;;
   "install "*) echo 2.0.0 >"$STATE/claude/dnbg-workflow"; echo 2.0.0 >"$STATE/claude/dnbg-practices" ;;
   "update "*) echo 2.0.0 >"$STATE/claude/${3%@dnbg}" ;;
 esac
@@ -157,7 +157,8 @@ SH
   echo "dnbg-practices 1.0.0" >"$STATE/agy"
   run -0 install agy
   [[ "$output" == *"ok     dnbg-practices 2.0.0"* ]]
-  [[ "$output" != *dnbg-workflow* ]]
+  [[ "$output" == *"dnbg-workflow is not installed; to add it: "* ]]
+  ! grep -qE '(install|add) .*dnbg-workflow' "$CALLS"
 }
 
 @test "a harness that reports success but stays behind fails as stale" {
@@ -203,7 +204,8 @@ SH
   run -0 install codex
   [ "$(cat "$STATE/source")" = https://github.com/dbaggott/dnbg-plugins.git ]
   [[ "$output" == *"ok     dnbg-practices 2.0.0"* ]]
-  [[ "$output" != *dnbg-workflow* ]]
+  [[ "$output" == *"dnbg-workflow is not installed; to add it: "* ]]
+  ! grep -qE '(install|add) .*dnbg-workflow' "$CALLS"
 }
 
 @test "codex: a marketplace from anywhere else is reported, not removed" {
@@ -241,4 +243,66 @@ SH
   commit_src
   run -0 install agy
   [[ "$output" == *"RELEASE PENDING: dnbg-workflow has merged changes not yet released (now 2.0.0)"* ]]
+}
+
+@test "a harness named but not installed fails the run" {
+  stub_agy
+  run -1 install agy codex
+  [[ "$output" == *"FAILED: codex"* ]]
+}
+
+@test "a release made during the run is not called stale" {
+  stub_agy
+  # The first install publishes 3.0.0, and every install gives it.
+  { echo '[ "$2" = install ] && [ ! -f "$STATE/released" ] && {'
+    echo '  : >"$STATE/released"'
+    echo "  for p in dnbg-workflow dnbg-practices; do echo '{\"name\":\"'\$p'\",\"version\":\"3.0.0\"}' >\"$SRC/\$p/.claude-plugin/plugin.json\"; done"
+    echo "  git -C \"$SRC\" -c user.name=t -c user.email=t@t commit -qam release"
+    echo '}'
+  } >"$TMP/release"
+  { head -2 "$TMP/bin/agy"; cat "$TMP/release"; tail -n +3 "$TMP/bin/agy"; } >"$TMP/agy" && cat "$TMP/agy" >"$TMP/bin/agy"
+  AGY_GIVES=3.0.0 run -0 install agy
+  [[ "$output" == *"ok     dnbg-workflow 3.0.0"* ]]
+}
+
+@test "claude: a project-scope install is updated in its project, and nothing is added at user scope" {
+  stub_claude
+  echo dbaggott/dnbg-plugins >"$STATE/csource"
+  mkdir "$TMP/project"
+  CLAUDE_MORE="[{\"id\":\"dnbg-practices@dnbg\",\"version\":\"2.0.0\",\"scope\":\"project\",\"projectPath\":\"$TMP/project\"},
+    {\"id\":\"dnbg-workflow@dnbg\",\"version\":\"1.0.0\",\"scope\":\"project\",\"projectPath\":\"$TMP/gone\"}]" run -0 install claude
+  grep -qx 'claude plugin update dnbg-practices@dnbg --scope project' "$CALLS"
+  ! grep -qE 'plugin install|update dnbg-workflow' "$CALLS"
+}
+
+@test "claude: a checkout whose path contains the repo's name is not taken for the repo" {
+  stub_claude
+  echo /src/github.com/dbaggott/dnbg-plugins >"$STATE/csource"
+  run -1 install claude
+  [[ "$output" == *"comes from /src/github.com/dbaggott/dnbg-plugins"* ]]
+}
+
+@test "codex: a disabled plugin is left alone" {
+  stub_codex
+  echo "1.0.0 off" >"$STATE/codex/dnbg-workflow"; echo 1.0.0 >"$STATE/codex/dnbg-practices"
+  run -0 install codex
+  [[ "$output" == *"dnbg-workflow is disabled, so not updated"* ]]
+  ! grep -q 'plugin add dnbg-workflow' "$CALLS"
+}
+
+@test "codex: a bash too old for the trust script is named" {
+  stub_codex
+  printf '#!/bin/sh\n[ "$2" = -c ] && exit 1\nexec /usr/bin/env "$@"\n' >"$TMP/env"
+  rm "$TMP/bin/env"; cp "$TMP/env" "$TMP/bin/env"; chmod +x "$TMP/bin/env"
+  run -1 install codex
+  [[ "$output" == *"needs bash 4 or newer"* ]]
+}
+
+@test "opencode: another spec for the plugins is reported, not doubled" {
+  stub_opencode
+  mkdir -p "$XDG_CONFIG_HOME/opencode"
+  echo '{"plugins":["github:dbaggott/claude-plugins#main"]}' >"$XDG_CONFIG_HOME/opencode/opencode.json"
+  run -1 install opencode
+  [[ "$output" == *'"github:dbaggott/claude-plugins#main"'* ]]
+  ! grep -q 'plugin add' "$CALLS"
 }

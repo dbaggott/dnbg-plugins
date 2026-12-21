@@ -99,7 +99,7 @@ To install into every harness on this machine at once, or to update them all lat
 curl -fsSL https://raw.githubusercontent.com/dbaggott/dnbg-plugins/main/scripts/install.sh | bash
 ```
 
-Name harnesses to do only those: `… | bash -s -- codex agy`. Where you installed only some of the plugins it updates those and adds none. On Codex it also trusts the plugins' hooks, as the setup skill does. It needs `git` and `jq`.
+Name harnesses to do only those: `… | bash -s -- codex agy`. Where you installed only some of the plugins it updates those and adds none. On Codex it also trusts the plugins’ hooks, as the setup skill does, which needs bash 4 or newer. It needs `git` and `jq`.
 
 agy and Codex have no plugin that installs others, so their lines install the four plugins one by one; `dnbg-comforts` is Claude Code's alone.
 

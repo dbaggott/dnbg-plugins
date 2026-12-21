@@ -7,7 +7,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/dbaggott/dnbg-plugins/main/scripts/install.sh | bash
 #
 # Where some of the plugins are already installed, it updates those and adds no
-# others. It ends by comparing each installed version with the one on main,
+# others, naming those that are missing where each is installed on its own. It
+# ends by comparing each installed version with the one on main,
 # since a harness can report success without having updated, and exits 1 when a
 # harness did not end on it.
 #
@@ -23,6 +24,11 @@ latest() { jq -r .version "$SRC/$1/.claude-plugin/plugin.json"; }
 # Reports one plugin; fails unless <installed> is the latest version.
 verify() {  # <plugin> <installed>
   local want; want=$(latest "$1")
+  # The harness may have fetched a release made since this run's own copy.
+  if [ "$2" != "$want" ]; then
+    git -C "$SRC" fetch -q --depth 1 origin HEAD && git -C "$SRC" reset -q --hard FETCH_HEAD
+    want=$(latest "$1")
+  fi
   if [ "$2" = "$want" ]; then
     echo "  ok     $1 $2"
   else
@@ -34,9 +40,26 @@ verify() {  # <plugin> <installed>
 # Reads `<plugin> <version>` lines, verifying each; fails when there are none.
 verify_all() {
   local rc=0 seen="" p v
-  while read -r p v; do seen=1; verify "$p" "$v" || rc=1; done
+  while read -r p v _; do seen=1; verify "$p" "$v" || rc=1; done
   [ -n "$seen" ] || { echo "  no dnbg plugin is installed"; return 1; }
   return $rc
+}
+
+# Names each of <plugins> that <installed> lacks, so an install that stopped part
+# way is not mistaken for a choice.
+name_missing() {  # <installed> <plugins> <install command, %s for the plugin>
+  local p
+  for p in $2; do
+    # shellcheck disable=SC2059  # the command is a format
+    grep -q "^$p " <<<"$1" || echo "  --     $p is not installed; to add it: $(printf "$3" "$p")"
+  done
+}
+
+is_ours() {  # <marketplace source>
+  case ${1%.git} in
+    "$REPO"|"$URL"|"git@github.com:$REPO"|"ssh://git@github.com/$REPO") ;;
+    *) return 1 ;;
+  esac
 }
 
 wrong_source() {  # <source> <harness>
@@ -44,26 +67,36 @@ wrong_source() {  # <source> <harness>
   echo "  To switch, run \`$2 plugin marketplace remove dnbg\`, which may uninstall its plugins, then this again."
 }
 
+# `<plugin> <version> <scope> <project>` for each install, <project> being empty
+# at user scope. One whose project is gone is left out.
 claude_installed() {
+  local p v scope project
   claude plugin list --json \
-    | jq -r '.[] | select((.id | endswith("@dnbg")) and .scope == "user") | "\(.id | rtrimstr("@dnbg")) \(.version)"'
+    | jq -r '.[] | select(.id | endswith("@dnbg")) | "\(.id | rtrimstr("@dnbg")) \(.version) \(.scope) \(.projectPath // "")"' \
+    | while read -r p v scope project; do
+        [ -z "$project" ] || [ -d "$project" ] || continue
+        echo "$p $v $scope $project"
+      done
 }
 
 update_claude() {
-  local rc=0 source installed p v
+  local rc=0 source installed p v scope project
   source=$(claude plugin marketplace list --json | jq -r '.[] | select(.name == "dnbg") | .repo // .url // .path // "elsewhere"') || return 1
-  case $source in
-    "") claude plugin marketplace add "$REPO" || return 1 ;;
-    *"$REPO"*) claude plugin marketplace update dnbg || return 1 ;;
+  if [ -z "$source" ]; then
+    claude plugin marketplace add "$REPO" || return 1
+  elif is_ours "$source"; then
+    claude plugin marketplace update dnbg || return 1
+  else
     # Not removed here: Claude Code uninstalls a removed marketplace's plugins.
-    *) wrong_source "$source" claude; return 1 ;;
-  esac
+    wrong_source "$source" claude
+    return 1
+  fi
   installed=$(claude_installed) || return 1
   if [ -z "$installed" ]; then
     claude plugin install dnbg-all@dnbg || return 1
   else
-    while read -r p v; do
-      claude plugin update "$p@dnbg" --scope user </dev/null || rc=1
+    while read -r p v scope project; do
+      (cd "${project:-.}" && claude plugin update "$p@dnbg" --scope "$scope" </dev/null) || rc=1
     done <<<"$installed"
   fi
   installed=$(claude_installed) || return 1
@@ -85,6 +118,15 @@ opencode_installed() {
 }
 
 update_opencode() {
+  local other
+  # opencode loads the plugins once for each spec that names them.
+  other=$(grep -vhE '^[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}"/opencode/opencode.json{,c} 2>/dev/null \
+    | grep -oE '"[^"]*(dnbg|claude)-plugins[^"]*"' | grep -vxF "\"$OPENCODE_SPEC\"")
+  if [ -n "$other" ]; then
+    echo "  opencode's config already names the plugins as $(tr '\n' ' ' <<<"$other")"
+    echo "  To switch, remove each with \`opencode plugin remove\`, then run this again."
+    return 1
+  fi
   opencode plugin add "$OPENCODE_SPEC" || return 1
   # opencode loads plugins on the first plugin query, which returns before they
   # are loaded, and `update` calls one that isn't loaded "not configured".
@@ -101,49 +143,63 @@ agy_installed() {
 }
 
 update_agy() {
-  local rc=0 installed p v manifest
+  local rc=0 installed p v manifest shipped=""
+  for manifest in "$SRC"/*/plugin.json; do shipped+="$(jq -r .name "$manifest")"$'\n'; done
+  shipped=${shipped%$'\n'}
   installed=$(agy_installed) || return 1
-  if [ -z "$installed" ]; then
-    for manifest in "$SRC"/*/plugin.json; do
-      installed+="$(jq -r .name "$manifest")"$'\n'
-    done
-    installed=${installed%$'\n'}
-  fi
+  [ -n "$installed" ] || installed=$shipped
   while read -r p v; do
     agy plugin install "$URL/tree/main/$p" </dev/null || rc=1
   done <<<"$installed"
   installed=$(agy_installed) || return 1
   verify_all <<<"$installed" || rc=1
+  name_missing "$installed" "$shipped" "agy plugin install $URL/tree/main/%s"
   return $rc
 }
 
+# `<plugin> <version> <enabled>` for each.
 codex_installed() {
-  codex plugin list --marketplace dnbg --json | jq -r '.installed[] | "\(.name) \(.version)"'
+  codex plugin list --marketplace dnbg --json | jq -r '.installed[] | "\(.name) \(.version) \(.enabled)"'
 }
 
 update_codex() {
-  local rc=0 source installed p v out trust=""
+  local rc=0 source installed shipped p v enabled out trust=""
   source=$(codex plugin marketplace list --json \
     | jq -r '.marketplaces[] | select(.name == "dnbg") | .marketplaceSource.source // "elsewhere"') || return 1
   case $source in
-    "") ;;
-    *"$REPO"*) codex plugin marketplace upgrade dnbg || return 1 ;;
     # The repo's former name, which gets no releases. Codex keeps the plugins
     # of a removed marketplace.
-    *dbaggott/claude-plugins*) codex plugin marketplace remove dnbg || return 1; source="" ;;
-    *) wrong_source "$source" codex; return 1 ;;
+    *github.com[:/]dbaggott/claude-plugins*) codex plugin marketplace remove dnbg || return 1; source="" ;;
   esac
-  [ -n "$source" ] || codex plugin marketplace add "$REPO" || return 1
+  if [ -z "$source" ]; then
+    codex plugin marketplace add "$REPO" || return 1
+  elif is_ours "$source"; then
+    codex plugin marketplace upgrade dnbg || return 1
+  else
+    wrong_source "$source" codex
+    return 1
+  fi
   installed=$(codex_installed) || return 1
-  [ -n "$installed" ] || installed=$(jq -r '.plugins[].name' "$SRC/.agents/plugins/marketplace.json")
-  while read -r p v; do
+  shipped=$(jq -r '.plugins[].name' "$SRC/.agents/plugins/marketplace.json")
+  while read -r p v enabled; do
+    # `add`, which is how Codex updates a plugin, would enable it.
+    if [ "$enabled" = false ]; then echo "  --     $p is disabled, so not updated"; continue; fi
     out=$(codex plugin add "$p@dnbg" --json </dev/null) || { rc=1; continue; }
     [ "$p" = dnbg-workflow ] && trust=$(jq -r .installedPath <<<"$out")/scripts/codex-config.sh
-  done <<<"$installed"
+  done <<<"${installed:-$shipped}"
   installed=$(codex_installed) || return 1
-  verify_all <<<"$installed" || rc=1
+  if grep -qv ' false$' <<<"$installed"; then
+    verify_all < <(grep -v ' false$' <<<"$installed") || rc=1
+  fi
+  name_missing "$installed" "$shipped" "codex plugin add %s@dnbg"
   # Codex skips an updated plugin's hooks, silently, until they are trusted.
   if [ -n "$trust" ]; then
+    # shellcheck disable=SC2016  # expanded by the bash it asks
+    if ! env bash -c '[ "${BASH_VERSINFO[0]}" -ge 4 ]'; then
+      echo "  hook trust: needs bash 4 or newer on PATH (macOS ships 3.2)."
+      echo "  Until you trust dnbg's hooks in Codex's /hooks, or install a newer bash and run this again, Codex skips them."
+      return 1
+    fi
     out=$("$trust" trust)
     echo "  hook trust: $out"
     [[ $out == result=OK* ]] || rc=1
@@ -166,7 +222,7 @@ report_pending() {
 
 # Everything runs from here, so a download cut short runs nothing.
 main() {
-  local tool h found="" failed=""
+  local tool h named=$# found="" failed=""
   for h in "$@"; do
     case $h in
       claude|opencode|agy|codex) ;;
@@ -185,7 +241,10 @@ main() {
 
   for h in "$@"; do
     echo "== $h"
-    if ! command -v "$h" >/dev/null; then echo "  not installed, skipped"; continue; fi
+    if ! command -v "$h" >/dev/null; then
+      if [ "$named" -gt 0 ]; then echo "  not installed"; failed+=" $h"; else echo "  not installed, skipped"; fi
+      continue
+    fi
     found=1
     "update_$h" </dev/null || failed+=" $h"
   done
