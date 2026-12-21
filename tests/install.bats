@@ -28,7 +28,7 @@ setup() {
   export GIT_CONFIG_VALUE_0="https://github.com/dbaggott/dnbg-plugins.git"
 
   # The installer runs with only these and the stubs, so no real harness is found.
-  for p in bash git jq mktemp rm sleep basename cat grep tr env; do
+  for p in bash git jq mktemp rm sleep basename cat grep env; do
     ln -s "$(command -v "$p")" "$TMP/bin/$p"
   done
 }
@@ -298,11 +298,34 @@ SH
   [[ "$output" == *"needs bash 4 or newer"* ]]
 }
 
+# Writes opencode's config, naming <plugins>, a JSON array.
+opencode_config() {
+  mkdir -p "$XDG_CONFIG_HOME/opencode"
+  jq -n --argjson p "$1" '{permission: {external_directory: {"~/git/dnbg-plugins/**": "allow"}}, plugins: $p}' \
+    >"$XDG_CONFIG_HOME/opencode/opencode.json"
+}
+
 @test "opencode: another spec for the plugins is reported, not doubled" {
   stub_opencode
-  mkdir -p "$XDG_CONFIG_HOME/opencode"
-  echo '{"plugins":["github:dbaggott/claude-plugins#main"]}' >"$XDG_CONFIG_HOME/opencode/opencode.json"
-  run -1 install opencode
-  [[ "$output" == *'"github:dbaggott/claude-plugins#main"'* ]]
+  local spec
+  for spec in github:dbaggott/dnbg-plugins github:dbaggott/dnbg-plugins#v1 git+https://github.com/dbaggott/dnbg-plugins.git; do
+    opencode_config "[\"$spec\"]"
+    run -1 install opencode
+    [[ "$output" == *"opencode plugin remove \"$spec\""* ]]
+  done
   ! grep -q 'plugin add' "$CALLS"
+}
+
+@test "opencode: other plugins and paths that resemble the repo's name are ignored" {
+  stub_opencode
+  opencode_config '["github:anthropics/claude-plugins-official", "github:dbaggott/dnbg-plugins-history", "github:dbaggott/dnbg-plugins#main"]'
+  run -0 install opencode
+}
+
+@test "codex: a checkout whose path contains the former name is reported, not removed" {
+  stub_codex
+  echo /src/github.com/dbaggott/claude-plugins >"$STATE/source"
+  run -1 install codex
+  [[ "$output" == *"comes from /src/github.com/dbaggott/claude-plugins"* ]]
+  ! grep -q 'marketplace remove' "$CALLS"
 }

@@ -16,6 +16,7 @@
 set -uo pipefail
 
 REPO=dbaggott/dnbg-plugins
+FORMER_REPO=dbaggott/claude-plugins  # gets no releases
 URL=https://github.com/$REPO
 OPENCODE_SPEC="github:$REPO#main"
 
@@ -55,9 +56,9 @@ name_missing() {  # <installed> <plugins> <install command, %s for the plugin>
   done
 }
 
-is_ours() {  # <marketplace source>
+is_repo() {  # <marketplace source> <owner/repo>
   case ${1%.git} in
-    "$REPO"|"$URL"|"git@github.com:$REPO"|"ssh://git@github.com/$REPO") ;;
+    "$2"|"https://github.com/$2"|"git@github.com:$2"|"ssh://git@github.com/$2") ;;
     *) return 1 ;;
   esac
 }
@@ -84,7 +85,7 @@ update_claude() {
   source=$(claude plugin marketplace list --json | jq -r '.[] | select(.name == "dnbg") | .repo // .url // .path // "elsewhere"') || return 1
   if [ -z "$source" ]; then
     claude plugin marketplace add "$REPO" || return 1
-  elif is_ours "$source"; then
+  elif is_repo "$source" "$REPO"; then
     claude plugin marketplace update dnbg || return 1
   else
     # Not removed here: Claude Code uninstalls a removed marketplace's plugins.
@@ -118,20 +119,22 @@ opencode_installed() {
 }
 
 update_opencode() {
-  local other
-  # opencode loads the plugins once for each spec that names them.
+  local other p
+  # opencode would load the plugins once for each spec that names them. Read from
+  # the config, since `plugin list` shows each only once it has loaded.
   other=$(grep -vhE '^[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}"/opencode/opencode.json{,c} 2>/dev/null \
-    | grep -oE '"[^"]*(dnbg|claude)-plugins[^"]*"' | grep -vxF "\"$OPENCODE_SPEC\"")
+    | grep -oE "\"(github:|(git\\+)?(https://|ssh://git@)github\\.com/)$REPO(\\.git)?(#[^\"]*)?\"" \
+    | grep -vxF "\"$OPENCODE_SPEC\"")
   if [ -n "$other" ]; then
-    echo "  opencode's config already names the plugins as $(tr '\n' ' ' <<<"$other")"
-    echo "  To switch, remove each with \`opencode plugin remove\`, then run this again."
+    echo "  opencode's config names the plugins by another source. To switch, run this, then the installer again:"
+    while read -r p; do echo "    opencode plugin remove $p"; done <<<"$other"
     return 1
   fi
   opencode plugin add "$OPENCODE_SPEC" || return 1
   # opencode loads plugins on the first plugin query, which returns before they
   # are loaded, and `update` calls one that isn't loaded "not configured".
   for _ in {1..20}; do
-    [[ $(opencode plugin list) == *"$REPO"* ]] && break
+    [[ $(opencode plugin list) == *"$OPENCODE_SPEC"* ]] && break
     sleep 0.5
   done
   opencode plugin update "$OPENCODE_SPEC" || return 1
@@ -166,14 +169,14 @@ update_codex() {
   local rc=0 source installed shipped p v enabled out trust=""
   source=$(codex plugin marketplace list --json \
     | jq -r '.marketplaces[] | select(.name == "dnbg") | .marketplaceSource.source // "elsewhere"') || return 1
-  case $source in
-    # The repo's former name, which gets no releases. Codex keeps the plugins
-    # of a removed marketplace.
-    *github.com[:/]dbaggott/claude-plugins*) codex plugin marketplace remove dnbg || return 1; source="" ;;
-  esac
+  if is_repo "$source" "$FORMER_REPO"; then
+    # Codex keeps a removed marketplace's plugins.
+    codex plugin marketplace remove dnbg || return 1
+    source=""
+  fi
   if [ -z "$source" ]; then
     codex plugin marketplace add "$REPO" || return 1
-  elif is_ours "$source"; then
+  elif is_repo "$source" "$REPO"; then
     codex plugin marketplace upgrade dnbg || return 1
   else
     wrong_source "$source" codex
