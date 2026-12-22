@@ -66,6 +66,7 @@ repo you're standing in:
 | `issue-workflow` | the repo the issue lives in | the host **in the issue URL** isn't `github.com` — or, for a bare issue number, that repo's `origin` |
 | `issue-reviewer` | the repo the issues under review live in | the host **in the issue URL** isn't `github.com` — or, for a bare issue number, that repo's `origin` |
 | `orchestrate` | the repo the issue lives in | the host **in the issue URL** isn't `github.com` |
+| `queue` | the repo the issues live in, which is the folder you are in | the host **in an issue URL** isn't `github.com`; a bare issue number is asked back as a URL |
 | `project-status` | the repo the issue lives in | the host **in the issue URL** isn't `github.com`; a bare issue number is asked back as a URL |
 | `process-review` | retrospective files on your machine | never — no repo is read |
 | `findings-review` | findings files on your machine, and the repo each one names | an entry's `source` URL isn't on `github.com`, which skips that entry's re-check and proposes keeping it; the other entries are swept either way |

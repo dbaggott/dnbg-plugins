@@ -62,6 +62,7 @@ In the repos you’ve [configured](#setup):
 | *review `<issue URL>` as a spec* | The reviewer bot reviews the issue in rounds, answered by the session that wrote it, until it reads `READY` |
 | *resolve `<issue URL>`* | The issue is claimed, checked for freshness, reviewed critically, then resolved through a PR |
 | *orchestrate `<issue URL>`* | An author and a reviewer are dispatched; questions the issue answers are answered, the rest come to you. It stops when you merge |
+| *queue `<issue URL>` `<issue URL>`* | Each issue is resolved in turn by a session of its own, which you deal with directly; the next starts when the one before it closes. Needs Herdr |
 | *where is `<issue URL>`* | The current stage and the exact prompt to paste next |
 | *summarize this week* | A recap of your merged PRs and filed issues, for the audience you name |
 | *review the findings* | What the agents noticed about the code along the way, each one filed, dropped or kept with you |
@@ -121,6 +122,7 @@ On opencode the one package carries `dnbg-workflow`, `dnbg-practices`, `dnbg-wor
 | `reviewer-setup` | `dnbg-workflow` | GitHub only | One-time creation of each role’s App, and connecting another machine to it |
 | `setup` | `dnbg-workflow` | GitHub only | Checking what an install still needs and walking you through only that |
 | `orchestrate` | `dnbg-workflow` | GitHub only | Driving an issue, a tracking issue’s children, or several issues to merged PRs with author and reviewer subagents |
+| `queue` | `dnbg-workflow` | GitHub only | Working through a list of issues in order, each in a session of its own, with no model supervising |
 | `project-status` | `dnbg-workflow` | GitHub only | Which stage of the flow an issue is at, and the prompt to paste next |
 | `findings-review` | `dnbg-workflow` | GitHub only | Sweeping what agents found about the code, and filing, dropping or keeping each with you |
 | `process-review` | `dnbg-workflow` | GitHub only | Finding patterns across agents’ retrospectives and drafting upstream issues |

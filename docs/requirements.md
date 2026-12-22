@@ -53,6 +53,9 @@ up an App for any agent role:
 | `openssl` | `mint-token.sh` signs the App JWT locally | Cannot mint a role token |
 | `curl` | `mint-token.sh` exchanges that JWT with GitHub | Cannot mint a role token |
 
+The `queue` skill alone also needs `hc`, Herdr's command line, and a session
+running in a Herdr terminal. Without them it says so and stops.
+
 The two hooks **fail open**, so a missing `jq` or `git` does not block your work
 — it silently stops protecting it. Claude Code classes a hook exiting non-zero
 and non-2 as a non-blocking error: the edit proceeds, you get a `hook error`
