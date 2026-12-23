@@ -15,8 +15,8 @@ load clock
 #   state-<n>  <STATE> [<REASON>] | fail      (default: OPEN, then CLOSED COMPLETED)
 #   term-<t>   live | finished | gone | down  (default: live)
 #   sends      taken | refused                (default: taken)
-# EVENTS holds, in order, every state read's answer and every `hc run` and
-# `hc send`, one line each.
+# EVENTS holds, in order, every state read's answer and every `hc run`, `hc keep`
+# and `hc send`, one line each.
 fresh_answers() {  # <name>
   export D="$BATS_TEST_TMPDIR/$1" EVENTS="$BATS_TEST_TMPDIR/$1.events"
   mkdir -p "$D"; : > "$EVENTS"
@@ -79,6 +79,7 @@ case "$cmd" in
       gone) exit 3 ;;
       *) exit 1 ;;
     esac ;;
+  keep) echo "keep $*" >> "$EVENTS" ;;
   send)
     echo "send $*" >> "$EVENTS"
     [ "$(next-answer sends taken)" = taken ] || exit 9 ;;
@@ -165,6 +166,14 @@ last_line() { tail -1 <<<"$output"; }
     [ "$(events run)" = 1 ]
     [ "$(events send)" = 1 ]
   done
+}
+
+@test "keep is turned off at every read, for the session and the queue's own terminal" {
+  answers state-7 OPEN OPEN OPEN "CLOSED COMPLETED"
+  run "$QUEUE" "$(url 7)" -- claude
+  [ "$status" -eq 0 ]
+  [ "$(events 'keep t11 --off')" = 3 ]
+  [ "$(events 'keep t2 --off')" = 3 ]
 }
 
 @test "each issue no session of the queue's is on gets its own message" {

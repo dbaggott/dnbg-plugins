@@ -105,6 +105,16 @@ start_session() {  # sets SESSION
   log "started $name ($SESSION) on $URL"
 }
 
+# Herdr's app turns `keep` on for a terminal in its window, some time after it
+# starts, and a kept terminal whose program is killed comes back as a live shell.
+# Off, a killed session reads as ended, and a killed queue as exited.
+keep_off() {
+  local t
+  for t in "${HC_TERMINAL_ID:-}" "$SESSION"; do
+    [ -z "$t" ] || hc keep "$t" --off >/dev/null 2>&1 || true
+  done
+}
+
 # Only an answer that says so ends a session: an `hc` that cannot be reached is
 # not one. 3 is its exit for a terminal that does not exist.
 session_live() {
@@ -159,6 +169,7 @@ for URL in "${URLS[@]}"; do
   SESSION=""; TOLD=""; REFUSED=""
   case "$CLAIM" in result=UNCLAIMED\ *) start_session ;; esac
   while [ "$STATE" = OPEN ]; do
+    keep_off
     if [ -z "$TOLD" ] && ! session_live; then tell_launcher; fi
     poll_nap
     until read_state; do poll_nap; done
