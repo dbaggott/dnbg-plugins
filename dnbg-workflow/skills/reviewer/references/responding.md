@@ -57,9 +57,7 @@ of the commands below runs behind the resolver:
 
 For every finding, the first question is whether it points towards a way the
 design can be improved, and a finding is **answered** when its fix or its reason
-deals with the cause, per
-`<skill-dir>/../issue-workflow/references/design-check.md`, "Answering a
-finding".
+holds up, judged per `SKILL.md`'s "Findings and their answers".
 
 When an inline finding the bot raised earlier has been answered — by the new
 HEAD's diff, the author's clarification, or external evidence (a linked PR, a
