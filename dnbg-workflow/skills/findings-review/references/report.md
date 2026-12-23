@@ -55,7 +55,8 @@ when the operator owes an action" says which, and when to notify:
   appears above.
 - **`**Done:**`** followed by "nothing is running; this session can be closed",
   or by each watcher, subagent or background task still running and what ends
-  it.
+  it, and each open `crook ask` decision, as "waiting for the answer to decision
+  `<id>`".
 
 A turn ending on a picker needs no closing line: the picker
 is the move.

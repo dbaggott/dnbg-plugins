@@ -88,8 +88,7 @@ and post a verdict.
 ## Dispositioning, convergence, and the halt
 
 A finding is **dispositioned** when the author has fixed it or rejected it with
-reasoning, either one with a `Design:` line that names the improvement or the
-cause. Both are legitimate: **a rejection you accept is convergence, not a
+reasoning. Both are legitimate: **a rejection you accept is convergence, not a
 loss.** One rebuttal each per disagreement — if it still stands after the author's
 answer, it goes to the operator rather than to a third exchange.
 

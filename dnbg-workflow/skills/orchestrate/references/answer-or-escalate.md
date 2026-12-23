@@ -26,8 +26,8 @@ points into that copy.
   operator with a picker, giving the question, the options it names,
   and your recommendation. Post the operator's answer as a `decided` row, the
   same way again, then continue the agent that asked. An escalation asked
-  without a picker, for any reason (a declined picker, or questions one picker
-  cannot hold), ends on **Your move:** answer the question(s) above: an
+  in the message itself, for any reason (a declined picker, or questions one
+  picker cannot hold), ends on **Your move:** answer the question(s) above: an
   outstanding action under the always-on rule "Notify when the operator owes an action".
 
 Every answer, every escalation outcome, and every application of a decision
