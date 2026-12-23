@@ -10,11 +10,13 @@
 #   closed     skip it, so running the same list again restarts a queue
 #   claimed    start nothing, whoever holds it
 #   otherwise  start `<agent command> "resolve <issue-url>"` in a Herdr terminal
-#              named `<repo>-<number>`, in this script's own folder
+#              named `<repo>-<number>`, in this script's own folder. The
+#              command ends with what introduces a prompt, such as `--`
 #
 # then wait for the issue to close, for whatever reason. While it is open with no
 # live session of this queue's on it, the terminal that launched the queue gets
-# one message about it, and the wait goes on.
+# one message about it, and the wait goes on. A message that terminal does not
+# take, as while it shows a question, is tried again at each read.
 #
 # Run it in a Herdr terminal of its own. That terminal's parent is where messages
 # go, and its `herdr.space` label is copied to each session. The log is stdout,
@@ -114,24 +116,29 @@ session_live() {
   [ "$(printf '%s' "$out" | jq -r '.state' 2>/dev/null)" != finished ]
 }
 
+# The message is typed into an agent as its operator's, and anyone who can comment
+# on the issue writes the claim's id, so only an id-shaped one goes in.
 holder() {
-  local claim
+  local claim id=""
   claim=$("$HERE/claim-issue.sh" "$REPO" "$N") || claim=""
   case "$claim" in
     result=UNCLAIMED\ *) echo "Nobody has claimed it." ;;
-    result=OWN\ *|result=FOREIGN\ *) echo "Its claim: ${claim#result=* }." ;;
+    result=OWN\ *|result=FOREIGN\ *)
+      [[ ! "$claim" =~ ^result=[A-Z]+\ claim=([A-Za-z0-9-]+)\ at= ]] || id="${BASH_REMATCH[1]}"
+      echo "It is claimed: session=${id:-unknown} assignees=${claim##* assignees=}." ;;
     *) echo "Its claim could not be read." ;;
   esac
 }
 
-tell_launcher() {
+tell_launcher() {  # sets TOLD once there is nothing left to try
   local text
   text="The queue is waiting on $URL, which is open with no session of the queue's on it. $(holder) The queue goes on once the issue closes. If nobody is working on it, the operator resolves it in a session of their own."
-  log "$text"
   if [ -z "$LAUNCHER" ]; then
-    log "message not sent: no launching terminal"
-  elif ! hc send "$LAUNCHER" "$text" >/dev/null 2>&1; then
-    log "message not sent: $LAUNCHER did not take it"
+    log "$text (not sent: no launching terminal)"; TOLD=1
+  elif hc send "$LAUNCHER" "$text" >/dev/null 2>&1; then
+    log "$text (sent to $LAUNCHER)"; TOLD=1
+  elif [ -z "$REFUSED" ]; then
+    log "$text (not sent yet: $LAUNCHER did not take it)"; REFUSED=1
   fi
 }
 
@@ -149,10 +156,10 @@ for URL in "${URLS[@]}"; do
   until read_state; do poll_nap; done
   if [ "$STATE" = CLOSED ]; then log "skipped $URL: already closed ($WHY)"; continue; fi
 
-  SESSION=""; TOLD=""
+  SESSION=""; TOLD=""; REFUSED=""
   case "$CLAIM" in result=UNCLAIMED\ *) start_session ;; esac
   while [ "$STATE" = OPEN ]; do
-    if [ -z "$TOLD" ] && ! session_live; then tell_launcher; TOLD=1; fi
+    if [ -z "$TOLD" ] && ! session_live; then tell_launcher; fi
     poll_nap
     until read_state; do poll_nap; done
   done

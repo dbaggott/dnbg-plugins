@@ -19,10 +19,13 @@ tracking issue's children.
 ## 1. Check that it can run
 
 - **Every issue is a full URL on `github.com`, in the current folder's repo.**
-  Each session starts in this folder. On another host, say the queue is
+  On another host, say the queue is
   GitHub-only, name the host, and stop. Given bare numbers, ask for the URLs.
 - **`command -v hc` finds it, and `$HC_TERMINAL_ID` is set.** Otherwise say that
   the queue needs a session in a Herdr terminal, and stop.
+- **On Codex, `hc get "$HC_TERMINAL_ID"` shows `codex` running with
+  `--no-daemon`.** Otherwise that id can be another session's terminal: ask the
+  operator to start Codex again with the flag, and stop.
 
 Read each issue's title and state with `gh issue view <URL> --json
 number,title,state`. One that is not an issue comes out of the list with the
@@ -40,16 +43,24 @@ hc get "$HC_TERMINAL_ID" | jq -c '{argv: (.foreground.argv // .argv), space: .la
 ```
 
 The agent command is `argv` without any prompt and without the arguments that
-resume or continue a session, keeping its model and permission flags. For Codex,
-add `--no-daemon` when it is missing: without it, its commands run outside Herdr.
+resume or continue a session, keeping its model and permission flags. End it
+with what introduces a prompt, since the script appends `resolve <issue URL>`:
+
+| Harness | Ends with |
+| --- | --- |
+| Claude Code, Codex | `--` |
+| opencode | `--prompt` |
+| Antigravity | `-i` |
 
 ## 3. Show it, then start it
 
 Print the issues in order, with closed ones marked as skipped, and the agent
-command. Then start the queue without asking:
+command. Then start the queue without asking, from the repo's main checkout, since
+a worktree can be removed while the queue runs:
 
 ```bash
 hc run --bg --outlive-parent --name queue-<first issue number> \
+  --cwd "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" \
   --label herdr.space=<space> -- \
   "<skill-dir>/../../scripts/run-queue.sh" <issue URL>... -- <agent command>
 ```
