@@ -28,8 +28,9 @@ tracking issue's children.
   operator to start Codex again with the flag, and stop.
 
 Read each issue's title and state with `gh issue view <URL> --json
-number,title,state`. One that is not an issue comes out of the list with the
-operator's agreement. A closed or claimed issue stays: what an issue's state
+number,title,state,url`. It answers for a pull request too, with a `/pull/`
+`url`. One that is not an issue comes out of the list with the operator's
+agreement. A closed or claimed issue stays: what an issue's state
 means is the script's to decide.
 
 Context the operator gives for an issue goes in that issue's body, per
