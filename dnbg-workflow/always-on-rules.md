@@ -109,7 +109,9 @@ While an action you handed the operator is outstanding (a merge, a
 plain-text or issue question, a check, a step), end each turn on
 **Your move:** listing every one, with its command or URL if any,
 whatever else the turn did; **Done:** only when none is, as after a
-reviewer's approval. A turn ending on a picker ends on it. Notify the
+reviewer's approval. A decision raised with `crook ask` reaches the
+operator on a card of its own: never list it, point at it, or notify
+for it. A turn ending on a picker ends on it. Notify the
 operator, as the capability block says, leading with the action
 (`Answer 2 questions on issue 92`) and counting the rest: when one is added or a reminder re-raises it,
 just before each picker, at `orchestrate`'s Stop, and once for all on

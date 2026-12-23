@@ -94,9 +94,8 @@ Design: none — <why the cause is local>
 It goes where that finding's answer is recorded: the reply to the finding when
 it has one, as a review finding does; otherwise the body of the commit that
 fixes it, one line per finding the commit fixes; or, for a finding declined
-without a reply, the PR description, beside the decline and its reason. A `none`
-names the cause; one that does not is no answer. Siblings a fix leaves are named
-in its line.
+without a reply, the PR description, beside the decline and its reason. Siblings
+a fix leaves are named in its line.
 
 **How to answer it.** These four checks find the answer; they are not written
 out.

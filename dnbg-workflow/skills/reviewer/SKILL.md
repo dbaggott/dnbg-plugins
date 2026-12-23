@@ -259,10 +259,9 @@ an unquoted `$VAR` is not word-split, so a loop over it sees one item.
      (the same function, flow or rule), say so in it: that is the section's
      signal (a). Once the repeats share a cause, post one finding about the
      cause instead of another about its symptom.
-   - An answered finding whose `Design:` line is missing, or is a `none` that
-     names no cause, is Fix before merge, answered by the line. That holds
-     wherever the line is recorded: a reply, a commit body, or the PR
-     description for a self-review decline.
+   - Judge an answer by its fix or its reason. A missing `Design:` line, or a
+     `none` that names no cause, is not a finding. When you think the design is
+     the cause and the answer doesn't deal with it, that is the finding.
    - On re-review, a fix commit that introduces a new finding is signal (b):
      the local fix is presumed wrong, so ask for the model change or the
      author's case that the model is sound, rather than asserting the two
