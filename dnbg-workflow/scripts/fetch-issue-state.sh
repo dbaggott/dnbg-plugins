@@ -5,7 +5,7 @@
 #   fetch-issue-state.sh <owner/repo> <n> [n...]
 #
 # Prints the object, then exactly one result line, then exits 0:
-#   {"issues":[{"number":…,"state":…,"body_edited":…,
+#   {"issues":[{"number":…,"state":…,"state_reason":…,"body_edited":…,
 #               "comments":[{"author":…,"at":…,"url":…}],
 #               "comments_total":…,"comments_returned":…,"linked_prs":[…]}],
 #    "missing":[…]}
@@ -69,7 +69,7 @@ Q='query($owner:String!, $repo:String!) {
 for n in "$@"; do
   Q="$Q
     i${n}: issue(number: ${n}) {
-      number state lastEditedAt
+      number state stateReason lastEditedAt
       comments(last: ${COMMENT_PAGE}) {
         totalCount
         nodes { author { login } createdAt url }
@@ -95,6 +95,7 @@ OUT=$(printf '%s' "$RAW" | jq -c '
   | [ $r | to_entries[] | select(.value != null) | .value | {
         number: .number,
         state:  .state,
+        state_reason: (.stateReason // null),
         body_edited: (.lastEditedAt // null),
         comments_total:    (.comments.totalCount // 0),
         comments_returned: ((.comments.nodes // []) | length),

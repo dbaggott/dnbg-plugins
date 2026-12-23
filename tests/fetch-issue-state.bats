@@ -73,6 +73,13 @@ line() { tail -1 <<<"$1"; }
   [ "$(obj "$output" | jq -r '[.issues[].number] | join(",")')" = 10 ]
 }
 
+@test "a close carries its reason, and an open issue has none" {
+  repo "$(node 10 CLOSED | jq -c '.stateReason = "NOT_PLANNED"')" "$(node 11)"
+  run "$FETCH" o/r 10 11
+  [ "$(obj "$output" | jq -c '[.issues[].state_reason]')" = '["NOT_PLANNED",null]' ]
+  grep -q stateReason "$ARGV"
+}
+
 @test "every alias unresolvable is an error rather than an empty answer" {
   echo '{"data":{"repository":{"i999":null}}}' > "$GQL"
   run "$FETCH" o/r 999
