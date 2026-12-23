@@ -62,8 +62,7 @@ before merge only when it actively misleads *and* the code beside it doesn't
 make the error obvious, so a reader is likely to make a real mistake from it.
 The description is only for a statement that misleads in a way that could
 cause a later problem; a missing detail, or an error that changes nothing
-anyone does, is cut. A `Design:` line in it is not held to this bar: it is the
-answer to its finding, graded per `SKILL.md`'s step 6 of "How to do the work".
+anyone does, is cut.
 
 **Once a blocker holds the merge, lower the bar.** The round is already paid
 for, so add what you would otherwise cut or defer: small pre-existing bugs,
