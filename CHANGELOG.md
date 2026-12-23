@@ -10,6 +10,16 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.62 — 2026-12-23
+
+A question an agent raises with `crook ask` no longer reaches you twice. It has a
+card of its own, so agents leave it off the line that ends their turn and send
+no notification for it.
+
+Reviewers no longer hold back approval because an answer to a finding lacks its
+`Design:` line, or gives no cause in it. They judge the fix itself, and still
+raise it when the design is the real cause.
+
 ## dnbg-workflow 2026.12.61 — 2026-12-23
 
 New `queue` skill: give an agent an ordered list of issues, as in `queue <issue
