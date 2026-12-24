@@ -11,6 +11,7 @@
 # A check ships whole or not at all: when one of its entries names a capability
 # Codex has no tool for, every entry of that check is left out. Consecutive
 # entries with the same event and matcher share one matcher group, in list order.
+# A `permission` entry is left out: the prompts it answers are Claude Code's.
 #
 #   codex.sh <hook-list>    print codex-hooks.json
 #   codex.sh --path         print where it goes
@@ -47,7 +48,8 @@ jq --argjson tools "$tools" '
      timeout: .timeout}
     + (if .event == "session-start" or .event == "subagent-start"
        then {additionalContextLimit: 24000} else {} end);
-  ([.[] | select(runnable | not) | .check // empty]) as $unshipped
+  map(select(.event != "permission"))
+  | ([.[] | select(runnable | not) | .check // empty]) as $unshipped
   | map(select(.check == null or (.check | IN($unshipped[]) | not)))
   | map({event: event, matcher: matcher, hook: hook})
   | reduce .[] as $e ([];

@@ -11,7 +11,8 @@
 # no source either, so an entry's `source` is dropped.
 #
 # A check ships whole or not at all: when one of its entries names a capability
-# agy has no tool for, every entry of that check is left out.
+# agy has no tool for, every entry of that check is left out. A `permission` entry
+# is left out: the prompts it answers are Claude Code's.
 #
 #   agy.sh <hook-list>    print hooks.json
 #   agy.sh --path         print where it goes

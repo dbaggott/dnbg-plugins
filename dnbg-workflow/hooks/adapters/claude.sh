@@ -10,7 +10,7 @@
 #
 # A check reads its input from DNBG_HOOK_* variables, which this adapter fills
 # from Claude's stdin:
-#   DNBG_HOOK_EVENT       pre-tool | post-tool
+#   DNBG_HOOK_EVENT       pre-tool | post-tool | permission
 #   DNBG_HOOK_CAPABILITY  shell | file-edit | question | notify
 #   DNBG_HOOK_COMMAND     a shell call's command
 #   DNBG_HOOK_FILE        a file edit's path
@@ -18,10 +18,12 @@
 #   DNBG_HOOK_SESSION     the session id
 #   DNBG_HOOK_PROMPT      the id of the operator's prompt this call answers
 #   DNBG_HOOK_DISPATCHED  1 in a dispatched agent, else 0
+#   DNBG_HOOK_SKIPS_PERMISSIONS  1 in a session told to skip permissions, else 0
 # and exits 0 to allow, or DNBG_DENY (lib-harness.sh) with the reason on stdout
 # to deny.
-# Claude blocks on exit 2 with the reason on stderr. Any other exit is the
-# check failing, which, like a crashed hook, does not block.
+# Claude blocks on exit 2 with the reason on stderr, except on a permission
+# prompt, which only a decision on stdout answers. Any other exit is the check
+# failing, which, like a crashed hook, does not block.
 
 set -e
 HOOKS=$(cd "$(dirname "$0")/.." && pwd)
@@ -52,13 +54,14 @@ FIELDS=()
 while IFS= read -r -d '' f; do FIELDS+=("$f"); done < <(printf '%s' "$INPUT" | jq -j '
   [.hook_event_name, .tool_name, .tool_input.command,
    (.tool_input.file_path // .tool_input.notebook_path),
-   .cwd, .session_id, .prompt_id]
+   .cwd, .session_id, .prompt_id, .permission_mode]
   | map((. // "") | tostring + "\u0000") | add')
-[ "${#FIELDS[@]}" -eq 7 ] || exit 1
+[ "${#FIELDS[@]}" -eq 8 ] || exit 1
 
 case "${FIELDS[0]}" in
   PreToolUse) DNBG_HOOK_EVENT=pre-tool ;;
   PostToolUse) DNBG_HOOK_EVENT=post-tool ;;
+  PermissionRequest) DNBG_HOOK_EVENT=permission ;;
   *) DNBG_HOOK_EVENT= ;;
 esac
 DNBG_HOOK_CAPABILITY=
@@ -73,8 +76,11 @@ DNBG_HOOK_CWD=${FIELDS[4]}
 DNBG_HOOK_SESSION=${FIELDS[5]}
 DNBG_HOOK_PROMPT=${FIELDS[6]}
 DNBG_HOOK_DISPATCHED=$(harness_hook_dispatched "$INPUT")
+DNBG_HOOK_SKIPS_PERMISSIONS=0
+[ "${FIELDS[7]}" != bypassPermissions ] || DNBG_HOOK_SKIPS_PERMISSIONS=1
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
-  DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED
+  DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
+  DNBG_HOOK_SKIPS_PERMISSIONS
 
 harness_record_hook "$DNBG_HOOK_SESSION" "$NAME"
 
@@ -82,6 +88,13 @@ STATUS=0
 REASON=$("$HOOKS/checks/$NAME.sh") || STATUS=$?
 case "$STATUS" in
   0) exit 0 ;;
-  "$DNBG_DENY") printf '%s\n' "$REASON" >&2; exit 2 ;;
+  "$DNBG_DENY")
+    if [ "$DNBG_HOOK_EVENT" = permission ]; then
+      jq -cn --arg reason "$REASON" '{hookSpecificOutput: {
+        hookEventName: "PermissionRequest",
+        decision: {behavior: "deny", message: $reason}}}'
+      exit
+    fi
+    printf '%s\n' "$REASON" >&2; exit 2 ;;
   *) exit 1 ;;
 esac

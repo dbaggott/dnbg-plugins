@@ -12,11 +12,13 @@
 # where the config goes, relative to the repo root.
 #
 # A list entry has an `event` (session-start, subagent-start, pre-tool,
-# post-tool) and a `timeout` in seconds. A tool event's entry has a `check`, a
-# harness-neutral check under hooks/checks/, and names the `capabilities` it
-# fires on (shell, file-edit, question, notify); an emitter leaves out an entry
-# naming a capability its harness has no tool for. Any other entry has a `run`,
-# a hook script under hooks/, and a session-start one may name a `source`.
+# post-tool, permission) and a `timeout` in seconds. `permission` is a tool
+# call's permission prompt, which only Claude Code's emitter ships. An entry for
+# it or for a tool event has a `check`, a harness-neutral check under
+# hooks/checks/, and names the `capabilities` it fires on (shell, file-edit,
+# question, notify); an emitter leaves out an entry naming a capability its
+# harness has no tool for. Any other entry has a `run`, a hook script under
+# hooks/, and a session-start one may name a `source`.
 
 set -euo pipefail
 

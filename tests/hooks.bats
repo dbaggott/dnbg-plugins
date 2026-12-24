@@ -692,6 +692,42 @@ run_hook_without_jq() {  # <hook-script> <payload>
   [ "$status" -ne 2 ]
 }
 
+# --- check-subagent-permission -----------------------------------------------
+
+permission_hook() {  # <agent-id> <permission-mode> [tool]
+  XDG_STATE_HOME="$TMP/state" run_hook check-subagent-permission.sh "$(
+    jq -cn --arg a "$1" --arg m "$2" --arg t "${3-Bash}" \
+      '{hook_event_name:"PermissionRequest", session_id:"s1", agent_id:$a,
+        permission_mode:$m, tool_name:$t, tool_input:{command:"cat ${(f)M}"}}')"
+}
+
+@test "permission: a subagent's prompt with permissions bypassed is denied" {
+  permission_hook a1 bypassPermissions
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.hookSpecificOutput | "\(.hookEventName) \(.decision.behavior)"' <<<"$output")" = "PermissionRequest deny" ]
+  [[ "$(jq -r .hookSpecificOutput.decision.message <<<"$output")" == "BLOCKED by dnbg-workflow:check-subagent-permission"* ]]
+}
+
+# From v2.1.314 Claude Code runs a `Bash` matcher's hooks for Monitor too.
+@test "permission: a subagent's Monitor command is denied too" {
+  permission_hook a1 bypassPermissions Monitor
+  [[ "$output" == *'"behavior":"deny"'* ]]
+}
+
+@test "permission: the main session's prompt, and any prompt in another mode, is left to the operator" {
+  permission_hook "" bypassPermissions
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  permission_hook a1 default
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "permission: only Claude Code ships the check" {
+  jq -e '.hooks.PermissionRequest' "$HOOKS/claude-hooks.json"
+  run grep -l check-subagent-permission "$HOOKS/codex-hooks.json" "$HOOKS/../hooks.json" \
+    "$BATS_TEST_DIRNAME/../opencode/hooks.json"
+  [ -z "$output" ]
+}
+
 # --- the harness-neutral cores and Claude's adapter --------------------------
 #
 # A core reads DNBG_HOOK_* and exits 0 to allow or DNBG_DENY with the reason on
