@@ -98,7 +98,7 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/adapters/claude.sh check check-subagent-permission",
-            "timeout": 150
+            "timeout": 10
           }
         ]
       }

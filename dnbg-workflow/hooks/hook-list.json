@@ -9,5 +9,5 @@
   {"event": "pre-tool", "capabilities": ["shell"], "check": "check-retrospectives", "timeout": 10},
   {"event": "pre-tool", "capabilities": ["notify", "question"], "check": "check-picker-notify", "timeout": 10},
   {"event": "post-tool", "capabilities": ["question"], "check": "check-picker-notify", "timeout": 10},
-  {"event": "permission", "capabilities": ["shell"], "check": "check-subagent-permission", "timeout": 150}
+  {"event": "permission", "capabilities": ["shell"], "check": "check-subagent-permission", "timeout": 10}
 ]
