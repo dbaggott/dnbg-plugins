@@ -19,6 +19,7 @@
 #   DNBG_HOOK_PROMPT      the id of the operator's prompt this call answers
 #   DNBG_HOOK_DISPATCHED  1 in a dispatched agent, else 0
 #   DNBG_HOOK_SKIPS_PERMISSIONS  1 in a session told to skip permissions, else 0
+#   DNBG_HOOK_INTERACTIVE  0 under claude -p or the Agent SDK, else 1
 # and exits 0 to allow, or DNBG_DENY (lib-harness.sh) with the reason on stdout
 # to deny.
 # Claude blocks on exit 2 with the reason on stderr, except on a permission
@@ -78,9 +79,11 @@ DNBG_HOOK_PROMPT=${FIELDS[6]}
 DNBG_HOOK_DISPATCHED=$(harness_hook_dispatched "$INPUT")
 DNBG_HOOK_SKIPS_PERMISSIONS=0
 [ "${FIELDS[7]}" != bypassPermissions ] || DNBG_HOOK_SKIPS_PERMISSIONS=1
+DNBG_HOOK_INTERACTIVE=1
+case "${CLAUDE_CODE_ENTRYPOINT:-}" in sdk-*) DNBG_HOOK_INTERACTIVE=0 ;; esac
 export DNBG_HOOK_EVENT DNBG_HOOK_CAPABILITY DNBG_HOOK_COMMAND DNBG_HOOK_FILE \
   DNBG_HOOK_CWD DNBG_HOOK_SESSION DNBG_HOOK_PROMPT DNBG_HOOK_DISPATCHED \
-  DNBG_HOOK_SKIPS_PERMISSIONS
+  DNBG_HOOK_SKIPS_PERMISSIONS DNBG_HOOK_INTERACTIVE
 
 harness_record_hook "$DNBG_HOOK_SESSION" "$NAME"
 

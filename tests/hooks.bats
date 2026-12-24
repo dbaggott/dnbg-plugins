@@ -702,7 +702,7 @@ permission_hook() {  # <agent-id> <permission-mode> [tool]
   jq -cn --arg a "$1" --arg m "$2" --arg t "${3-Bash}" \
     '{hook_event_name:"PermissionRequest", session_id:"s1", agent_id:$a,
       permission_mode:$m, tool_name:$t, tool_input:{command:"cat ${(f)M}"}}' > "$TMP/payload.json"
-  PATH="$TMP/stub:$PATH" XDG_STATE_HOME="$TMP/state" \
+  PATH="$TMP/stub:$PATH" XDG_STATE_HOME="$TMP/state" CLAUDE_CODE_ENTRYPOINT="${ENTRYPOINT-cli}" \
     run "$HOOKS/adapters/claude.sh" check check-subagent-permission < "$TMP/payload.json"
 }
 
@@ -714,6 +714,7 @@ permission_hook() {  # <agent-id> <permission-mode> [tool]
   [[ "$(jq -r .hookSpecificOutput.decision.message <<<"$output")" == "BLOCKED by dnbg-workflow:check-subagent-permission"* ]]
 }
 
+# From v2.1.314 Claude Code runs a `Bash` matcher's hooks for Monitor too.
 @test "permission: a subagent's Monitor command is denied too" {
   permission_hook a1 bypassPermissions Monitor
   [[ "$output" == *'"behavior":"deny"'* ]]
@@ -724,6 +725,13 @@ permission_hook() {  # <agent-id> <permission-mode> [tool]
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/slept" ]
   permission_hook a1 default
   [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/slept" ]
+}
+
+@test "permission: a prompt under claude -p or the Agent SDK is left at once" {
+  for ENTRYPOINT in sdk-cli sdk-ts sdk-py; do
+    permission_hook a1 bypassPermissions
+    [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/slept" ]
+  done
 }
 
 @test "permission: the hook's timeout outlasts the wait, and only Claude Code ships it" {
