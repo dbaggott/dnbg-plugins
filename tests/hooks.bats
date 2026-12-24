@@ -692,6 +692,48 @@ run_hook_without_jq() {  # <hook-script> <payload>
   [ "$status" -ne 2 ]
 }
 
+# --- check-subagent-permission -----------------------------------------------
+
+# `sleep` is a stub that records its argument, so no test waits.
+permission_hook() {  # <agent-id> <permission-mode> [tool]
+  mkdir -p "$TMP/stub"
+  printf '#!/bin/sh\necho "$1" > "%s/slept"\n' "$TMP" > "$TMP/stub/sleep"
+  chmod +x "$TMP/stub/sleep"
+  jq -cn --arg a "$1" --arg m "$2" --arg t "${3-Bash}" \
+    '{hook_event_name:"PermissionRequest", session_id:"s1", agent_id:$a,
+      permission_mode:$m, tool_name:$t, tool_input:{command:"cat ${(f)M}"}}' > "$TMP/payload.json"
+  PATH="$TMP/stub:$PATH" XDG_STATE_HOME="$TMP/state" \
+    run "$HOOKS/adapters/claude.sh" check check-subagent-permission < "$TMP/payload.json"
+}
+
+@test "permission: a subagent's prompt with permissions bypassed is denied after the wait" {
+  permission_hook a1 bypassPermissions
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TMP/slept")" = 120 ]
+  [ "$(jq -r '.hookSpecificOutput | "\(.hookEventName) \(.decision.behavior)"' <<<"$output")" = "PermissionRequest deny" ]
+  [[ "$(jq -r .hookSpecificOutput.decision.message <<<"$output")" == "BLOCKED by dnbg-workflow:check-subagent-permission"* ]]
+}
+
+@test "permission: a subagent's Monitor command is denied too" {
+  permission_hook a1 bypassPermissions Monitor
+  [[ "$output" == *'"behavior":"deny"'* ]]
+}
+
+@test "permission: the main session's prompt, and any prompt in another mode, is left at once" {
+  permission_hook "" bypassPermissions
+  [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/slept" ]
+  permission_hook a1 default
+  [ "$status" -eq 0 ] && [ -z "$output" ] && [ ! -e "$TMP/slept" ]
+}
+
+@test "permission: the hook's timeout outlasts the wait, and only Claude Code ships it" {
+  run jq '.hooks.PermissionRequest[].hooks[].timeout' "$HOOKS/claude-hooks.json"
+  [ "$output" -gt 120 ]
+  run grep -l check-subagent-permission "$HOOKS/codex-hooks.json" "$HOOKS/../hooks.json" \
+    "$BATS_TEST_DIRNAME/../opencode/hooks.json"
+  [ -z "$output" ]
+}
+
 # --- the harness-neutral cores and Claude's adapter --------------------------
 #
 # A core reads DNBG_HOOK_* and exits 0 to allow or DNBG_DENY with the reason on

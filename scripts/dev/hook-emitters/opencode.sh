@@ -8,7 +8,8 @@
 # A check ships only where every capability any of its entries names has a
 # tool here: `check-picker-notify` pairs a question with a notification, and
 # opencode gives the agent no notification tool (parent R6). The wrapper has
-# no post-tool event, so an entry for one fails the generation.
+# no post-tool event, so an entry for one fails the generation. A `permission`
+# entry is left out: the prompts it answers are Claude Code's.
 #
 #   opencode.sh <hook-list>    print the config
 #   opencode.sh --path         print where it goes
@@ -31,7 +32,8 @@ done | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .
 
 jq --argjson tools "$tools" '
   def missing: (.capabilities // []) | any(($tools[.] // "") == "");
-  ([.[] | select(missing) | .check // empty]) as $dropped
+  map(select(.event != "permission"))
+  | ([.[] | select(missing) | .check // empty]) as $dropped
   | map(select((.check // "") as $c | $dropped | index($c) | not))
   | map(
       if (.event | IN("session-start", "subagent-start", "pre-tool") | not)

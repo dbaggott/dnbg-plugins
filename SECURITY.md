@@ -52,11 +52,12 @@ payload, records that the hook ran (below), and runs the script or check:
 | `checks/check-issue-create.sh` | before every `Bash` | Reads the command string; **blocks** a bare `gh issue create` against a covered repo, since `issue-workflow` files issues through a script of its own. |
 | `checks/check-retrospectives.sh` | before every `Bash` | Reads the command string; **blocks** `write-retrospective.sh` while the `retrospectives` option is off. |
 | `checks/check-picker-notify.sh` | before every `PushNotification`, before and after every `AskUserQuestion` | Keeps a marker file saying whether a notification was called; **blocks** a main session's picker that no `PushNotification` call precedes. |
+| `checks/check-subagent-permission.sh` | when a `Bash` call needs your permission | In a subagent, with permissions bypassed, waits two minutes for your answer and then **denies** the call. It never approves one. |
 
-The `PreToolUse` and `PostToolUse` hooks see the tool payload for **every** call of those
+The `PreToolUse`, `PostToolUse` and `PermissionRequest` hooks see the tool payload for **every** call of those
 types, including in repos this project has nothing to do with.
 The adapter takes the event name, the tool name, the command string, the file
-path, `cwd`, `agent_id`, `session_id` and `prompt_id` out of it, and hands each
+path, `cwd`, `agent_id`, `session_id`, `prompt_id` and `permission_mode` out of it, and hands each
 check what it needs. The payload around a picker also carries its questions and,
 after it, your answers, which it does not read. None logs or forwards what it sees, and what they store is
 described below.
