@@ -10,6 +10,18 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.63 — 2026-12-24
+
+In Claude Code with permissions bypassed, a subagent no longer waits indefinitely
+on a permission prompt for a shell command. Claude Code still prompts there, for
+example when a command looks like a dangerous removal or is too complex to parse,
+and a background subagent's prompt has no time limit. Such a call is now denied
+without asking you, and the subagent is told how to carry on.
+
+That includes a prompt that one of your own `ask` rules raises for a subagent, so
+you can no longer approve those in this mode. Your main session's prompts are
+unchanged.
+
 ## dnbg-workflow 2026.12.62 — 2026-12-23
 
 A question an agent raises with `crook ask` no longer reaches you twice. It has a
