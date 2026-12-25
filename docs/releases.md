@@ -37,9 +37,9 @@ in its documentation. To take a release immediately rather than whenever it
 arrives, update by hand — below.
 
 **To update every harness at once**, run [`scripts/install.sh`](../scripts/install.sh)
-as the README's [Harnesses](../README.md#harnesses) section shows. It says when a
-harness did not reach the latest version, and when a merged change is still
-waiting for its release.
+as the README's [Harnesses](../README.md#harnesses) section shows. It ends by
+listing each plugin version that changed, and says when a harness did not reach
+the latest version and when a merged change is still waiting for its release.
 
 **To see which version you are on**, run `claude plugin list`. If you want to
 confirm what is actually unpacked on disk:

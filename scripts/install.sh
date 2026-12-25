@@ -8,9 +8,9 @@
 #
 # Where some of the plugins are already installed, it updates those and adds no
 # others, naming those that are missing where each is installed on its own. It
-# ends by comparing each installed version with the one on main,
+# compares each installed version with the one on main,
 # since a harness can report success without having updated, and exits 1 when a
-# harness did not end on it.
+# harness did not end on it. It ends by listing each version that changed.
 #
 # Runs on macOS's bash 3.2.
 set -uo pipefail
@@ -114,7 +114,8 @@ opencode_installed() {
     if [ -z "$newest" ] || [ "${dir##*/}" -gt "${newest##*/}" ] 2>/dev/null; then newest=$dir; fi
   done
   for manifest in "$newest"/node_modules/dnbg-plugins/*/.claude-plugin/plugin.json; do
-    [ -f "$manifest" ] && jq -r '"\(.name) \(.version)"' "$manifest"
+    [ -f "$manifest" ] || continue
+    jq -r '"\(.name) \(.version)"' "$manifest"
   done
 }
 
@@ -210,6 +211,32 @@ update_codex() {
   return $rc
 }
 
+# Prints the version <installed> gives one install, which is a plugin and what
+# follows its version, telling apart several installs of one plugin.
+version_of() {  # <plugin> <rest> <installed>
+  local p v rest
+  while read -r p v rest; do
+    if [ "$p $rest" = "$1 $2" ]; then echo "$v"; fi
+  done <<<"$3"
+}
+
+# Prints a line for each install that differs between <before> and <after>, both
+# as `<harness>_installed` prints them.
+changes() {  # <harness> <before> <after>
+  local p v rest old what where
+  while read -r p rest; do
+    [ -n "$p" ] || continue
+    old=$(version_of "$p" "$rest" "$2")
+    v=$(version_of "$p" "$rest" "$3")
+    [ "$old" != "$v" ] || continue
+    if [ -z "$old" ]; then what="$v, newly installed"
+    elif [ -z "$v" ]; then what="$old, no longer installed"
+    else what="$old -> $v"; fi
+    case $rest in *" /"*) where=" (in /${rest#* /})" ;; *) where="" ;; esac
+    printf '  %-9s %s %s%s\n' "$1" "$p" "$what" "$where"
+  done < <(printf '%s\n' "$2" "$3" | while read -r p v rest; do echo "$p $rest"; done | sort -u)
+}
+
 # Names each plugin with changes merged to main but not yet released, which are
 # those with a changelog fragment.
 report_pending() {
@@ -225,7 +252,7 @@ report_pending() {
 
 # Everything runs from here, so a download cut short runs nothing.
 main() {
-  local tool h named=$# found="" failed=""
+  local tool h named=$# found="" failed="" before after unread=""
   for h in "$@"; do
     case $h in
       claude|opencode|agy|codex) ;;
@@ -249,14 +276,30 @@ main() {
       continue
     fi
     found=1
+    before=$("${h}_installed" </dev/null) || before=unread
     "update_$h" </dev/null || failed+=" $h"
+    after=$("${h}_installed" </dev/null) || after=unread
+    if [ "$before" = unread ] || [ "$after" = unread ]; then
+      unread+=" $h"
+    else
+      changes "$h" "$before" "$after" >>"$TMP/changed"
+    fi
   done
 
+  echo
+  if [ -s "$TMP/changed" ]; then
+    echo "Changed:"
+    cat "$TMP/changed"
+    echo "Restart running sessions of these to pick it up."
+  elif [ -n "$found" ] && [ -z "$unread" ]; then
+    echo "No plugin version changed. Restart any session still open from before an earlier update."
+  fi
+  [ -z "$unread" ] || echo "Could not read the versions before and after, so changes are unknown:$unread"
   echo
   report_pending
   if [ -n "$failed" ]; then echo "FAILED:$failed"; exit 1; fi
   if [ -z "$found" ]; then echo "No supported harness found."; exit 1; fi
-  echo "All on the latest release. Restart running sessions to pick it up."
+  echo "All on the latest release."
 }
 
 main "$@"
