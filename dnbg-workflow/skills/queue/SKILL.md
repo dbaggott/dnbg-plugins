@@ -18,9 +18,13 @@ tracking issue's children.
 
 ## 1. Check that it can run
 
-- **Every issue is a full URL on `github.com`, in the current folder's repo.**
-  On another host, say the queue is
-  GitHub-only, name the host, and stop. Given bare numbers, ask for the URLs.
+- **Every issue is a full URL on `github.com`.** On another host, say the queue
+  is GitHub-only, name the host, and stop. Given bare numbers, ask for the URLs.
+- **Each issue's repo has a checkout on this machine**, where its session will
+  start. Look at the current folder's repo, then at the folders beside it, by
+  their `origin`. Ask the operator for any you don't find. Take the main
+  checkout, the first line of `git -C <folder> worktree list`, since a worktree
+  can be removed while the queue runs.
 - **`command -v hc` finds it, and `$HC_TERMINAL_ID` is set.** Otherwise say that
   the queue needs a session in a Herdr terminal, and stop.
 - **On Codex, `hc get "$HC_TERMINAL_ID"` shows `codex` running with
@@ -40,10 +44,10 @@ that resolves it sees nothing else.
 ## 2. Work out the agent command
 
 ```bash
-hc get "$HC_TERMINAL_ID" | jq -c '{argv: (.foreground.argv // .argv), space: .labels["herdr.space"]}'
+hc get "$HC_TERMINAL_ID" | jq -c '.foreground.argv // .argv'
 ```
 
-The agent command is `argv` without any prompt and without the arguments that
+The agent command is that without any prompt and without the arguments that
 resume or continue a session, keeping its model and permission flags. End it
 with what introduces a prompt, since the script appends `resolve <issue URL>`:
 
@@ -55,25 +59,33 @@ with what introduces a prompt, since the script appends `resolve <issue URL>`:
 
 ## 3. Show it, then start it
 
-Print the issues in order, with closed ones marked as skipped, and the agent
-command. Then start the queue without asking, from the repo's main checkout, since
-a worktree can be removed while the queue runs:
+Print the issues in order, with closed ones marked as skipped, each repo's
+checkout, and the agent command. Then start the queue without asking, in a Herdr
+space of its own. Herdr names the space after the folder its first tab is in, so
+make one with the name to show: `queue <repo>-<number>` for the first issue, and
+` +<how many more>` when there are more.
 
 ```bash
-hc run --bg --outlive-parent --name queue-<first issue number> \
-  --cwd "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" \
-  --label herdr.space=<space> -- \
-  "<skill-dir>/../../scripts/run-queue.sh" <issue URL>... -- <agent command>
+folder="${XDG_STATE_HOME:-$HOME/.local/state}/dnbg-plugins/queues/<name>"
+mkdir -p "$folder"
+hc run --json --bg --outlive-parent --cwd "$folder" \
+  --label "herdr.space=queue-$(date +%s)" -- \
+  "<skill-dir>/../../scripts/run-queue-tab.sh" \
+  --in <checkout> <issue URL>... [--in <checkout> <issue URL>...]... \
+  -- <agent command>
 ```
 
-Leave `--label` off when `space` is null. Add no `--no-parent` or `--no-notify`:
-the script sends its messages to this terminal as its parent, and Herdr reports
-the script's exit here.
+Keep the operator's order: a repo's `--in` can come more than once. Add no
+`--name`, since the tab stays open after the queue ends and would keep a restart
+from taking the name, and no `--no-parent` or `--no-notify`: the queue's messages
+go to this terminal as its parent.
 
-Read the first lines with `hc read queue-<first issue number>`, then tell the
-operator:
+Read the first lines with `hc read <address>`, the `address` that `hc run`
+printed, then tell the operator:
 
-- the queue's terminal, and that each session appears as `<repo>-<issue number>`;
+- the space's name, that the queue's log is its first tab, and that each session
+  opens there as a tab of its own;
+- that closing the first tab stops the queue, but not the session it started;
 - **to keep this session open**, since the queue's messages come here;
 - that the same list, given again, restarts the queue.
 
@@ -82,6 +94,9 @@ operator:
 - **A message that it is waiting on an issue**: pass it on, with the issue's URL
   and who holds it. The operator either leaves it to whoever is working on it or
   resolves it in a session of their own. The queue is still running.
-- **A note that its terminal exited**: read the end of its log with `hc read`.
-  `queue done` means every issue is closed. `queue stopped:` says why; report it,
-  and once the cause is gone, start the same list again.
+- **A message that it is done or stopped, or a note that its terminal exited**:
+  read the end of its log with `hc read <address>`, which works on a closed tab
+  too, and go by that, since either can reach you late. `queue done`: say so.
+  Running again: nothing to do. Otherwise report why it stopped, or that its tab
+  was closed. Once the cause is gone, the operator runs the command the tab
+  shows, or you start the same list again.
