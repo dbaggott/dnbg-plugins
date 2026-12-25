@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Resolve a list of issues one at a time, each in an agent session of its own.
 #
-#   run-queue.sh <issue-url>... -- <agent command> [arg...]
+#   run-queue.sh --in <folder> <issue-url>... [--in <folder> <issue-url>...]...
+#                -- <agent command> [arg...]
+#
+# The sessions of the issues after an `--in` start in its folder: a checkout of
+# those issues' repo.
 #
 # GitHub says when an issue is finished; this script only starts the next
 # session. An agent going idle means nothing here, since its turn also ends at a
@@ -10,19 +14,19 @@
 #   closed     skip it, so running the same list again restarts a queue
 #   claimed    start nothing, whoever holds it
 #   otherwise  start `<agent command> "resolve <issue-url>"` in a Herdr terminal
-#              named `<repo>-<number>`, in this script's own folder. The
-#              command ends with what introduces a prompt, such as `--`
+#              named `<repo>-<number>`. The command ends with what
+#              introduces a prompt, such as `--`
 #
 # then wait for the issue to close, for whatever reason. While it is open with no
 # live session of this queue's on it, the terminal that launched the queue gets
 # one message about it, and the wait goes on. A message that terminal does not
 # take, as while it shows a question, is tried again at each read.
 #
-# Run it in a Herdr terminal of its own. That terminal's parent is where messages
-# go, and its `herdr.space` label is copied to each session. The log is stdout,
-# one timestamped line per event. Exits 0 once every issue is closed, and 1, with
-# a last line opening `queue stopped:`, when a session does not start or an issue
-# cannot be read.
+# Run it in a Herdr terminal of its own, through run-queue-tab.sh. That terminal's
+# parent is where messages go, and its `herdr.space` label is copied to each
+# session. The log is stdout, one timestamped line per event. Exits 0 once every
+# issue is closed, and 1, with a last line opening `queue stopped:`, when a session
+# does not start or an issue cannot be read.
 #
 # INTERVAL and FAIL_MAX (lib-poll.sh) default to a read a minute and about half an
 # hour of failed ones. The library's window does not apply: a queue waits as long
@@ -46,10 +50,15 @@ FORGE="${FORGE:-github}"
 [ "$FORGE" = github ] || fail unsupported-forge
 
 URL_SHAPE='^https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9._-]+)/issues/([0-9]+)$'
-URLS=()
+URLS=(); DIRS=(); DIR=""
 while [ "$#" -gt 0 ] && [ "$1" != -- ]; do
+  if [ "$1" = --in ]; then
+    DIR=$(cd "${2:-}" 2>/dev/null && [ -n "${2:-}" ] && pwd) || fail "no such folder: --in ${2:-}"
+    shift 2; continue
+  fi
   [[ "$1" =~ $URL_SHAPE ]] || fail "not a GitHub issue URL: $1"
-  URLS+=("$1"); shift
+  [ -n "$DIR" ] || fail "no --in <folder> before $1"
+  URLS+=("$1"); DIRS+=("$DIR"); shift
 done
 [ "${#URLS[@]}" -gt 0 ] || fail "no issues given"
 [ "$#" -gt 1 ] || fail "no agent command after --"
@@ -95,7 +104,7 @@ read_state() {  # sets STATE and WHY
 start_session() {  # sets SESSION
   local name out args
   name=$(session_name "$REPO" "$N")
-  args=(--json --bg --no-parent --outlive-parent --name "$name" --cwd "$PWD")
+  args=(--json --bg --no-parent --outlive-parent --name "$name" --cwd "$DIR")
   [ -z "$SPACE" ] || args+=(--label "herdr.space=$SPACE")
   out=$(hc run "${args[@]}" -- "${AGENT[@]}" "resolve $URL") \
     || fail "no session started for $URL, for the reason hc gives above"
@@ -158,7 +167,8 @@ LAUNCHER=$(printf '%s' "$SELF" | jq -r '.parent // empty' 2>/dev/null) || LAUNCH
 SPACE=$(printf '%s' "$SELF" | jq -r '.labels["herdr.space"] // empty' 2>/dev/null) || SPACE=""
 
 poll_init
-for URL in "${URLS[@]}"; do
+for I in "${!URLS[@]}"; do
+  URL="${URLS[$I]}"; DIR="${DIRS[$I]}"
   [[ "$URL" =~ $URL_SHAPE ]]
   REPO="${BASH_REMATCH[1]}"; N="${BASH_REMATCH[2]}"
   # The claim first: it alone tells a missing issue from an outage.

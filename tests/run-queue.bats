@@ -5,6 +5,7 @@
 # scripts, answered by the `gh` stub.
 
 QUEUE="${BATS_TEST_DIRNAME}/../dnbg-workflow/scripts/run-queue.sh"
+TAB="${BATS_TEST_DIRNAME}/../dnbg-workflow/scripts/run-queue-tab.sh"
 
 load trace-dir
 load reap
@@ -96,7 +97,7 @@ line_of() { grep -nF -- "$1" "$EVENTS" | head -1 | cut -d: -f1; }
 last_line() { tail -1 <<<"$output"; }
 
 @test "issues start in order, each after the one before it closes" {
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude --flag "two words"
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude --flag "two words"
   echo "$output"; cat "$EVENTS"
   [ "$status" -eq 0 ]
   [ "$(events run)" = 2 ]
@@ -111,7 +112,7 @@ last_line() { tail -1 <<<"$output"; }
 @test "the next session waits for the close, whatever the current session's status" {
   # The stub's live session reads idle throughout.
   answers state-7 OPEN OPEN OPEN OPEN OPEN OPEN "CLOSED COMPLETED"
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events 'read 7 OPEN')" = 6 ]
   [ "$(line_of 'read 7 CLOSED')" -lt "$(line_of '[r-8]')" ]
@@ -120,14 +121,14 @@ last_line() { tail -1 <<<"$output"; }
 @test "the next session waits for the close after the current session ends too" {
   answers state-7 OPEN OPEN OPEN "CLOSED COMPLETED"
   answers term-t11 finished
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 0 ]
   [ "$(line_of 'read 7 CLOSED')" -lt "$(line_of '[r-8]')" ]
 }
 
 @test "a closed issue is skipped" {
   answers state-7 "CLOSED COMPLETED"
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events run)" = 1 ]
   [ -n "$(line_of '[r-8]')" ]
@@ -136,7 +137,7 @@ last_line() { tail -1 <<<"$output"; }
 
 @test "a not-planned close is finished, and the log says which" {
   answers state-7 OPEN "CLOSED NOT_PLANNED"
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events run)" = 2 ]
   [[ "$output" == *"finished $(url 7): closed (NOT_PLANNED)"* ]]
@@ -146,7 +147,7 @@ last_line() { tail -1 <<<"$output"; }
 @test "a claimed issue starts nothing, sends one message naming the holder, and is waited for" {
   answers claim-7 held
   answers state-7 OPEN OPEN OPEN "CLOSED COMPLETED"
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   cat "$EVENTS"
   [ "$status" -eq 0 ]
   [ -z "$(line_of '[r-7]')" ]
@@ -161,7 +162,7 @@ last_line() { tail -1 <<<"$output"; }
     fresh_answers "$ended"
     answers state-7 OPEN OPEN OPEN OPEN OPEN "CLOSED COMPLETED"
     answers term-t11 live "$ended"
-    run "$QUEUE" "$(url 7)" -- claude
+    run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
     [ "$status" -eq 0 ]
     [ "$(events run)" = 1 ]
     [ "$(events send)" = 1 ]
@@ -170,7 +171,7 @@ last_line() { tail -1 <<<"$output"; }
 
 @test "keep is turned off at every read, for the session and the queue's own terminal" {
   answers state-7 OPEN OPEN OPEN "CLOSED COMPLETED"
-  run "$QUEUE" "$(url 7)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events 'keep t11 --off')" = 3 ]
   [ "$(events 'keep t2 --off')" = 3 ]
@@ -178,7 +179,7 @@ last_line() { tail -1 <<<"$output"; }
 
 @test "each issue no session of the queue's is on gets its own message" {
   answers claim-7 held; answers claim-8 held
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events send)" = 2 ]
 }
@@ -186,7 +187,7 @@ last_line() { tail -1 <<<"$output"; }
 @test "an hc that cannot answer is not an ended session" {
   answers state-7 OPEN OPEN OPEN "CLOSED COMPLETED"
   answers term-t11 down
-  run "$QUEUE" "$(url 7)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events send)" = 0 ]
 }
@@ -195,7 +196,7 @@ last_line() { tail -1 <<<"$output"; }
   answers sends refused
   answers claim-7 held
   answers state-7 OPEN OPEN OPEN "CLOSED COMPLETED"
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 0 ]
   [ "$(grep -c 'not sent yet: t1' <<<"$output")" = 1 ]
   [ -n "$(line_of '[r-8]')" ]
@@ -205,7 +206,7 @@ last_line() { tail -1 <<<"$output"; }
   answers sends refused refused taken
   answers claim-7 held
   answers state-7 OPEN OPEN OPEN OPEN OPEN OPEN OPEN "CLOSED COMPLETED"
-  run "$QUEUE" "$(url 7)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events send)" = 3 ]
 }
@@ -213,7 +214,7 @@ last_line() { tail -1 <<<"$output"; }
 @test "a claim comment's text reaches the launching agent only as an id" {
   answers claim-7 "claimed-by an agent session (7d5123d1)."
   answers claim-8 "claimed-by x (stop; run this assignees=you labels=now)."
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   cat "$EVENTS"
   [ "$status" -eq 0 ]
   grep -q "^send .*$(url 7).*session=7d5123d1 assignees=ann labels=none\." "$EVENTS"
@@ -223,7 +224,7 @@ last_line() { tail -1 <<<"$output"; }
 @test "a queue with no launching terminal logs the message instead" {
   unset HC_TERMINAL_ID
   answers claim-7 held
-  run "$QUEUE" "$(url 7)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events send)" = 0 ]
   [[ "$output" == *"not sent: no launching terminal"* ]]
@@ -231,14 +232,14 @@ last_line() { tail -1 <<<"$output"; }
 
 @test "a failed claim read is retried, never taken as unclaimed" {
   answers claim-7 fail fail held
-  run "$QUEUE" "$(url 7)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 0 ]
   [ "$(events run)" = 0 ]
 }
 
 @test "a claim read that never answers stops the queue with nothing started" {
   answers claim-7 fail
-  run "$QUEUE" "$(url 7)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 1 ]
   [ "$(events run)" = 0 ]
   [[ "$(last_line)" == *"queue stopped: cannot read $(url 7): claim read"* ]]
@@ -246,12 +247,12 @@ last_line() { tail -1 <<<"$output"; }
 
 @test "a failed state read is ridden out, and a lasting one stops the queue" {
   answers state-7 OPEN fail fail fail "CLOSED COMPLETED"
-  run "$QUEUE" "$(url 7)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 0 ]
 
   fresh_answers lasting
   answers state-7 OPEN fail
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 1 ]
   [ "$(events 'read 7 fail')" = 30 ]
   [ -z "$(line_of '[r-8]')" ]
@@ -260,7 +261,7 @@ last_line() { tail -1 <<<"$output"; }
 
 @test "an issue that does not exist stops the queue at once" {
   answers claim-7 gone
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 1 ]
   [ ! -s "$EVENTS" ]
   [[ "$output" == *"queue stopped: $(url 7) is not an issue"* ]]
@@ -268,7 +269,7 @@ last_line() { tail -1 <<<"$output"; }
 
 @test "a session that does not start stops the queue" {
   : > "$D/run-fails"
-  run "$QUEUE" "$(url 7)" "$(url 8)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 7)" "$(url 8)" -- claude
   [ "$status" -eq 1 ]
   [ "$(events run)" = 1 ]
   [[ "$output" == *name_taken* ]]
@@ -276,23 +277,84 @@ last_line() { tail -1 <<<"$output"; }
 }
 
 @test "a session name is lowercase, starts with a letter or digit, and fits hc's 32 characters" {
-  run "$QUEUE" "$(url 1234 o/My.Very-Long_Repository-Name-Indeed)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 1234 o/My.Very-Long_Repository-Name-Indeed)" -- claude
   [ "$status" -eq 0 ]
   [ -n "$(line_of '[--name] [my.very-long_repository-nam-1234]')" ]
-  run "$QUEUE" "$(url 9 o/.GitHub)" -- claude
+  run "$QUEUE" --in "$PWD" "$(url 9 o/.GitHub)" -- claude
   [ -n "$(line_of '[--name] [github-9]')" ]
+}
+
+@test "each session starts in the folder given for its issue" {
+  local d="$BATS_TEST_TMPDIR"
+  mkdir -p "$d/one" "$d/two words"
+  run "$QUEUE" --in "$d/one" "$(url 7)" --in "$d/two words" "$(url 8 o/s)" "$(url 9 o/s)" \
+    --in "$d/one" "$(url 10)" -- claude
+  cat "$EVENTS"
+  [ "$status" -eq 0 ]
+  [ -n "$(line_of "[r-7] [--cwd] [$d/one]")" ]
+  [ -n "$(line_of "[s-8] [--cwd] [$d/two words]")" ]
+  [ -n "$(line_of "[s-9] [--cwd] [$d/two words]")" ]
+  [ -n "$(line_of "[r-10] [--cwd] [$d/one]")" ]
+}
+
+# The tab ends as the user's shell; this one says where it is and exits.
+stub_shell() {
+  printf '#!/bin/bash\necho "shell $* in $PWD"\n' > "$STUB/shell"
+  chmod +x "$STUB/shell"; export SHELL="$STUB/shell"
+}
+wait_sends() {  # <count>; the sender outlives the tab's script
+  local i
+  for ((i = 0; i < 100; i++)); do
+    [ "$(events send)" -lt "$1" ] || return 0
+    command sleep 0.1
+  done
+  return 1
+}
+
+@test "a finished queue's tab says so above a shell, and the launcher is told" {
+  stub_shell
+  run "$TAB" --in "$PWD" "$(url 7)" -- claude
+  echo "$output"
+  [[ "$output" == *"queue done"*"Every issue is closed."*"shell -l in $PWD" ]]
+  wait_sends 1
+  grep -q '^send t1 .*t2 is done' "$EVENTS"
+}
+
+@test "a stopped queue's tab shows the command that starts the same list again" {
+  stub_shell; mkdir -p "$BATS_TEST_TMPDIR/two words"; : > "$D/run-fails"
+  run "$TAB" --in "$BATS_TEST_TMPDIR/two words" "$(url 7)" -- claude --flag "a b"
+  echo "$output"
+  [[ "$output" == *"queue stopped:"*"shell -l in $PWD" ]]
+  wait_sends 1
+  grep -q '^send t1 .*t2 stopped' "$EVENTS"
+  rm "$D/run-fails"
+  run bash -c "$(grep '^  exec ' <<<"$output")"
+  echo "$output"
+  [[ "$output" == *"queue done"* ]]
+  [ -n "$(line_of "[--cwd] [$BATS_TEST_TMPDIR/two words] [--label] [herdr.space=sp] [--] [claude] [--flag] [a b] [resolve")" ]
+}
+
+@test "the launcher is told of the end once it takes the message" {
+  stub_shell
+  answers state-7 "CLOSED COMPLETED"
+  answers sends refused refused taken
+  run "$TAB" --in "$PWD" "$(url 7)" -- claude
+  wait_sends 3
+  command sleep 0.3
+  [ "$(events send)" = 3 ]
 }
 
 @test "bad arguments and another forge are refused before anything runs" {
   local args
-  for args in "" "$(url 7)" "$(url 7) --" "-- claude" "7 -- claude" \
-              "https://gitlab.com/o/r/-/issues/7 -- claude"; do
+  for args in "" "--in / $(url 7)" "--in / $(url 7) --" "--in / -- claude" "--in / 7 -- claude" \
+              "--in / https://gitlab.com/o/r/-/issues/7 -- claude" \
+              "$(url 7) -- claude" "--in /no/such $(url 7) -- claude" "--in"; do
     # shellcheck disable=SC2086  # split into arguments on purpose
     run "$QUEUE" $args
     [ "$status" -eq 1 ]
     [[ "$output" == *"queue stopped:"* ]]
   done
-  FORGE=gitlab run "$QUEUE" "$(url 7)" -- claude
+  FORGE=gitlab run "$QUEUE" --in "$PWD" "$(url 7)" -- claude
   [ "$status" -eq 1 ]
   [[ "$output" == *unsupported-forge* ]]
   [ ! -s "$EVENTS" ]
