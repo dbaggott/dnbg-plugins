@@ -94,9 +94,9 @@ printed, then tell the operator:
 - **A message that it is waiting on an issue**: pass it on, with the issue's URL
   and who holds it. The operator either leaves it to whoever is working on it or
   resolves it in a session of their own. The queue is still running.
-- **A message that it is done, or that it stopped**: when it stopped, read the
-  end of its log with `hc read <address>` and report why. Once the cause is gone,
-  the operator runs the command the tab shows, or you start the same list again.
-- **A note that its terminal exited**: the tab was closed. After one of the
-  messages above, that is nothing to report. Before, the queue ended with it:
-  tell the operator, and offer to start the same list again.
+- **A message that it is done or stopped, or a note that its terminal exited**:
+  read the end of its log with `hc read <address>`, which works on a closed tab
+  too, and go by that, since either can reach you late. `queue done`: say so.
+  Running again: nothing to do. Otherwise report why it stopped, or that its tab
+  was closed. Once the cause is gone, the operator runs the command the tab
+  shows, or you start the same list again.

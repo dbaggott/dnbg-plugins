@@ -28,6 +28,10 @@ tell() {  # <terminal> <text>
   done
 }
 
+# Read before the queue runs: an `hc` that is down can be why it stops.
+LAUNCHER=""
+[ -z "$ME" ] || LAUNCHER=$(hc get --json "$ME" 2>/dev/null | jq -r '.parent // empty' 2>/dev/null)
+
 # A handler rather than '' so that the queue itself still stops on Ctrl-C.
 trap : INT
 RC=0; "$HERE/run-queue.sh" "$@" || RC=$?
@@ -42,8 +46,6 @@ else
   printf '\n\n'
 fi
 
-LAUNCHER=""
-[ -z "$ME" ] || LAUNCHER=$(hc get --json "$ME" 2>/dev/null | jq -r '.parent // empty' 2>/dev/null)
 [ -z "$LAUNCHER" ] || tell "$LAUNCHER" "$TEXT" </dev/null >/dev/null 2>&1 &
 
 exec "${SHELL:-/bin/bash}" -l

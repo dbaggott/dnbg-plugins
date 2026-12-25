@@ -344,6 +344,16 @@ wait_sends() {  # <count>; the sender outlives the tab's script
   [ "$(events send)" = 3 ]
 }
 
+@test "the launcher is told even when hc is down as the queue stops" {
+  stub_shell; : > "$D/run-fails"
+  # From the failed start on, hc cannot answer for the queue's own terminal.
+  sed -i.bak 's/^    if \[ "$t" = t2 \]; then/    [ "$t" != t2 ] || ! grep -q ^run "$EVENTS" || exit 1\n&/' "$STUB/hc"
+  grep -q '|| exit 1' "$STUB/hc"
+  run "$TAB" --in "$PWD" "$(url 7)" -- claude
+  wait_sends 1
+  grep -q '^send t1 .*t2 stopped' "$EVENTS"
+}
+
 @test "bad arguments and another forge are refused before anything runs" {
   local args
   for args in "" "--in / $(url 7)" "--in / $(url 7) --" "--in / -- claude" "--in / 7 -- claude" \
