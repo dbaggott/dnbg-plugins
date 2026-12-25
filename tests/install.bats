@@ -168,6 +168,56 @@ SH
   [[ "$output" == *"FAILED: agy"* ]]
 }
 
+@test "the run ends by listing only the versions that changed, across harnesses" {
+  stub_agy; stub_codex
+  printf '%s\n' "dnbg-workflow 1.0.0" "dnbg-practices 2.0.0" >"$STATE/agy"
+  echo 1.5.0 >"$STATE/codex/dnbg-practices"
+  run -0 install agy codex
+  [[ "$output" == *"
+Changed:
+  agy       dnbg-workflow 1.0.0 -> 2.0.0
+  codex     dnbg-practices 1.5.0 -> 2.0.0
+Restart running sessions of these to pick it up.
+
+All on the latest release." ]]
+}
+
+@test "a run that changes nothing says so, and asks for no restart" {
+  stub_agy
+  printf '%s\n' "dnbg-workflow 2.0.0" "dnbg-practices 2.0.0" >"$STATE/agy"
+  run -0 install agy
+  [[ "$output" == *"No plugin version changed."* ]]
+  [[ "$output" != *"Restart"* && "$output" != *"Changed:"* ]]
+}
+
+@test "a first install is listed as new" {
+  stub_opencode
+  mv "$XDG_CACHE_HOME" "$TMP/fetched"
+  { head -2 "$TMP/bin/opencode"
+    echo "[ \"\$2\" = add ] && \"$(command -v cp)\" -R \"$TMP/fetched\" \"\$XDG_CACHE_HOME\""
+    tail -n +3 "$TMP/bin/opencode"
+  } >"$TMP/opencode"
+  cat "$TMP/opencode" >"$TMP/bin/opencode"
+  run -0 install opencode
+  [[ "$output" == *"  opencode  dnbg-workflow 2.0.0, newly installed"* ]]
+}
+
+@test "changes made before a harness failed are still listed" {
+  stub_agy; stub_codex
+  echo "dnbg-workflow 0.5.0" >"$STATE/agy"; echo 1.0.0 >"$STATE/codex/dnbg-practices"
+  AGY_GIVES=1.0.0 run -1 install agy codex
+  [[ "$output" == *"  agy       dnbg-workflow 0.5.0 -> 1.0.0"* ]]
+  [[ "$output" == *"  codex     dnbg-practices 1.0.0 -> 2.0.0"* ]]
+  [[ "$output" == *"FAILED: agy" ]]
+}
+
+@test "versions that cannot be read are called unknown, not unchanged" {
+  stub agy <<<'exit 1'
+  run -1 install agy
+  [[ "$output" == *"changes are unknown: agy"* ]]
+  [[ "$output" != *"No plugin version changed."* && "$output" != *"Changed:"* ]]
+}
+
 @test "one harness failing leaves the next to run" {
   stub_agy; stub_codex
   AGY_GIVES=1.0.0 run -1 install agy codex
@@ -273,6 +323,33 @@ SH
     {\"id\":\"dnbg-workflow@dnbg\",\"version\":\"1.0.0\",\"scope\":\"project\",\"projectPath\":\"$TMP/gone\"}]" run -0 install claude
   grep -qx 'claude plugin update dnbg-practices@dnbg --scope project' "$CALLS"
   ! grep -qE 'plugin install|update dnbg-workflow' "$CALLS"
+}
+
+@test "claude: installs of one plugin in several places are compared each with itself" {
+  stub_claude
+  echo dbaggott/dnbg-plugins >"$STATE/csource"
+  echo 1.0.0 >"$STATE/claude/dnbg-practices"
+  mkdir "$TMP/my project"
+  CLAUDE_MORE="[{\"id\":\"dnbg-practices@dnbg\",\"version\":\"2.0.0\",\"scope\":\"project\",\"projectPath\":\"$TMP/my project\"}]" run -0 install claude
+  [ "$(grep -c -- '->' <<<"$output")" = 1 ]
+  [[ "$output" == *"  claude    dnbg-practices 1.0.0 -> 2.0.0
+"* ]]
+}
+
+@test "claude: a change in a project names the project" {
+  stub_claude
+  echo dbaggott/dnbg-plugins >"$STATE/csource"
+  mkdir "$TMP/my project"
+  # The project's install is on 1.0.0 until its update.
+  { head -2 "$TMP/bin/claude"
+    echo '[ "$2 $5" = "update project" ] && { : >"$STATE/updated"; exit; }'
+    echo "v=1.0.0; [ -f \"\$STATE/updated\" ] && v=2.0.0"
+    echo "CLAUDE_MORE='[{\"id\":\"dnbg-practices@dnbg\",\"version\":\"'\$v'\",\"scope\":\"project\",\"projectPath\":\"$TMP/my project\"}]'"
+    tail -n +3 "$TMP/bin/claude"
+  } >"$TMP/claude"
+  cat "$TMP/claude" >"$TMP/bin/claude"
+  run -0 install claude
+  [[ "$output" == *"  claude    dnbg-practices 1.0.0 -> 2.0.0 (in $TMP/my project)"* ]]
 }
 
 @test "claude: a checkout whose path contains the repo's name is not taken for the repo" {
