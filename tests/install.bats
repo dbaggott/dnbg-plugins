@@ -28,7 +28,7 @@ setup() {
   export GIT_CONFIG_VALUE_0="https://github.com/dbaggott/dnbg-plugins.git"
 
   # The installer runs with only these and the stubs, so no real harness is found.
-  for p in bash git jq mktemp rm sleep basename cat grep env; do
+  for p in bash git jq mktemp rm sleep basename cat grep env sort; do
     ln -s "$(command -v "$p")" "$TMP/bin/$p"
   done
 }
@@ -182,12 +182,12 @@ Restart running sessions of these to pick it up.
 All on the latest release." ]]
 }
 
-@test "a run that changes nothing says so, and asks for no restart" {
+@test "a run that changes nothing says so" {
   stub_agy
   printf '%s\n' "dnbg-workflow 2.0.0" "dnbg-practices 2.0.0" >"$STATE/agy"
   run -0 install agy
   [[ "$output" == *"No plugin version changed."* ]]
-  [[ "$output" != *"Restart"* && "$output" != *"Changed:"* ]]
+  [[ "$output" != *"Restart running"* && "$output" != *"Changed:"* ]]
 }
 
 @test "a first install is listed as new" {
@@ -209,6 +209,18 @@ All on the latest release." ]]
   [[ "$output" == *"  agy       dnbg-workflow 0.5.0 -> 1.0.0"* ]]
   [[ "$output" == *"  codex     dnbg-practices 1.0.0 -> 2.0.0"* ]]
   [[ "$output" == *"FAILED: agy" ]]
+}
+
+@test "a plugin lost during the update is listed" {
+  stub_agy
+  printf '%s\n' "dnbg-workflow 1.0.0" "dnbg-practices 2.0.0" >"$STATE/agy"
+  { head -2 "$TMP/bin/agy"
+    echo '[ "$2 ${3##*/}" = "install dnbg-workflow" ] && { echo "dnbg-practices 2.0.0" >"$STATE/agy"; exit 1; }'
+    tail -n +3 "$TMP/bin/agy"
+  } >"$TMP/agy"
+  cat "$TMP/agy" >"$TMP/bin/agy"
+  run -1 install agy
+  [[ "$output" == *"  agy       dnbg-workflow 1.0.0, no longer installed"* ]]
 }
 
 @test "versions that cannot be read are called unknown, not unchanged" {

@@ -211,22 +211,30 @@ update_codex() {
   return $rc
 }
 
-# Prints a line for each install whose version differs between <before> and
-# <after>, both as `<harness>_installed` prints them. What follows the version
-# tells apart several installs of one plugin.
-changes() {  # <harness> <before> <after>
-  local p v rest bp bv brest old where
+# Prints the version <installed> gives one install, which is a plugin and what
+# follows its version, telling apart several installs of one plugin.
+version_of() {  # <plugin> <rest> <installed>
+  local p v rest
   while read -r p v rest; do
-    [ -n "$p" ] || continue
-    old=""
-    while read -r bp bv brest; do
-      if [ "$bp $brest" = "$p $rest" ]; then old=$bv; fi
-    done <<<"$2"
-    [ "$old" != "$v" ] || continue
-    case $rest in *" /"*) where=" (in /${rest#* /})" ;; *) where="" ;; esac
-    if [ -n "$old" ]; then v="$old -> $v"; else v="$v, newly installed"; fi
-    printf '  %-9s %s %s%s\n' "$1" "$p" "$v" "$where"
+    if [ "$p $rest" = "$1 $2" ]; then echo "$v"; fi
   done <<<"$3"
+}
+
+# Prints a line for each install that differs between <before> and <after>, both
+# as `<harness>_installed` prints them.
+changes() {  # <harness> <before> <after>
+  local p v rest old what where
+  while read -r p rest; do
+    [ -n "$p" ] || continue
+    old=$(version_of "$p" "$rest" "$2")
+    v=$(version_of "$p" "$rest" "$3")
+    [ "$old" != "$v" ] || continue
+    if [ -z "$old" ]; then what="$v, newly installed"
+    elif [ -z "$v" ]; then what="$old, no longer installed"
+    else what="$old -> $v"; fi
+    case $rest in *" /"*) where=" (in /${rest#* /})" ;; *) where="" ;; esac
+    printf '  %-9s %s %s%s\n' "$1" "$p" "$what" "$where"
+  done < <(printf '%s\n' "$2" "$3" | while read -r p v rest; do echo "$p $rest"; done | sort -u)
 }
 
 # Names each plugin with changes merged to main but not yet released, which are
@@ -284,7 +292,7 @@ main() {
     cat "$TMP/changed"
     echo "Restart running sessions of these to pick it up."
   elif [ -n "$found" ] && [ -z "$unread" ]; then
-    echo "No plugin version changed."
+    echo "No plugin version changed. Restart any session still open from before an earlier update."
   fi
   [ -z "$unread" ] || echo "Could not read the versions before and after, so changes are unknown:$unread"
   echo
