@@ -10,6 +10,17 @@ tagged, and their versions used a two-component scheme that predates the current
 
 <!-- releases below -->
 
+## dnbg-workflow 2026.12.66 — 2026-12-27
+
+New option `issues_as_operator`, empty by default: a list of repos, such as
+`acme/app`, where an agent may file an issue under your own login instead of the
+author bot's. It is for a project whose automation acts only on issues its owner
+opens, which until now ignored every issue an agent filed there.
+
+An agent does so only for work you want that automation to do, and only once you
+approve the exact text. Other issues there, and all pull requests, reviews and
+comments, still come from the bots. Ask `/dnbg-workflow:setup` to set it.
+
 ## dnbg-workflow 2026.12.65 — 2026-12-27
 
 A turn that leaves you nothing to do no longer ends by telling you that the
