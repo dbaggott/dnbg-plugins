@@ -3,7 +3,7 @@
 # its keys need. Sourced by options.sh, which says what each part means.
 
 OPTIONS_PLUGIN=dnbg-workflow
-OPTIONS_KEYS="owners worktree_path claim_label data_dir retrospective_dir findings_dir retrospectives version_stamp auto_run_spec_reviews auto_start_pr_reviewer setup_notice main_session_handoff_size dispatched_handoff_size"
+OPTIONS_KEYS="owners issues_as_operator worktree_path claim_label data_dir retrospective_dir findings_dir retrospectives version_stamp auto_run_spec_reviews auto_start_pr_reviewer setup_notice main_session_handoff_size dispatched_handoff_size"
 
 # The namespace every claim label has to sit in. `issue-workflow`'s in-progress
 # check matches this prefix rather than an enumerated list, so that any
@@ -44,6 +44,27 @@ option_rejection() {  # <key> <value>
   case "$1" in
     worktree_path) worktree_path_rejection "$2" ;;
     claim_label) claim_label_rejection "$2" ;;
+    issues_as_operator) repos_rejection "$2" ;;
+  esac
+}
+
+# A list entry names one repo: an owner alone would cover repos nobody named.
+repos_rejection() {  # <configured-value>
+  local name='[[:alnum:]_.-]+/[[:alnum:]_.-]+'
+  [[ "$1" =~ ^$name([[:space:]]*,[[:space:]]*$name)*$ ]] ||
+    printf "it is not a list of \`owner/name\` repos with commas between"
+}
+
+# Whether an issue in <repo> may be filed under the operator's own login.
+may_file_as_operator() {  # <owner/name, with or without github.com in front>
+  local repo list
+  repo=${1#https://}; repo=${repo#github.com/}; repo=${repo%/}; repo=${repo%.git}
+  repo=$(change_case "$UPPER_LETTERS" "$LOWER_LETTERS" "$repo")
+  list=$(option issues_as_operator)
+  list=$(change_case "$UPPER_LETTERS" "$LOWER_LETTERS" "${list//[[:space:]]/}")
+  case ",$list," in
+    *",$repo,"*) [ -n "$repo" ] ;;
+    *) return 1 ;;
   esac
 }
 

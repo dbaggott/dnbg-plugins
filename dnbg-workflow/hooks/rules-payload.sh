@@ -115,18 +115,21 @@ DEFAULT_CLAIM_LABEL=$(option_default claim_label)
 # Each judged in the form `option` judges it (`configured_rejection`), so this
 # note and the value in force never disagree.
 CONFIGURED_OWNERS=$(normalized_option owners)
+CONFIGURED_ISSUES_AS_OPERATOR=$(normalized_option issues_as_operator)
 CONFIGURED_WORKTREE_PATH=$(normalized_option worktree_path)
 CONFIGURED_CLAIM_LABEL=$(normalized_option claim_label)
 CONFIGURED_DATA_DIR=$(normalized_option data_dir)
 CONFIGURED_RETROSPECTIVE_DIR=$(normalized_option retrospective_dir)
 CONFIGURED_FINDINGS_DIR=$(normalized_option findings_dir)
 OWNERS_BAD=$(configured_rejection owners)
+ISSUES_AS_OPERATOR_BAD=$(configured_rejection issues_as_operator)
 WORKTREE_PATH_BAD=$(configured_rejection worktree_path)
 CLAIM_LABEL_BAD=$(configured_rejection claim_label)
 DATA_DIR_BAD=$(configured_rejection data_dir)
 RETROSPECTIVE_DIR_BAD=$(configured_rejection retrospective_dir)
 FINDINGS_DIR_BAD=$(configured_rejection findings_dir)
 
+ISSUES_AS_OPERATOR=$(option issues_as_operator)
 WORKTREE_PATH=$(option worktree_path)
 CLAIM_LABEL=$(option claim_label)
 DATA_DIR=$(option data_dir)
@@ -136,7 +139,7 @@ FINDINGS_DIR=$(option findings_dir)
 # Rejections first. A reader who sees only the override note below would take the
 # default it names as their configuration working, when in fact their value was
 # thrown away — so the reason has to arrive before, not after.
-if [ -n "$OPTIONS_FILE_UNREADABLE" ] || [ -n "$OWNERS_BAD" ] ||
+if [ -n "$OPTIONS_FILE_UNREADABLE" ] || [ -n "$OWNERS_BAD" ] || [ -n "$ISSUES_AS_OPERATOR_BAD" ] ||
    [ -n "$WORKTREE_PATH_BAD" ] || [ -n "$CLAIM_LABEL_BAD" ] || [ -n "$DATA_DIR_BAD" ] ||
    [ -n "$RETROSPECTIVE_DIR_BAD" ] || [ -n "$FINDINGS_DIR_BAD" ] ; then
   printf '\n## dnbg-workflow: INVALID configuration (ignored)\n\n'
@@ -153,6 +156,11 @@ EOF
 [ -n "$OWNERS_BAD" ] && cat <<EOF
 The configured owners \`$CONFIGURED_OWNERS\` cannot be used: $OWNERS_BAD.
 **No repo is covered** until \`owners\` is set again with $(harness_phrase skill dnbg-workflow:setup md).
+EOF
+
+[ -n "$ISSUES_AS_OPERATOR_BAD" ] && cat <<EOF
+The configured \`issues_as_operator\` \`$CONFIGURED_ISSUES_AS_OPERATOR\` cannot be
+used: $ISSUES_AS_OPERATOR_BAD. **No issue can be filed under the operator's login.**
 EOF
 
 [ -n "$WORKTREE_PATH_BAD" ] && cat <<EOF
@@ -197,10 +205,17 @@ EOF
 if [ "$WORKTREE_PATH" != "$DEFAULT_WORKTREE_PATH" ] || [ "$CLAIM_LABEL" != "$DEFAULT_CLAIM_LABEL" ] ||
    [ "$RETROSPECTIVE_DIR" != "$SPELLED_DATA_DIR/retrospectives" ] ||
    [ "$FINDINGS_DIR" != "$SPELLED_DATA_DIR/findings" ] ||
-   [ -n "$RETROSPECTIVES_ON" ]; then
+   [ -n "$ISSUES_AS_OPERATOR" ] || [ -n "$RETROSPECTIVES_ON" ]; then
   printf '\n## dnbg-workflow: configuration overrides\n\n'
   printf 'These win over the skills. Where a skill spells out a default below and this note names something else, use what this note says.\n\n'
 fi
+
+[ -n "$ISSUES_AS_OPERATOR" ] && cat <<EOF
+- **\`$ISSUES_AS_OPERATOR\` has automation that acts only on the operator's own
+  issues.** Work meant for it is filed as the operator, per \`issue-workflow\`'s
+  \`references/filing.md\`, "Handing work to a project's automation"; any other
+  issue there is the author role's, as everywhere.
+EOF
 
 [ "$WORKTREE_PATH" != "$DEFAULT_WORKTREE_PATH" ] && cat <<EOF
 - **Worktrees live in \`$WORKTREE_PATH/\`**, not the \`$DEFAULT_WORKTREE_PATH/\`

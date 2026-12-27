@@ -627,3 +627,18 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
   run_hook_configured '../escape' 'nope'
   [ "$status" -eq 0 ]
 }
+
+# --- issues filed as the operator ---------------------------------------------
+
+@test "the repos where work is filed as the operator are named, and only when set" {
+  stub_path jq git gh
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+    DNBG_WORKFLOW_ISSUES_AS_OPERATOR=acme/app "$HOOK"
+  [[ "$output" == *"configuration overrides"*'`acme/app` has automation that acts only on the operator'* ]]
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+    DNBG_WORKFLOW_ISSUES_AS_OPERATOR=acme "$HOOK"
+  [[ "$output" == *"INVALID configuration"*"No issue can be filed under the operator"* ]]
+  [[ "$output" != *"configuration overrides"* ]]
+  run_hook
+  [[ "$output" != *"has automation that acts only"* ]]
+}

@@ -49,6 +49,28 @@ is installed, load its `summary-review` skill and set that summary's status as
 its `references/summary.md` says for a summary an issue was filed from, in the
 same turn.
 
+## Handing work to a project's automation
+
+A project the session-start context names under `issues_as_operator` has
+automation that acts only on what its owner opens, and may start at once. When
+the operator wants a piece of work done by it, file that issue as `operator`,
+which uses their own login, with the body in your draft directory as above:
+
+```bash
+"<skill-dir>/../../scripts/file-issue.sh" operator <owner>/<repo> \
+  --title "<title>" --body-file <file> [--label <label>…]
+```
+
+- **File only the exact title and body the operator approved.** Show both
+  whole, whatever "Don't ask when" above allows. An agent that can't ask puts
+  the draft in its report.
+- **The body and labels follow the project's own instructions for such issues**,
+  such as a skill it ships, over `references/creating.md`.
+- **No spec review is offered or run**: the work may start before it ends.
+
+Every other issue there, a tracking issue, its children and a closeout
+included, is filed as a role, which that automation leaves alone.
+
 ## Offer the spec review
 
 Once an issue filed on its own is created, read whether a reviewer is set up,

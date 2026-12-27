@@ -80,7 +80,7 @@ write_settings() {  # <json>
   write_file '{"dnbg-workflow": {"owners": "Acme, Other", "retrospectives": "true", "main_session_handoff_size": 100000}}'
   run "$WORKFLOW" --json
   [ "$status" -eq 0 ]
-  [ "$(jq -r 'keys | sort | join(" ")' <<<"$output")" = "auto_run_spec_reviews auto_start_pr_reviewer claim_label data_dir dispatched_handoff_size findings_dir main_session_handoff_size owners retrospective_dir retrospectives setup_notice version_stamp worktree_path" ]
+  [ "$(jq -r 'keys | sort | join(" ")' <<<"$output")" = "auto_run_spec_reviews auto_start_pr_reviewer claim_label data_dir dispatched_handoff_size findings_dir issues_as_operator main_session_handoff_size owners retrospective_dir retrospectives setup_notice version_stamp worktree_path" ]
   [ "$(jq -c '[.owners, .retrospectives, .version_stamp, .setup_notice, .main_session_handoff_size, .data_dir]' <<<"$output")" \
     = '["acme,other",true,false,true,100000,"~/.local/share/dnbg-plugins"]' ]
   run "$COMFORTS" --json
