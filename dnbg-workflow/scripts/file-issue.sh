@@ -8,12 +8,38 @@
 # Runs `as-role.sh <role> <owner/repo> -- gh issue create --repo <owner/repo>
 # <flags…>`, so its output, stderr line and exit are the resolver's and gh's:
 # the new issue's URL on success.
+#
+# In a repo the `issues_as_operator` option lists, the author role's issues are
+# filed under the operator's own login instead, for a project whose automation
+# acts only on what its owner opens. The resolver has no such path, since a
+# configured role never falls back to the operator there, so this script takes
+# it, with the resolver's checks and the same stderr line under its own name.
 set -euo pipefail
 
 if [ "$#" -lt 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
   echo "usage: file-issue.sh <role> <owner/repo> [gh issue create flags…]" >&2
   exit 2
 fi
+HERE="$(cd "$(dirname "$0")" && pwd)"
 ROLE=$1 REPO=$2
 shift 2
-exec "$(dirname "$0")/as-role.sh" "$ROLE" "$REPO" -- gh issue create --repo "$REPO" "$@"
+
+# shellcheck source=./options.sh
+. "$HERE/options.sh"
+refusal_notes issues_as_operator
+if [ "$ROLE" != author ] || ! repo_files_as_operator "$REPO"; then
+  exec "$HERE/as-role.sh" "$ROLE" "$REPO" -- gh issue create --repo "$REPO" "$@"
+fi
+
+refuse() {  # <reason> <detail>
+  printf 'file-issue.sh: result=ERROR reason=%s\n%s\n' "$1" "$2" >&2
+  exit 125
+}
+# shellcheck source=./lib-harness.sh
+. "$HERE/lib-harness.sh"
+LIVE=$(harness_hooks_live) || refuse "${LIVE%%$'\n'*}" "${LIVE#*$'\n'}"
+LOGIN=$("$HERE/as-role.sh" --operator "$REPO" 2>/dev/null | sed -n 's/^result=OK login=\([^ ]*\).*/\1/p')
+[ -n "$LOGIN" ] || refuse operator-auth "could not read your own login under your own forge auth (is \`gh auth status\` healthy?)"
+echo "file-issue.sh: result=OK as=$LOGIN" >&2
+unset GH_TOKEN GITHUB_TOKEN
+exec gh issue create --repo "$REPO" "$@"

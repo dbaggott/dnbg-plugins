@@ -627,3 +627,18 @@ run_hook_handoff() {  # <main-session value|-> <dispatched value|->, - for unset
   run_hook_configured '../escape' 'nope'
   [ "$status" -eq 0 ]
 }
+
+# --- issues filed as the operator ---------------------------------------------
+
+@test "the repos filed under the operator's login are named, and only when set" {
+  stub_path jq git gh
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+    DNBG_WORKFLOW_ISSUES_AS_OPERATOR=acme/app "$HOOK"
+  [[ "$output" == *"configuration overrides"*'Issues in `acme/app` are filed under the operator'* ]]
+  run env -i PATH="$STUB" HOME="$TMP" CLAUDE_PLUGIN_ROOT="$ROOT" \
+    DNBG_WORKFLOW_ISSUES_AS_OPERATOR=acme "$HOOK"
+  [[ "$output" == *"INVALID configuration"*"Every issue is filed as the author role"* ]]
+  [[ "$output" != *"configuration overrides"* ]]
+  run_hook
+  [[ "$output" != *"operator's own login"* ]]
+}

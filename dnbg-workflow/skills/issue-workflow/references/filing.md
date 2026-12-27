@@ -49,6 +49,26 @@ is installed, load its `summary-review` skill and set that summary's status as
 its `references/summary.md` says for a summary an issue was filed from, in the
 same turn.
 
+## Filed as the operator
+
+In a repo the session-start context says is filed under the operator's own
+login (`issues_as_operator`), the project's automation acts on what its owner
+opens, so filing an issue there can start the work at once. For those repos,
+and whatever the sections around this one say:
+
+- **Show the whole title and body, not only the Overview, and file only what
+  the operator approved in that form.** None of the "Don't ask when" cases
+  applies, except that they already approved this exact text. In delegated mode,
+  or as a dispatched agent, don't file: put the draft in your report.
+- **Write the body as the project's own instructions for its issues say**, such
+  as a skill it ships for handing work to its automation, where it has any.
+- **Take "Not now" on the spec review without asking**, since the work may start
+  before a review ends.
+
+The command is the one above, with the role `author`: the script picks the
+login. Its stderr line is `file-issue.sh: result=OK as=<login>`. Every other
+write on the issue stays the author role's.
+
 ## Offer the spec review
 
 Once an issue filed on its own is created, read whether a reviewer is set up,
