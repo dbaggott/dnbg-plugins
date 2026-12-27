@@ -397,9 +397,8 @@ carrying each agent's close-out into it:
 
 Give each finding under Observations or Actionable its findings entry path,
 writing the entry per `<skill-dir>/../findings-review/references/entry.md` for
-any item no agent gave a path for. End on your closing line, **Done:**, naming
-anything of yours still running and what ends it, or saying the session can be
-closed, per `<skill-dir>/../findings-review/references/report.md`, "The
-closing line", and notify, per the always-on rule "Notify when the operator owes an action".
+any item no agent gave a path for. End on your closing line, **Done:**, per
+`<skill-dir>/../findings-review/references/report.md`, "The closing line",
+and notify, per the always-on rule "Notify when the operator owes an action".
 
 Never merge.

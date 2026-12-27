@@ -53,11 +53,12 @@ when the operator owes an action" says which, and when to notify:
   session does meanwhile, such as "watching for the merge", with each action's
   URL or, in a fenced block beneath the line, its command, even when either
   appears above.
-- **`**Done:**`** followed by "nothing is running.", what you did or answered,
-  and whether there is more, as "nothing is running. I merged `<url>` and
-  cleaned up; is there more to discuss or do?", or by each watcher, subagent or
-  background task still running and what ends it, and each open `crook ask`
-  decision, as "waiting for the answer to decision `<id>`".
+- **`**Done:**`** followed by each watcher, subagent or background task still
+  running and what ends it, and each open `crook ask` decision, as "waiting for
+  the answer to decision `<id>`". Only when there are none, it is followed by
+  "nothing is running.", what you did or answered, and whether there is more, as
+  "nothing is running. `<url>` is merged and I cleaned up; is there more to
+  discuss or do?".
 
 A turn ending on a picker needs no closing line: the picker
 is the move.
