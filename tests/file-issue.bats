@@ -37,9 +37,15 @@ created() { grep '^gh issue create' "$NET_LOG"; }
     : > "$NET_LOG"
     GH_TOKEN=stale GITHUB_TOKEN=stale run --separate-stderr "$FILE_ISSUE" operator "$repo" --title 'a b'
     [ "$status" -eq 0 ]
-    [ "$(created)" = "gh issue create --repo $repo --title a b token=none" ]
+    [ "$(created)" = "gh issue create --title a b --repo $repo token=none" ]
     [ "$stderr" = "file-issue.sh: result=OK as=operator-login" ]
   done
+}
+
+@test "a second repo among the flags doesn't win over the one that was checked" {
+  DNBG_WORKFLOW_ISSUES_AS_OPERATOR=acme/r run "$FILE_ISSUE" operator acme/r --title x --repo acme/other
+  [ "$status" -eq 0 ]
+  [ "$(created)" = "gh issue create --title x --repo acme/other --repo acme/r token=none" ]
 }
 
 @test "operator files nothing in a repo that is not listed" {

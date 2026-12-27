@@ -45,4 +45,5 @@ LOGIN=$("$HERE/as-role.sh" --operator "$REPO" 2>/dev/null | sed -n 's/^result=OK
 [ -n "$LOGIN" ] || refuse operator-auth "could not read your own login under your own forge auth (is \`gh auth status\` healthy?)"
 echo "file-issue.sh: result=OK as=$LOGIN" >&2
 unset GH_TOKEN GITHUB_TOKEN
-exec gh issue create --repo "$REPO" "$@"
+# The last --repo is the one gh takes, so the checked one goes last.
+exec gh issue create "$@" --repo "$REPO"
