@@ -55,8 +55,8 @@ repos_rejection() {  # <configured-value>
     printf "it is not a list of \`owner/name\` repos with commas between"
 }
 
-# Whether issues in <repo> are filed under the operator's own login.
-repo_files_as_operator() {  # <owner/name, with or without github.com in front>
+# Whether an issue in <repo> may be filed under the operator's own login.
+may_file_as_operator() {  # <owner/name, with or without github.com in front>
   local repo list
   repo=${1#https://}; repo=${repo#github.com/}; repo=${repo%/}; repo=${repo%.git}
   repo=$(change_case "$UPPER_LETTERS" "$LOWER_LETTERS" "$repo")

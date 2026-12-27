@@ -160,7 +160,7 @@ EOF
 
 [ -n "$ISSUES_AS_OPERATOR_BAD" ] && cat <<EOF
 The configured \`issues_as_operator\` \`$CONFIGURED_ISSUES_AS_OPERATOR\` cannot be
-used: $ISSUES_AS_OPERATOR_BAD. **Every issue is filed as the author role.**
+used: $ISSUES_AS_OPERATOR_BAD. **No issue can be filed under the operator's login.**
 EOF
 
 [ -n "$WORKTREE_PATH_BAD" ] && cat <<EOF
@@ -211,9 +211,10 @@ if [ "$WORKTREE_PATH" != "$DEFAULT_WORKTREE_PATH" ] || [ "$CLAIM_LABEL" != "$DEF
 fi
 
 [ -n "$ISSUES_AS_OPERATOR" ] && cat <<EOF
-- **Issues in \`$ISSUES_AS_OPERATOR\` are filed under the operator's own login**,
-  not the author role's, and only once the operator has approved the exact text.
-  \`issue-workflow\`'s \`references/filing.md\`, "Filed as the operator", says how.
+- **\`$ISSUES_AS_OPERATOR\` has automation that acts only on the operator's own
+  issues.** Work meant for it is filed as the operator, per \`issue-workflow\`'s
+  \`references/filing.md\`, "Handing work to a project's automation"; any other
+  issue there is the author role's, as everywhere.
 EOF
 
 [ "$WORKTREE_PATH" != "$DEFAULT_WORKTREE_PATH" ] && cat <<EOF

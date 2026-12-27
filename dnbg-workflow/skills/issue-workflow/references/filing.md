@@ -49,25 +49,27 @@ is installed, load its `summary-review` skill and set that summary's status as
 its `references/summary.md` says for a summary an issue was filed from, in the
 same turn.
 
-## Filed as the operator
+## Handing work to a project's automation
 
-In a repo the session-start context says is filed under the operator's own
-login (`issues_as_operator`), the project's automation acts on what its owner
-opens, so filing an issue there can start the work at once. For those repos,
-and whatever the sections around this one say:
+A project the session-start context names under `issues_as_operator` has
+automation that acts only on what its owner opens, and may start at once. When
+the operator wants a piece of work done by it, file that issue as `operator`,
+which uses their own login, with the body in your draft directory as above:
 
-- **Show the whole title and body, not only the Overview, and file only what
-  the operator approved in that form.** None of the "Don't ask when" cases
-  applies, except that they already approved this exact text. In delegated mode,
-  or as a dispatched agent, don't file: put the draft in your report.
-- **Write the body as the project's own instructions for its issues say**, such
-  as a skill it ships for handing work to its automation, where it has any.
-- **Take "Not now" on the spec review without asking**, since the work may start
-  before a review ends.
+```bash
+"<skill-dir>/../../scripts/file-issue.sh" operator <owner>/<repo> \
+  --title "<title>" --body-file <file> [--label <label>…]
+```
 
-The command is the one above, with the role `author`: the script picks the
-login. Its stderr line is `file-issue.sh: result=OK as=<login>`. Every other
-write on the issue stays the author role's.
+- **File only the exact title and body the operator approved.** Show both
+  whole, whatever "Don't ask when" above allows. An agent that can't ask puts
+  the draft in its report.
+- **The body and labels follow the project's own instructions for such issues**,
+  such as a skill it ships, over `references/creating.md`.
+- **No spec review is offered or run**: the work may start before it ends.
+
+Every other issue there, a tracking issue, its children and a closeout
+included, is filed as a role, which that automation leaves alone.
 
 ## Offer the spec review
 

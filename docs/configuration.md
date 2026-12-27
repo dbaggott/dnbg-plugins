@@ -45,7 +45,7 @@ An invalid value falls back to its default, and whatever reads it says so:
 | Setting | Default | Controls |
 | --- | --- | --- |
 | `owners` | empty | GitHub orgs and logins, comma-separated, whose repos the hooks enforce on. Empty: nothing is ever blocked. `/dnbg-workflow:setup` asks for it |
-| `issues_as_operator` | empty | Repos, as `owner/name` and comma-separated, where agents file issues under your own login instead of the author bot's. For a project whose automation acts only on issues its owner opens. An agent shows you the exact text and files it only once you approve, and no spec review runs. Pull requests, reviews and comments still come from the bots |
+| `issues_as_operator` | empty | Repos, as `owner/name` and comma-separated, where an agent may file an issue under your own login, for a project whose automation acts only on issues its owner opens. It does so for work you want that automation to do, and only once you approve the exact text. Everything else still comes from the bots |
 | `worktree_path` | `.worktrees` | Directory worktrees are created in. Relative to the repo and inside it |
 | `claim_label` | `assigned:agent-session` | Label that marks an issue as claimed. Must start with `assigned:` |
 | `data_dir` | `~/.local/share/dnbg-plugins` (`$XDG_DATA_HOME/dnbg-plugins` when that is set) | Directory `findings_dir` and `retrospective_dir` sit under when not set on their own. Absolute or under `~/` |
